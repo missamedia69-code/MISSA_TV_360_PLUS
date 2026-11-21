@@ -1644,4 +1644,5 @@ Engine: %5$s (%6$s)</string>
         <item quantity="one">%d game · Neo Geo</item>
         <item quantity="other">%d games · Neo Geo</item>
     </plurals>
+    <string name="missa_official_site">Official website</string>
 </resources>

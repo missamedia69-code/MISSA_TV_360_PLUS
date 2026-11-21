@@ -157,14 +157,17 @@ class MissaGamesTest {
         assertNotNull(cat)
         // Un moteur pour les processeurs ARM des téléviseurs et téléphones.
         assertTrue(cat!!.engines.keys.containsAll(listOf("arm64-v8a", "armeabi-v7a")))
-        assertTrue(cat.engines.values.all { it.pkg.url.startsWith("https://raw.githubusercontent.com/missamedia69-code/") })
+        // Tout est servi par le site Cloudflare : le dépôt GitHub peut être privé.
+        assertTrue(cat.engines.values.all { it.pkg.url.startsWith("https://missatv.pages.dev/jeux/neogeo/") })
+        assertTrue(cat.games.all { it.pkg.url.startsWith("https://missatv.pages.dev/jeux/rom/") })
+        assertTrue(cat.games.all { it.coverUrl?.startsWith("https://missatv.pages.dev/game/bannieres/") == true })
         // Des jeux publiés exigent le BIOS du mode choisi.
         if (cat.games.isNotEmpty()) assertNotNull(cat.requiredBios)
-        // Les dix conversions KOF sont servies depuis une release dédiée et les
-        // bannières du catalogue sont aussi leurs vignettes dans la grille.
+        // Les dix conversions KOF (stockage R2 du site) ; les bannières du catalogue sont
+        // aussi leurs vignettes dans la grille.
         val kof = cat.games.filter { it.id.startsWith("kof") }
         assertEquals(10, kof.size)
-        assertTrue(kof.all { it.pkg.url.contains("/releases/download/jeux-kof-neo-2026-11/") })
+        assertTrue(kof.all { it.pkg.url.endsWith("/jeux/rom/${it.fileName}") })
         assertTrue(kof.all { it.coverUrl?.contains("/game/bannieres/kof") == true })
     }
 }

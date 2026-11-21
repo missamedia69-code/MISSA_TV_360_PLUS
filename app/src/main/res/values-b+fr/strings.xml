@@ -1602,4 +1602,5 @@ Moteur : %5$s (%6$s)</string>
         <item quantity="one">%d jeu · Neo Geo</item>
         <item quantity="other">%d jeux · Neo Geo</item>
     </plurals>
+    <string name="missa_official_site">Site officiel</string>
 </resources>

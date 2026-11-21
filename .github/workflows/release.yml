@@ -142,6 +142,53 @@ jobs:
           } > notes.md
           cat notes.md
 
+      # Le site sert l'APK (bouton « Télécharger », /api/dl) et la mise à jour intégrée
+      # (/api/version) depuis le stockage Cloudflare R2 : rien ne dépend du dépôt GitHub, qui
+      # peut être privé. Adresse propre à chaque version (pas de vieux fichier en cache).
+      - name: Mettre l'APK sur le site (Cloudflare R2)
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID absents : publication annulée."
+            exit 1
+          fi
+          BUCKET=missatv-jeux
+          VERSION="${TAG#v}"
+          FILE="app/MISSA-TV-360-PLUS-$VERSION.apk"
+          CODE=$(sed -n 's/^versionCode = "\(.*\)"/\1/p' gradle/libs.versions.toml)
+          # Fiche de la version précédente : son APK sera retiré une fois la nouvelle en place.
+          OLD=""
+          if npx --yes wrangler@3 r2 object get "$BUCKET/app/version.json" --file old-version.json >/dev/null 2>&1; then
+            OLD=$(python3 -c "import json;print(json.load(open('old-version.json')).get('file',''))" 2>/dev/null || true)
+          fi
+          npx --yes wrangler@3 r2 object put "$BUCKET/$FILE" --file "$APK_NAME" \
+            --content-type application/vnd.android.package-archive
+          python3 - "$VERSION" "$TAG" "$CODE" "$FILE" "$APK_NAME" <<'PY'
+          import datetime, hashlib, json, os, sys
+          version, tag, code, file, apk = sys.argv[1:6]
+          notes = open("notes.md", encoding="utf-8").read().split("## Installer")[0].strip()
+          with open(apk, "rb") as f:
+              sha = hashlib.sha256(f.read()).hexdigest()
+          json.dump({
+              "version": version, "tag": tag, "versionCode": int(code), "file": file,
+              "bytes": os.path.getsize(apk), "sha256": sha, "notes": notes,
+              "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }, open("version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          PY
+          cat version.json
+          npx --yes wrangler@3 r2 object put "$BUCKET/app/version.json" --file version.json \
+            --content-type "application/json; charset=utf-8"
+          if [[ -n "$OLD" && "$OLD" != "$FILE" && "$OLD" == app/*.apk ]]; then
+            npx --yes wrangler@3 r2 object delete "$BUCKET/$OLD" || true
+            echo "Ancien APK retiré du site : $OLD"
+          fi
+          echo "### APK en ligne sur le site : https://missatv.pages.dev/jeux/$FILE" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publier la version
         uses: softprops/action-gh-release@v2
         with:

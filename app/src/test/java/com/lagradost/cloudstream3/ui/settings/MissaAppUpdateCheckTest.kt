@@ -1,7 +1,9 @@
 package com.lagradost.cloudstream3.ui.settings
 
 import com.lagradost.cloudstream4.viewmodels.isNewerVersion
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,5 +36,23 @@ class MissaAppUpdateCheckTest {
         assertTrue(MissaAppUpdateCheck.isDue(now, now - 24 * hour, metered = true))
         // Horloge reculée : on vérifie plutôt que de rester muet.
         assertTrue(MissaAppUpdateCheck.isDue(now, now + hour, metered = true))
+    }
+
+    @Test
+    fun siteVersionIsRead() {
+        val sha = "a".repeat(64)
+        val ok = """{"version":"4.9.1","tag":"v4.9.1","versionCode":83,
+            "url":"https://missatv.pages.dev/jeux/app/MISSA-TV-360-PLUS-4.9.1.apk",
+            "sha256":"$sha","notes":"## Nouveautés\n- Mise à jour automatique"}"""
+        val file = GithubReleases.parseSiteVersion(ok)!!
+        assertEquals("4.9.1", file.displayName)
+        assertEquals("sha256:$sha", file.digest)
+        assertTrue(file.changeLog.contains("Mise à jour automatique"))
+        assertTrue(isNewerVersion(file.displayName, "4.9.0"))
+        // Adresse hors du site, empreinte absente ou numéro illisible : refusé.
+        assertNull(GithubReleases.parseSiteVersion(ok.replace("https://missatv.pages.dev/", "https://example.com/")))
+        assertNull(GithubReleases.parseSiteVersion(ok.replace(sha, "")))
+        assertNull(GithubReleases.parseSiteVersion(ok.replace("\"4.9.1\",\"tag\"", "\"x\",\"tag\"")))
+        assertNull(GithubReleases.parseSiteVersion("pas du json"))
     }
 }
