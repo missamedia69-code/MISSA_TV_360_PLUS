@@ -490,10 +490,11 @@ async function saspayWebhook(request, env) {
 // table downloads (date et pays seulement, jamais l'adresse IP), puis le navigateur est
 // renvoyé vers l'APK de la dernière version, dans le stockage R2 du site (/jeux/app/...).
 // La fiche app/version.json est écrite par .github/workflows/release.yml à chaque version.
-// Sans fiche (stockage indisponible) : ancienne adresse GitHub. Si la base ne répond pas, le
-// téléchargement se fait quand même.
-const APK_FALLBACK_URL = "https://github.com/missamedia69-code/MISSA_TV_360_PLUS/releases/latest/download/MISSA-TV-360-PLUS.apk";
+// Sans fiche (stockage indisponible) : retour à l'accueil du site (le dépôt GitHub est privé,
+// ses téléchargements ne sont pas publics). Si la base ne répond pas, le téléchargement se fait
+// quand même.
 const SITE_URL = "https://missatv.pages.dev/";
+const APK_FALLBACK_URL = SITE_URL;
 
 /** Fiche de la dernière version publiée (R2 app/version.json), ou null. */
 async function versionInfo(env) {
