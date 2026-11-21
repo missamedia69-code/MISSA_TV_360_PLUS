@@ -20,7 +20,17 @@ import zipfile
 
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CATALOGUE = os.path.join(RACINE, "game", "catalogue.json")
-BASE_URL = "https://raw.githubusercontent.com/missamedia69-code/MISSA_TV_360_PLUS/main/"
+# Tout est servi par le site Cloudflare (le dépôt GitHub peut être privé) :
+#   game/rom/..., game/neogeo/...  → stockage R2, adresse https://missatv.pages.dev/jeux/...
+#   game/bannieres/...             → fichiers du site, https://missatv.pages.dev/game/bannieres/...
+SITE = "https://missatv.pages.dev/"
+
+
+def adresse(chemin):
+    """Adresse publique d'un fichier du dépôt (chemin relatif, ex. game/rom/mslug.neo)."""
+    if chemin.startswith(("game/rom/", "game/neogeo/")):
+        return SITE + "jeux/" + chemin[len("game/"):]
+    return SITE + chemin
 
 # Architectures Android pour lesquelles un moteur peut être fourni.
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
@@ -37,7 +47,7 @@ def lire(chemin):
 
 
 def externe(entree):
-    """Fichier hébergé hors du dépôt (Release GitHub, stockage privé...) : pas de « path »,
+    """Fichier hébergé hors du dépôt (stockage R2 du site...) : pas de « path »,
     mais une adresse HTTPS, sa taille et son empreinte, renseignées à la main."""
     return not entree.get("path") and str(entree.get("url", "")).startswith("https://")
 
@@ -61,7 +71,7 @@ def completer(entree, erreurs, nom, garder_nom=False):
         erreurs.append(f"{nom}: fichier trop lourd ({len(octets)} octets)")
     if not garder_nom:
         entree["fileName"] = os.path.basename(chemin)
-    entree["url"] = BASE_URL + chemin
+    entree["url"] = adresse(chemin)
     entree["bytes"] = len(octets)
     entree["sha256"] = hashlib.sha256(octets).hexdigest()
     return entree
@@ -138,7 +148,7 @@ def main():
                 # L'application conserve les affiches dans le cache disque Coil : une URL
                 # versionnée par le contenu force le renouvellement après une refonte.
                 empreinte = hashlib.sha256(lire(jeu["banner"])).hexdigest()[:12]
-                jeu["bannerUrl"] = BASE_URL + jeu["banner"] + "?v=" + empreinte
+                jeu["bannerUrl"] = adresse(jeu["banner"]) + "?v=" + empreinte
             else:
                 erreurs.append(f"{nom}: bannière introuvable ({jeu['banner']})")
 

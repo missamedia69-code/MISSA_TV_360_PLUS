@@ -70,6 +70,7 @@ export async function onRequest(context) {
     if (path === "/admin/tickets" && request.method === "GET") return await adminTickets(request, env);
     if (path === "/admin/tickets" && request.method === "POST") return await adminTicketUpdate(request, env);
     if (path === "/dl" && request.method === "GET") return await download(request, env);
+    if (path === "/version" && request.method === "GET") return cors(await latestVersion(env));
     if (path === "/stats" && request.method === "GET") return cors(await publicStats(env));
     if (path === "/announcement" && request.method === "GET") return cors(await announcement(env));
     if (path === "/admin/announcements" && request.method === "GET") return await adminAnnouncements(request, env);
@@ -487,9 +488,27 @@ async function saspayWebhook(request, env) {
 
 // Le bouton « Télécharger l'APK » du site passe par /api/dl : une ligne est ajoutée dans la
 // table downloads (date et pays seulement, jamais l'adresse IP), puis le navigateur est
-// renvoyé vers l'APK de la dernière version sur GitHub. Si la base ne répond pas, le
+// renvoyé vers l'APK de la dernière version, dans le stockage R2 du site (/jeux/app/...).
+// La fiche app/version.json est écrite par .github/workflows/release.yml à chaque version.
+// Sans fiche (stockage indisponible) : ancienne adresse GitHub. Si la base ne répond pas, le
 // téléchargement se fait quand même.
-const APK_URL = "https://github.com/missamedia69-code/MISSA_TV_360_PLUS/releases/latest/download/MISSA-TV-360-PLUS.apk";
+const APK_FALLBACK_URL = "https://github.com/missamedia69-code/MISSA_TV_360_PLUS/releases/latest/download/MISSA-TV-360-PLUS.apk";
+const SITE_URL = "https://missatv.pages.dev/";
+
+/** Fiche de la dernière version publiée (R2 app/version.json), ou null. */
+async function versionInfo(env) {
+  if (!env.JEUX) return null;
+  try {
+    const obj = await env.JEUX.get("app/version.json");
+    if (!obj) return null;
+    const v = JSON.parse(await obj.text());
+    if (!v || !/^[0-9]+(\.[0-9]+)*$/.test(String(v.version || "")) || !/^app\/[A-Za-z0-9._-]+\.apk$/.test(String(v.file || ""))) return null;
+    return v;
+  } catch (e) {
+    console.error("version.json", e);
+    return null;
+  }
+}
 
 async function download(request, env) {
   try {
@@ -498,7 +517,31 @@ async function download(request, env) {
   } catch (e) {
     console.error("download count", e);
   }
-  return new Response(null, { status: 302, headers: { location: APK_URL, "cache-control": "no-store" } });
+  const v = await versionInfo(env);
+  const location = v ? SITE_URL + "jeux/" + v.file : APK_FALLBACK_URL;
+  return new Response(null, { status: 302, headers: { location, "cache-control": "no-store" } });
+}
+
+/**
+ * Dernière version, pour la mise à jour intégrée de l'application (et la taille affichée sur
+ * le site). Gardée 5 min en cache : une nouvelle version est vue au plus 5 min après.
+ */
+async function latestVersion(env) {
+  const v = await versionInfo(env);
+  if (!v) return json({ error: "no_version" }, 404);
+  const body = {
+    version: String(v.version),
+    tag: String(v.tag || "v" + v.version),
+    versionCode: Number(v.versionCode) || 0,
+    url: SITE_URL + "jeux/" + v.file,
+    bytes: Number(v.bytes) || 0,
+    sha256: /^[a-f0-9]{64}$/.test(String(v.sha256 || "")) ? String(v.sha256) : null,
+    notes: String(v.notes || ""),
+    publishedAt: String(v.publishedAt || ""),
+  };
+  return new Response(JSON.stringify(body), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" },
+  });
 }
 
 /** Chiffres affichés sur le site : téléchargements et appareils (gardés 5 min en cache). */

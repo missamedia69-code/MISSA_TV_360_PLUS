@@ -3,13 +3,9 @@ name: Site vitrine (GitHub Pages)
 # Publie le dossier site/ sur GitHub Pages à chaque modification sur main.
 # Prérequis, une seule fois : Settings → Pages → Build and deployment → Source : « GitHub Actions ».
 
+# Lancement manuel seulement : le site est servi par Cloudflare (site-cloudflare.yml), et
+# GitHub Pages n'est pas disponible pour un dépôt privé avec un compte gratuit.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'site/**'
-      - '.github/workflows/site.yml'
   workflow_dispatch:
 
 permissions:

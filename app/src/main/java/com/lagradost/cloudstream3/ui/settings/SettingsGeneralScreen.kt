@@ -244,11 +244,12 @@ object SettingsGeneralScreen : SearchableSettings {
                 title = stringResource(R.string.pref_category_links),
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.github),
-                        subtitle = "https://github.com/missamedia69-code/MISSA_TV_360_PLUS",
-                        icon = painterResource(R.drawable.ic_github_logo),
+                        // Site officiel (le dépôt GitHub du code est privé).
+                        title = stringResource(R.string.missa_official_site),
+                        subtitle = "https://missatv.pages.dev",
+                        icon = painterResource(R.drawable.ic_baseline_public_24),
                         onClick = {
-                            CloudStreamApp.openBrowser("https://github.com/missamedia69-code/MISSA_TV_360_PLUS")
+                            CloudStreamApp.openBrowser("https://missatv.pages.dev/")
                         }
                     ),
                 )

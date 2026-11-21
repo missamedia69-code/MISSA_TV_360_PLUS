@@ -61,6 +61,33 @@ object GithubReleases : GithubRepository {
         ).parsed<GithubTag>().githubObject.sha
     }
 
+    /** Dernière version publiée, servie par le site (fiche écrite par release.yml). */
+    const val SITE_VERSION_URL = "https://missatv.pages.dev/api/version"
+
+    /**
+     * Fiche /api/version du site → [GithubFile]. Null si elle est incomplète : l'adresse doit
+     * être en HTTPS sur le site, l'empreinte SHA-256 présente (vérifiée après téléchargement).
+     */
+    internal fun parseSiteVersion(text: String): GithubFile? {
+        val o = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return null
+        val version = o.optString("version").trim()
+        val url = o.optString("url").trim()
+        val sha = o.optString("sha256").trim().lowercase()
+        if (!Regex("""\d+(\.\d+)*""").matches(version)) return null
+        if (!url.startsWith("https://missatv.pages.dev/")) return null
+        if (!Regex("[0-9a-f]{64}").matches(sha)) return null
+        val tag = o.optString("tag").ifBlank { "v$version" }
+        return GithubFile(
+            digest = "sha256:$sha",
+            downloadUrl = url,
+            displayName = version,
+            changeLog = o.optString("notes"),
+            tagName = tag,
+            // Sert à « Ignorer cette version » : propre à chaque version.
+            nodeId = "site-$tag-${o.optLong("versionCode")}",
+        )
+    }
+
     @Throws
     override suspend fun getRelease(
         userName: String,
@@ -69,6 +96,11 @@ object GithubReleases : GithubRepository {
         prereleaseTag: String,
         contentType: String,
     ): GithubFile {
+        // Version publiée : le site d'abord (le dépôt GitHub peut être privé), GitHub en secours.
+        if (!prerelease) {
+            runCatching { parseSiteVersion(app.get(SITE_VERSION_URL, timeout = 15L).text) }
+                .getOrNull()?.let { return it }
+        }
         val latestReleaseUrl = if (prerelease) {
             // Find the release object
             // https://docs.github.com/en/rest/releases/releases?apiVersion=2026-03-10#get-a-release-by-tag-name
@@ -97,8 +129,16 @@ object GithubReleases : GithubRepository {
         return GithubFile(
             digest = foundAsset.digest,
             downloadUrl = foundAsset.browserDownloadUrl,
-            displayName = foundAsset.name.substringBeforeLast("."),
-            changeLog = latestRelease.body,
+            // Le fichier s'appelle toujours MISSA-TV-360-PLUS.apk (lien fixe du site) : le
+            // numéro de version vient de l'étiquette (v4.9.1 → 4.9.1).
+            displayName = if (prerelease) {
+                foundAsset.name.substringBeforeLast(".")
+            } else {
+                latestRelease.tagName.removePrefix("v")
+            },
+            // Dans l'application, seules les nouveautés : pas les consignes d'installation.
+            changeLog = latestRelease.body.substringBefore("## Installer").trim()
+                .ifBlank { latestRelease.body },
             tagName = latestRelease.tagName,
             nodeId = latestRelease.nodeId
         )
