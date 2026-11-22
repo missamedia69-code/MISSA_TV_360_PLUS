@@ -44,7 +44,7 @@
     <div class="wrap narrow">
       <span class="kicker">Vos données</span>
       <h1>Politique de confidentialité</h1>
-      <p class="section-lead">En bref : pas de compte obligatoire, pas de publicité, pas de mesure d'audience. Vos favoris et réglages restent sur votre appareil ; seuls l'essai et l'abonnement passent par notre serveur.</p>
+      <p class="section-lead">En bref : pas de compte obligatoire, pas de publicité ni de traceur dans l'application. Vos favoris et réglages restent sur votre appareil ; seuls l'essai et l'abonnement passent par notre serveur.</p>
     </div>
   </div>
   <div class="legal">
@@ -128,13 +128,24 @@
     <p>
       L'adresse principale de ce site, missatv.pages.dev, est hébergée par Cloudflare Pages, qui
       traite l'adresse IP des visiteurs pour fournir et protéger le service.
-      Le site n'utilise ni cookie, ni mesure d'audience.
+      Le site compte chaque appui sur « Télécharger » (date, pays et, si le lien suivi l'indique,
+      la provenance, par exemple « facebook »), sans cookie ni adresse IP.
     </p>
+    <p>
+      Pour mesurer nos publicités sur Facebook et Instagram, le site peut utiliser le pixel de
+      Meta Platforms Ireland Ltd., <strong>seulement si vous cliquez sur « Accepter »</strong>
+      dans le bandeau affiché à votre arrivée. Il dépose alors un cookie de Meta et indique à
+      Meta votre visite et votre appui sur « Télécharger ». Meta traite ces données selon sa
+      <a href="https://www.facebook.com/privacy/policy/">politique de confidentialité</a>. Si vous
+      refusez, rien n'est envoyé à Meta. L'application elle-même ne contient aucun traceur.
+    </p>
+    <p><a href="#" data-consent-reset hidden>Modifier mon choix pour le pixel Meta</a></p>
 
     <h2>Vos droits</h2>
     <p>
-      Comme nous ne conservons aucune donnée vous concernant, il n'y a rien à consulter ou à
-      supprimer de notre côté. Pour effacer vos données de l'application, videz ses données
+      En dehors de l'essai et de l'abonnement décrits plus haut, nous ne conservons aucune donnée
+      vous concernant. Les données du pixel Meta sont gérées par Meta, depuis votre compte
+      Facebook ou Instagram. Pour effacer vos données de l'application, videz ses données
       dans les paramètres Android ou désinstallez-la. Pour toute question, écrivez-nous depuis
       la page <a href="contact.html">Contact</a>.
     </p>
@@ -181,5 +192,6 @@
     </div>
   </div>
 </footer>
+<script src="mesure.js" defer></script>
 </body>
 </html>

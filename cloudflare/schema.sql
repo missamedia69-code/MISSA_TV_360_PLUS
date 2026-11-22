@@ -47,6 +47,13 @@ CREATE TABLE IF NOT EXISTS downloads (
   country  TEXT
 );
 CREATE INDEX IF NOT EXISTS downloads_at ON downloads(at);
+
+-- Provenance des téléchargements (lien suivi avec ?src=facebook, whatsapp...), sans cookie.
+CREATE TABLE IF NOT EXISTS download_sources (
+  at       INTEGER NOT NULL,
+  source   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS download_sources_at ON download_sources(at);
 CREATE INDEX IF NOT EXISTS devices_first_seen ON devices(first_seen);
 CREATE INDEX IF NOT EXISTS devices_last_seen ON devices(last_seen);
 
