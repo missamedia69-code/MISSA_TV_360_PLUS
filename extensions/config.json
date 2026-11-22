@@ -3,13 +3,6 @@
   "exclusif": true,
   "extensions": [
     {
-      "depot": "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
-      "nomDepot": "Mega repository",
-      "extension": "MegaProvider",
-      "nom": "MegaProvider",
-      "univers": []
-    },
-    {
       "depot": "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
       "nomDepot": "Megix Repo(Hindi & English)",
       "extension": "CineStream",
