@@ -102,6 +102,7 @@
       <div class="stat"><b id="s-subs">–</b><span>abonnés</span></div>
       <div class="stat"><b id="s-revenue">–</b><span>FCFA encaissés (<span id="s-payments">–</span> paiements)</span></div>
     </div>
+    <p class="muted" id="s-sources" hidden></p>
     <div class="actions">
       <button type="button" id="refresh">Afficher / actualiser</button>
       <button type="button" id="csv">Liste des appareils (Excel)</button>
@@ -216,6 +217,9 @@
         $("s-active").textContent = fmt(j.activeToday); $("s-active7").textContent = fmt(j.active7d);
         $("s-trial").textContent = fmt(j.inTrial); $("s-subs").textContent = fmt(j.subscribed);
         $("s-revenue").textContent = fmt(j.revenue); $("s-payments").textContent = fmt(j.payments);
+        var src = (j.sources30d || []).map(function (r) { return r.source + " : " + fmt(r.n); });
+        $("s-sources").textContent = "Provenance des téléchargements (30 jours) — " + (src.length ? src.join(" · ") : "aucun");
+        $("s-sources").hidden = false;
         $("stats").hidden = false;
         sayStats("");
       }).catch(function () { sayStats("Pas de connexion au serveur.", "err"); });

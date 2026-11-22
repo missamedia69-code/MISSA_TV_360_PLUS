@@ -514,7 +514,13 @@ async function versionInfo(env) {
 async function download(request, env) {
   try {
     const country = (request.cf && request.cf.country) || null;
-    await env.DB.prepare("INSERT INTO downloads (at, country) VALUES (?, ?)").bind(Date.now(), country).run();
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO downloads (at, country) VALUES (?, ?)").bind(now, country).run();
+    // Provenance (?src=facebook...) : lettres, chiffres, - et _ seulement, 24 caractères au plus.
+    const src = (new URL(request.url).searchParams.get("src") || "").toLowerCase();
+    if (/^[a-z0-9_-]{1,24}$/.test(src)) {
+      await env.DB.prepare("INSERT INTO download_sources (at, source) VALUES (?, ?)").bind(now, src).run();
+    }
   } catch (e) {
     console.error("download count", e);
   }
@@ -751,8 +757,27 @@ async function adminStats(request, env) {
       "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at > ?", now),
     payments: await one("SELECT COUNT(*) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0"),
     revenue: await one("SELECT COALESCE(SUM(amount), 0) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0"),
+    sources30d: await downloadSources(env, now - 30 * DAY),
     serverTime: now,
   });
+}
+
+/** Téléchargements par provenance depuis [since] (« direct » = sans ?src). */
+async function downloadSources(env, since) {
+  try {
+    const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM downloads WHERE at > ?").bind(since).first();
+    const rows = await env.DB.prepare(
+      "SELECT source, COUNT(*) AS n FROM download_sources WHERE at > ? GROUP BY source ORDER BY n DESC LIMIT 20"
+    ).bind(since).all();
+    const list = (rows.results || []).map((r) => ({ source: String(r.source), n: r.n }));
+    const tagged = list.reduce((a, r) => a + r.n, 0);
+    const direct = Math.max(0, (total ? total.n : 0) - tagged);
+    if (direct > 0) list.push({ source: "direct", n: direct });
+    return list;
+  } catch (e) {
+    console.error("download sources", e);
+    return [];
+  }
 }
 
 /** Liste des appareils au format CSV (s'ouvre dans Excel). */

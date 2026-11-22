@@ -858,3 +858,17 @@ mark.todo {
 }
 .footer-bottom p { margin: 0; }
 @media (max-width: 760px) { .footer-grid { grid-template-columns: 1fr 1fr; } .footer-about { grid-column: 1 / -1; } }
+
+/* Bandeau d'accord du pixel Meta (mesure.js) */
+.consent { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9999; max-width: 520px; margin: 0 auto;
+  background: #141821; color: #eef1f6; border: 1px solid rgba(255,255,255,.16); border-radius: 18px;
+  padding: 16px 16px 14px; box-shadow: 0 10px 40px rgba(0,0,0,.6); font-size: 15px; line-height: 1.5; }
+.consent p { margin: 0; }
+.consent-title { font-weight: 700; font-size: 16px; margin-bottom: 4px !important; }
+.consent-text { color: #a6aebc; font-size: 14px; }
+.consent-text a { color: #2fd37a; }
+.consent-actions { display: flex; gap: 10px; margin-top: 12px; }
+.consent-actions button { flex: 1; min-height: 48px; padding: 12px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.consent-no { border: 1px solid rgba(255,255,255,.2); background: transparent; color: #eef1f6; }
+.consent-yes { border: 0; background: #2fd37a; color: #062414; }
+.consent-actions button:focus-visible { outline: 3px solid #2fd37a; outline-offset: 2px; }
