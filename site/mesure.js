@@ -13,7 +13,7 @@
   "use strict";
 
   // Identifiant du pixel (Gestionnaire d'événements Meta → Sources de données). Vide = désactivé.
-  var PIXEL_ID = "";
+  var PIXEL_ID = "1949482769368544";
 
   var KEY = "missa-consent";
   var EN = (document.documentElement.lang || "fr").toLowerCase().indexOf("en") === 0;
