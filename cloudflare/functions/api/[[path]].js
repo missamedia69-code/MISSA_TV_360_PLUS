@@ -66,6 +66,7 @@ export async function onRequest(context) {
     if (path === "/admin/grant" && request.method === "POST") return await adminGrant(request, env);
     if (path === "/admin/stats" && request.method === "GET") return await adminStats(request, env);
     if (path === "/admin/devices.csv" && request.method === "GET") return await adminDevicesCsv(request, env);
+    if (path === "/admin/details" && request.method === "GET") return await adminDetails(request, env);
     if (path === "/support" && request.method === "POST") return cors(await support(request, env));
     if (path === "/admin/tickets" && request.method === "GET") return await adminTickets(request, env);
     if (path === "/admin/tickets" && request.method === "POST") return await adminTicketUpdate(request, env);
@@ -778,6 +779,74 @@ async function downloadSources(env, since) {
     console.error("download sources", e);
     return [];
   }
+}
+
+/**
+ * Statistiques détaillées pour /admin/ : par heure (48 h), par jour (30 j), heure de la journée,
+ * pays, provenance, modèles d'appareils et derniers téléchargements. Heures à l'heure du
+ * Cameroun (UTC+1, sans heure d'été).
+ */
+async function adminDetails(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const now = Date.now();
+  const TZ = 3600; // secondes : UTC+1
+  const all = async (sql, ...args) => ((await env.DB.prepare(sql).bind(...args).all()).results || []);
+  const since48h = now - 2 * DAY;
+  const since30 = now - 30 * DAY;
+  const hourKey = (col) => `strftime('%Y-%m-%d %H:00', ${col} / 1000 + ${TZ}, 'unixepoch')`;
+  const dayKey = (col) => `strftime('%Y-%m-%d', ${col} / 1000 + ${TZ}, 'unixepoch')`;
+
+  const [dlHours, devHours, dlDays, devDays, payDays, hourOfDay, countries, sources, models, recent] =
+    await Promise.all([
+      all(`SELECT ${hourKey("at")} AS k, COUNT(*) AS n FROM downloads WHERE at > ? GROUP BY k`, since48h),
+      all(`SELECT ${hourKey("first_seen")} AS k, COUNT(*) AS n FROM devices WHERE first_seen > ? GROUP BY k`, since48h),
+      all(`SELECT ${dayKey("at")} AS k, COUNT(*) AS n FROM downloads WHERE at > ? GROUP BY k`, since30),
+      all(`SELECT ${dayKey("first_seen")} AS k, COUNT(*) AS n FROM devices WHERE first_seen > ? GROUP BY k`, since30),
+      all(`SELECT ${dayKey("completed_at")} AS k, COUNT(*) AS n, COALESCE(SUM(amount), 0) AS fcfa FROM payments
+           WHERE status = 'COMPLETED' AND is_test = 0 AND completed_at > ? GROUP BY k`, since30),
+      all(`SELECT CAST(strftime('%H', at / 1000 + ${TZ}, 'unixepoch') AS INTEGER) AS h, COUNT(*) AS n
+           FROM downloads WHERE at > ? GROUP BY h`, since30),
+      all(`SELECT COALESCE(country, '?') AS country, COUNT(*) AS n FROM downloads WHERE at > ?
+           GROUP BY country ORDER BY n DESC LIMIT 25`, since30),
+      downloadSources(env, since30),
+      all(`SELECT COALESCE(NULLIF(model, ''), '?') AS model, COUNT(*) AS n FROM devices WHERE first_seen > ?
+           GROUP BY model ORDER BY n DESC LIMIT 15`, since30),
+      all(`SELECT d.at AS at, d.country AS country, s.source AS source FROM downloads d
+           LEFT JOIN download_sources s ON s.at = d.at ORDER BY d.at DESC LIMIT 30`),
+    ]);
+
+  // Séries complètes (les heures et jours sans activité valent 0).
+  const map = (rows, field = "n") => Object.fromEntries(rows.map((r) => [r.k, r[field]]));
+  const label = (ms, withHour) => {
+    const iso = new Date(ms + TZ * 1000).toISOString();
+    return withHour ? iso.slice(0, 10) + " " + iso.slice(11, 13) + ":00" : iso.slice(0, 10);
+  };
+  const dlH = map(dlHours), devH = map(devHours);
+  const hours = [];
+  for (let i = 47; i >= 0; i--) {
+    const k = label(now - i * 3600 * 1000, true);
+    hours.push({ hour: k, downloads: dlH[k] || 0, installs: devH[k] || 0 });
+  }
+  const dlD = map(dlDays), devD = map(devDays), payN = map(payDays), payF = map(payDays, "fcfa");
+  const daysOut = [];
+  for (let i = 29; i >= 0; i--) {
+    const k = label(now - i * DAY, false);
+    daysOut.push({ day: k, downloads: dlD[k] || 0, installs: devD[k] || 0, payments: payN[k] || 0, fcfa: payF[k] || 0 });
+  }
+  const hod = Array.from({ length: 24 }, (_, h) => ({ hour: h, downloads: 0 }));
+  hourOfDay.forEach((r) => { if (r.h >= 0 && r.h < 24) hod[r.h].downloads = r.n; });
+
+  return json({
+    timezone: "UTC+1 (Cameroun)",
+    hours,
+    days: daysOut,
+    hourOfDay: hod,
+    countries,
+    sources,
+    models,
+    recent: recent.map((r) => ({ at: r.at, country: r.country || null, source: r.source || "direct" })),
+    serverTime: now,
+  });
 }
 
 /** Liste des appareils au format CSV (s'ouvre dans Excel). */
