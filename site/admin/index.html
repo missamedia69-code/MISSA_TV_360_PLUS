@@ -48,7 +48,10 @@
     .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
     .stat { background:#0f151c; border:1px solid var(--line); border-radius:12px; padding:12px; }
     .stat b { display:block; font-size:1.5rem; line-height:1.2; }
-    .stat span { color:var(--muted); font-size:.85rem; }
+    .stat > span { display:block; font-weight:600; font-size:.95rem; color:var(--text, #fff); }
+    .stat small { display:block; color:var(--muted); font-size:.8rem; margin-top:4px; line-height:1.35; }
+    .stat.wide { grid-column:1 / -1; }
+    h3.grp { font-size:.95rem; margin:16px 0 0; color:var(--muted); font-weight:600; }
     .det h3 { font-size:1rem; margin:18px 0 6px; }
     .det table { width:100%; border-collapse:collapse; font-size:.88rem; }
     .det th, .det td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
@@ -107,13 +110,25 @@
   <section class="card" aria-labelledby="st-title">
     <h2 id="st-title">Statistiques</h2>
     <p class="muted">Téléchargements comptés depuis le bouton du site ; appareils = installations qui ont ouvert l'application au moins une fois.</p>
-    <div class="stats" id="stats" hidden>
-      <div class="stat"><b id="s-downloads">–</b><span>téléchargements (<span id="s-dl7">–</span> en 7 jours)</span></div>
-      <div class="stat"><b id="s-devices">–</b><span>appareils (<span id="s-new7">–</span> nouveaux en 7 jours)</span></div>
-      <div class="stat"><b id="s-active">–</b><span>actifs aujourd'hui (<span id="s-active7">–</span> en 7 jours)</span></div>
-      <div class="stat"><b id="s-trial">–</b><span>en essai</span></div>
-      <div class="stat"><b id="s-subs">–</b><span>abonnés</span></div>
-      <div class="stat"><b id="s-revenue">–</b><span>FCFA encaissés (<span id="s-payments">–</span> paiements)</span></div>
+    <div id="stats" hidden>
+      <h3 class="grp">1. Du site au téléphone</h3>
+      <div class="stats">
+        <div class="stat"><b id="s-downloads">–</b><span>Ont téléchargé l'application</span><small>Appuis sur « Télécharger » du site. <span id="s-dl7">–</span> ces 7 derniers jours.</small></div>
+        <div class="stat"><b id="s-devices">–</b><span>L'ont installée et ouverte</span><small>Appareils qui ont ouvert l'appli au moins une fois. <span id="s-new7">–</span> nouveaux ces 7 jours<span id="s-rate"></span>.</small></div>
+        <div class="stat wide"><b id="s-active7">–</b><span>L'utilisent encore</span><small>Ont ouvert l'appli ces 7 derniers jours (<span id="s-active">–</span> aujourd'hui). C'est le meilleur chiffre pour « ont encore l'appli » : Android ne prévient pas quand quelqu'un la désinstalle.</small></div>
+      </div>
+      <h3 class="grp">2. Où en sont les appareils installés</h3>
+      <div class="stats">
+        <div class="stat"><b id="s-trial">–</b><span>En essai gratuit</span><small>Installés il y a moins de 24 h, essai encore en cours.</small></div>
+        <div class="stat"><b id="s-over">–</b><span>Essai terminé, sans payer</span><small>Les 24 h sont passées, jamais abonnés : bloqués sur l'écran d'abonnement.</small></div>
+        <div class="stat"><b id="s-subs">–</b><span>Abonnés</span><small>Abonnement payé ou offert, encore valable.</small></div>
+        <div class="stat"><b id="s-expired">–</b><span>Abonnement terminé</span><small>Ont été abonnés, abonnement expiré et pas renouvelé.</small></div>
+      </div>
+      <p class="muted" id="s-check"></p>
+      <h3 class="grp">3. Argent</h3>
+      <div class="stats">
+        <div class="stat wide"><b id="s-revenue">–</b><span>FCFA encaissés</span><small><span id="s-payments">–</span> paiement(s) réussi(s), hors paiements de test.</small></div>
+      </div>
     </div>
     <p class="muted" id="s-sources" hidden></p>
     <div class="actions">
@@ -249,6 +264,12 @@
         $("s-devices").textContent = fmt(j.devices); $("s-new7").textContent = fmt(j.newDevices7d);
         $("s-active").textContent = fmt(j.activeToday); $("s-active7").textContent = fmt(j.active7d);
         $("s-trial").textContent = fmt(j.inTrial); $("s-subs").textContent = fmt(j.subscribed);
+        $("s-over").textContent = fmt(j.trialOver); $("s-expired").textContent = fmt(j.subExpired);
+        $("s-rate").textContent = j.downloads ? " · " + Math.round(100 * j.devices / j.downloads) + " % des téléchargements" : "";
+        var sum = (j.inTrial || 0) + (j.trialOver || 0) + (j.subscribed || 0) + (j.subExpired || 0);
+        $("s-check").textContent = "En essai + essai terminé + abonnés + abonnement terminé = " + fmt(sum) +
+          " (sur " + fmt(j.devices) + " appareils installés)." +
+          (j.devices ? " " + Math.round(100 * (j.subscribed || 0) / j.devices) + " % des appareils installés sont abonnés." : "");
         $("s-revenue").textContent = fmt(j.revenue); $("s-payments").textContent = fmt(j.payments);
         var src = (j.sources30d || []).map(function (r) { return r.source + " : " + fmt(r.n); });
         $("s-sources").textContent = "Provenance des téléchargements (30 jours) — " + (src.length ? src.join(" · ") : "aucun");

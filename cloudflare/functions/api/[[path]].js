@@ -756,6 +756,13 @@ async function adminStats(request, env) {
       "(SELECT 1 FROM subscriptions s WHERE s.id = d.subscription_id)", trialEnd, now),
     subscribed: await one(
       "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at > ?", now),
+    // Essai de 24 h terminé, jamais abonné (bloqués sur l'écran d'abonnement).
+    trialOver: await one(
+      "SELECT COUNT(*) AS n FROM devices d WHERE d.first_seen + ? <= ? AND NOT EXISTS " +
+      "(SELECT 1 FROM subscriptions s WHERE s.id = d.subscription_id)", trialEnd, now),
+    // Abonnement (payé ou offert) arrivé à échéance, pas renouvelé.
+    subExpired: await one(
+      "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at <= ?", now),
     payments: await one("SELECT COUNT(*) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0"),
     revenue: await one("SELECT COALESCE(SUM(amount), 0) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0"),
     sources30d: await downloadSources(env, now - 30 * DAY),
