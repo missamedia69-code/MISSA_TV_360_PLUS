@@ -49,6 +49,19 @@
     .stat { background:#0f151c; border:1px solid var(--line); border-radius:12px; padding:12px; }
     .stat b { display:block; font-size:1.5rem; line-height:1.2; }
     .stat span { color:var(--muted); font-size:.85rem; }
+    .det h3 { font-size:1rem; margin:18px 0 6px; }
+    .det table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    .det th, .det td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    .det th { color:var(--muted); font-weight:600; }
+    .det td.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .det td.b { width:35%; }
+    .bar { height:10px; border-radius:5px; background:var(--green); min-width:2px; }
+    .bar.y { background:var(--yellow); }
+    .hod { display:flex; align-items:flex-end; gap:2px; height:90px; margin-top:6px; }
+    .hod div { flex:1; background:var(--green); border-radius:3px 3px 0 0; min-height:1px; }
+    .hodx { display:flex; gap:2px; font-size:.65rem; color:var(--muted); }
+    .hodx span { flex:1; text-align:center; }
+    .scroll { max-height:320px; overflow:auto; }
     .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
     .ticket { background:#0f151c; border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
     .ticket.done { opacity:.55; }
@@ -108,6 +121,26 @@
       <button type="button" id="csv">Liste des appareils (Excel)</button>
     </div>
     <div class="msg" id="stmsg" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card det" aria-labelledby="dt-title" id="details" hidden>
+    <h2 id="dt-title">Détail</h2>
+    <p class="muted">Heures du Cameroun (UTC+1). Mis à jour avec « Afficher / actualiser ».</p>
+    <h3>Dernières 48 heures, heure par heure</h3>
+    <div class="scroll" id="d-hours"></div>
+    <h3>30 derniers jours, jour par jour</h3>
+    <div class="scroll" id="d-days"></div>
+    <h3>À quelle heure les gens téléchargent (30 jours)</h3>
+    <div class="hod" id="d-hod"></div>
+    <div class="hodx" id="d-hodx"></div>
+    <h3>Pays (30 jours)</h3>
+    <div id="d-countries"></div>
+    <h3>Provenance (30 jours)</h3>
+    <div id="d-sources"></div>
+    <h3>Appareils installés (30 jours)</h3>
+    <div id="d-models"></div>
+    <h3>30 derniers téléchargements</h3>
+    <div class="scroll" id="d-recent"></div>
   </section>
 
   <section class="card" aria-labelledby="an-title">
@@ -222,8 +255,74 @@
         $("s-sources").hidden = false;
         $("stats").hidden = false;
         sayStats("");
+        loadDetails();
       }).catch(function () { sayStats("Pas de connexion au serveur.", "err"); });
   });
+
+  // ---- Détail (heures, jours, pays, provenance, modèles)
+  var regionNames = null;
+  try { regionNames = new Intl.DisplayNames(["fr"], { type: "region" }); } catch (e) {}
+  function countryName(c) {
+    if (!c || c === "?" || c === "XX" || c === "T1") return "Inconnu";
+    try { return (regionNames && regionNames.of(c)) || c; } catch (e) { return c; }
+  }
+  function mk(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+  function barCell(n, max, yellow) {
+    var td = mk("td", null, "b"); var b = mk("div", null, "bar" + (yellow ? " y" : ""));
+    b.style.width = (max ? Math.round(100 * n / max) : 0) + "%"; td.appendChild(b); return td;
+  }
+  function table(target, headers, rows) {
+    var box = $(target); box.textContent = "";
+    if (!rows.length) { box.appendChild(mk("p", "Aucune donnée pour l'instant.", "muted")); return; }
+    var t = mk("table"), tr = mk("tr");
+    headers.forEach(function (h) { tr.appendChild(mk("th", h)); }); t.appendChild(tr);
+    rows.forEach(function (cells) {
+      var r = mk("tr");
+      cells.forEach(function (c) { r.appendChild(c instanceof Node ? c : mk("td", String(c), typeof c === "number" ? "n" : null)); });
+      t.appendChild(r);
+    });
+    box.appendChild(t);
+  }
+  function listWithBars(target, rows, nameOf) {
+    var max = rows.reduce(function (m, r) { return Math.max(m, r.n); }, 0);
+    table(target, ["", "", "Nombre"], rows.map(function (r) { return [nameOf(r), barCell(r.n, max), r.n]; }));
+  }
+  function frDay(iso) {
+    var d = new Date(iso + "T12:00:00Z");
+    return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  }
+  function loadDetails() {
+    fetch("/api/admin/details", { headers: { "Authorization": "Bearer " + token() } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j) return;
+        var hours = j.hours.filter(function (h) { return h.downloads || h.installs; }).reverse();
+        var maxH = hours.reduce(function (m, h) { return Math.max(m, h.downloads, h.installs); }, 0);
+        table("d-hours", ["Heure", "Téléch.", "", "Install.", ""], hours.map(function (h) {
+          return [frDay(h.hour.slice(0, 10)) + " " + h.hour.slice(11), h.downloads, barCell(h.downloads, maxH), h.installs, barCell(h.installs, maxH, true)];
+        }));
+        var days = j.days.filter(function (d) { return d.downloads || d.installs || d.payments; }).reverse();
+        var maxD = days.reduce(function (m, d) { return Math.max(m, d.downloads, d.installs); }, 0);
+        table("d-days", ["Jour", "Téléch.", "", "Install.", "Paiem.", "FCFA"], days.map(function (d) {
+          return [frDay(d.day), d.downloads, barCell(d.downloads, maxD), d.installs, d.payments, d.fcfa];
+        }));
+        var hod = $("d-hod"), hodx = $("d-hodx"); hod.textContent = ""; hodx.textContent = "";
+        var maxO = j.hourOfDay.reduce(function (m, h) { return Math.max(m, h.downloads); }, 0);
+        j.hourOfDay.forEach(function (h) {
+          var b = mk("div"); b.style.height = (maxO ? Math.round(100 * h.downloads / maxO) : 0) + "%";
+          b.title = h.hour + " h : " + h.downloads + " téléchargement(s)"; hod.appendChild(b);
+          hodx.appendChild(mk("span", h.hour % 3 === 0 ? h.hour + "h" : ""));
+        });
+        listWithBars("d-countries", j.countries, function (r) { return countryName(r.country); });
+        listWithBars("d-sources", j.sources, function (r) { return r.source; });
+        listWithBars("d-models", j.models, function (r) { return r.model; });
+        table("d-recent", ["Date et heure", "Pays", "Provenance"], j.recent.map(function (r) {
+          var t = new Date(r.at).toLocaleString("fr-FR", { timeZone: "Africa/Douala", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+          return [t, countryName(r.country), r.source];
+        }));
+        $("details").hidden = false;
+      }).catch(function () {});
+  }
 
   $("csv").addEventListener("click", function () {
     if (!token()) { sayStats("Entrez d'abord le mot de passe administrateur.", "err"); return; }
