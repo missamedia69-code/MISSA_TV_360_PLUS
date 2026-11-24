@@ -179,6 +179,8 @@ class MediaUniverseViewModel : ViewModel() {
         private const val PREF_FAVORITE_LIVE_URLS = "missa_fav_live_urls_v1"
         private const val PREF_LAST_LIVE_URL = "missa_last_live_url_v1"
         const val MAX_COLLAPSED_ROWS = 12
+        /** Univers dont les rangées sont rangées par popularité (4.9.5). */
+        private val POPULARITY_SORTED_UNIVERSES = setOf("home", "films", "series")
         private val titleYearRegex = Regex("""\(((?:19|20)\d{2})\)""")
 
         internal fun extractEpisodeCountHint(response: SearchResponse): Int? = when (response) {
@@ -492,6 +494,25 @@ class MediaUniverseViewModel : ViewModel() {
     @Volatile
     private var pendingReload = false
 
+    /** Liste des titres de l'heure (TMDB), relue toutes les 12 h au plus (4.9.5). */
+    private var trendingJob: Job? = null
+
+    private fun refreshTrendingInBackground() {
+        if (trendingJob?.isActive == true) return
+        if (!MissaAppState.hasUsableNetwork(context)) return
+        trendingJob = viewModelScope.launch {
+            val changed = runCatching { MissaTrending.refreshIfNeeded() }.getOrDefault(false)
+            if (!changed) return@launch
+            // Nouvelle liste : le bandeau et les rangées sont recalculés dans le nouvel ordre.
+            frozenHeroKeysByUniverse.remove("home")
+            frozenHeroKeysByUniverse.remove("films")
+            frozenHeroKeysByUniverse.remove("series")
+            _catalogSnapshot.value?.let { snap ->
+                if (snap.entries.isNotEmpty()) _catalogSnapshot.value = snap.copy(entries = ArrayList(snap.entries))
+            }
+        }
+    }
+
     /** Attente des extensions au démarrage (une seule à la fois). */
     private var pluginWaitJob: Job? = null
     private var lastLoadedProviderSignature: String = ""
@@ -728,6 +749,7 @@ class MediaUniverseViewModel : ViewModel() {
             // Force the next projection to re-roll the promoted YouTube cards (FRESH-01).
             musicRotationLaunchSeed = Long.MIN_VALUE
         }
+        refreshTrendingInBackground()
         val current = _catalogSnapshot.value ?: UnifiedCatalogSnapshot()
         val now = System.currentTimeMillis()
         val providerSignature = computeProviderSignature()
@@ -1707,7 +1729,17 @@ class MediaUniverseViewModel : ViewModel() {
             }
         }
 
-        for (entry in sourceFilteredEntries) {
+        // 4.9.5 : accueil, Films et Séries rangés par popularité (titres « de l'heure » d'abord,
+        // puis les plus récents) au lieu de l'ordre d'arrivée des extensions. Chaque rangée est
+        // remplie dans cet ordre, donc ses premières vignettes sont les plus en vogue.
+        val popularityOrdered = universeId in POPULARITY_SORTED_UNIVERSES && searchQuery.isBlank()
+        val orderedEntries = if (popularityOrdered) {
+            MissaTrending.sortByPopularity(sourceFilteredEntries) { it.primary }
+        } else {
+            sourceFilteredEntries
+        }
+
+        for (entry in orderedEntries) {
             val entryUrl = entry.primary.url
             // DOC-LIVE-01: live channels & streams detected in plugin feeds (url, section, tags)
             // even when the plugin never stamped TvType.Live on the item.
@@ -1758,6 +1790,42 @@ class MediaUniverseViewModel : ViewModel() {
                 ) {
                     bucket.isHorizontal = true
                 }
+            }
+        }
+
+        // 4.9.5 : « Tendances & Nouveautés » de l'accueil = vrais titres de l'heure (TMDB), du
+        // plus au moins populaire, complétés par les sorties de cette année et de l'an dernier.
+        // Avant : tout titre dont la rubrique contenait « top », « 2025 »… (un accueil en vrac).
+        if (universeId == "home" && searchQuery.isBlank()) {
+            val trendCat = MissaCategory.HOME_TRENDING
+            val picked = LinkedHashMap<String, SearchResponse>()
+            val videoEntries = orderedEntries.filter { e ->
+                e.effectiveType != TvType.Live && (e.universes.contains("films") || e.universes.contains("series"))
+            }
+            for (e in videoEntries) {
+                val rank = MissaTrending.rankOf(e.primary.name) ?: continue
+                if (rank < MissaTrending.TRENDING_RANK_LIMIT) picked.putIfAbsent(e.primary.url, e.primary)
+                if (picked.size >= 40) break
+            }
+            if (picked.size < 12) {
+                for (e in videoEntries) {
+                    if (picked.size >= 24) break
+                    if (MissaTrending.isRecent(e.primary)) picked.putIfAbsent(e.primary.url, e.primary)
+                }
+            }
+            if (picked.isEmpty()) {
+                buckets.remove(trendCat.id)
+            } else {
+                val bucket = buckets.getOrPut(trendCat.id) {
+                    BucketData(
+                        key = trendCat.id,
+                        rowTitle = resolveStr(ctx, trendCat.rowTitleRes, trendCat.id),
+                        chipLabel = resolveStr(ctx, trendCat.chipLabelRes, trendCat.id),
+                        rank = trendCat.editorialRank
+                    )
+                }
+                bucket.items.clear()
+                bucket.items.addAll(picked.values)
             }
         }
 
@@ -2223,8 +2291,13 @@ class MediaUniverseViewModel : ViewModel() {
         ) {
             frozenKeys.mapNotNull { byKey[it] }
         } else {
+            // 4.9.5 : le grand bandeau présente d'abord les titres de l'heure (TMDB).
+            val heroRank = eligible.associate { e ->
+                e.dedupKey to (MissaTrending.rankOf(e.primary.name) ?: Int.MAX_VALUE)
+            }
             val ranked = eligible.sortedWith(
-                compareByDescending<UnifiedCatalogEntry> { !it.primary.posterUrl.isNullOrBlank() }
+                compareBy<UnifiedCatalogEntry> { heroRank[it.dedupKey] ?: Int.MAX_VALUE }
+                    .thenByDescending { !it.primary.posterUrl.isNullOrBlank() }
                     .thenByDescending { it.details != null }
                     .thenByDescending { !it.details?.backgroundPosterUrl.isNullOrBlank() }
                     .thenByDescending { it.sources.size }

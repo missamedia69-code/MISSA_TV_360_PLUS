@@ -125,6 +125,15 @@ Puis, toujours d'après le rapport sur téléphone, les points restants :
 - **Images** : logos SVG affichés ; miniatures YouTube « _custom » remplacées par une miniature
   qui existe toujours ; position des messages appliquée sur Android 11+.
 
+Puis d'après le test sur télé 512 Mo (APK de test `34f148…`) :
+- **Accueil « en vrac »** : la liste des films et séries les plus regardés de la semaine puis
+  les plus populaires du moment (TMDB) est lue toutes les 12 h. « Tendances & Nouveautés »
+  ne montre plus que ces titres (du plus au moins populaire), complétés par les sorties de
+  l'année ; le grand bandeau les présente d'abord ; dans l'Accueil, Films et Séries, chaque
+  rangée commence par les titres en vogue, puis les plus récents.
+- **Dépôt « AMSC French » toujours présent** : l'APK lit la configuration publiée sur le site,
+  qui n'est mise à jour qu'après passage sur `main`.
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur
