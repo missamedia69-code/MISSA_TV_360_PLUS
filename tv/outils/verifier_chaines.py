@@ -157,6 +157,9 @@ def main():
         print(f"{host}\t{c['ok']}\t{c['geobloquee']}\t{c['morte']}\t{c['lente']}\t{c['autre']}")
     errs = collections.Counter(d for s, d in results if s == "morte")
     print("causes des chaînes mortes :", dict(errs.most_common(8)))
+    for ch, (state, detail) in zip(chans, results):
+        if state == "morte":
+            print(f"MORTE\t{mask(ch['url'])}\t{detail}")
 
 
 if __name__ == "__main__":
