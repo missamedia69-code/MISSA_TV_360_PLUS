@@ -105,6 +105,13 @@ object MissaLicence {
         }
     }
 
+    /** Jeton d'accès aux contenus encore valable au moins 5 min, ou null. */
+    fun contentToken(ctx: Context, now: Long = System.currentTimeMillis()): String? {
+        val p = prefs(ctx)
+        val token = p.getString("contentToken", null)?.takeIf { it.isNotBlank() } ?: return null
+        return token.takeIf { p.getLong("contentTokenExpiresAt", 0) - now > 5 * 60_000 }
+    }
+
     /** Vrai s'il est temps de redemander l'état au serveur. */
     fun shouldRefresh(ctx: Context, now: Long = System.currentTimeMillis()): Boolean {
         val lastTry = prefs(ctx).getLong("lastTry", 0)
@@ -146,6 +153,15 @@ object MissaLicence {
                 j.optJSONArray("plans")?.let { putString("plans", it.toString()) }
                 putLong("serverOffset", serverTime - (sent + received) / 2)
                 putLong("lastOk", received)
+                // Jeton d'accès aux contenus (chaînes, extensions, jeux), voir MissaContentAccess.
+                val token = j.optString("contentToken")
+                if (token.isNotBlank()) {
+                    putString("contentToken", token)
+                    putLong("contentTokenExpiresAt", j.optLong("contentTokenExpiresAt"))
+                } else {
+                    remove("contentToken")
+                    remove("contentTokenExpiresAt")
+                }
             }
             true
         } catch (e: Exception) {

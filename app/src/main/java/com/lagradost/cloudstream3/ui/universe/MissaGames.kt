@@ -347,6 +347,7 @@ object MissaGames {
             readTimeout = 30_000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", USER_AGENT)
+            com.lagradost.cloudstream3.ui.activation.MissaContentAccess.authorize(this)
         }
 
     private fun httpGetText(url: String): String {

@@ -131,7 +131,12 @@
         <div class="stat"><b id="s-expired">–</b><span>Abonnement terminé</span><small>Ont été abonnés, abonnement expiré et pas renouvelé.</small></div>
       </div>
       <p class="muted" id="s-check"></p>
-      <h3 class="grp">4. Argent</h3>
+      <h3 class="grp">4. Protection des contenus</h3>
+      <div class="stats">
+        <div class="stat wide"><b id="s-gate">–</b><span>Demandes de contenus avec jeton (7 jours)</span><small id="s-gate-detail">–</small></div>
+        <div class="stat wide"><b id="s-ver-top">–</b><span>Versions de l'application (vues ces 7 jours)</span><small id="s-versions">–</small></div>
+      </div>
+      <h3 class="grp">5. Argent</h3>
       <div class="stats">
         <div class="stat wide"><b id="s-revenue">–</b><span>FCFA encaissés</span><small><span id="s-payments">–</span> paiement(s) réussi(s), hors paiements de test.</small></div>
       </div>
@@ -273,6 +278,16 @@
         $("s-over").textContent = fmt(j.trialOver); $("s-expired").textContent = fmt(j.subExpired);
         $("s-still").textContent = fmt(j.stillInstalled); $("s-silent").textContent = fmt(j.silent);
         $("s-gone").textContent = fmt(j.probablyUninstalled); $("s-tracked").textContent = fmt(j.trackedDaily);
+        var ca = j.contentAccess7d || { withToken: 0, without: 0, mode: "log" };
+        var totalCa = ca.withToken + ca.without;
+        $("s-gate").textContent = totalCa ? Math.round(100 * ca.withToken / totalCa) + " %" : "–";
+        var modes = { on: "ACTIVÉ : les demandes sans jeton sont refusées.",
+          log: "Surveillance : tout est servi, mais compté. Quand ce chiffre approche 95 %, activez le blocage (variable MISSA_CONTENT_GATING = on).",
+          off: "Désactivé : rien n'est compté." };
+        $("s-gate-detail").textContent = fmt(ca.withToken) + " avec jeton, " + fmt(ca.without) + " sans jeton (anciennes versions ou applis modifiées). Mode : " + (modes[ca.mode] || ca.mode);
+        var vs = j.versions || [];
+        $("s-ver-top").textContent = vs.length ? vs[0].version : "–";
+        $("s-versions").textContent = vs.length ? vs.map(function (v) { return v.version + " : " + fmt(v.n); }).join(" · ") + " (versions 4.9.2 et plus)" : "Aucun signe de vie encore (versions 4.9.2 et plus).";
         $("s-rate").textContent = j.downloads ? " · " + Math.round(100 * j.devices / j.downloads) + " % des téléchargements" : "";
         var sum = (j.inTrial || 0) + (j.trialOver || 0) + (j.subscribed || 0) + (j.subExpired || 0);
         $("s-check").textContent = "En essai + essai terminé + abonnés + abonnement terminé = " + fmt(sum) +

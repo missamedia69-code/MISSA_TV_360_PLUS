@@ -1,3 +1,4 @@
+import { issueToken } from "../../lib/gate.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
 //
@@ -110,6 +111,17 @@ async function licence(request, env) {
   st.plans = ["m1", "m3", "m6", "year"].map((id) => ({
     id, amount: PLANS[id].amount, currency: PLANS[id].currency, days: PLANS[id].days, label: PLANS[id].label,
   }));
+  // Jeton d'accès aux contenus (chaînes, extensions, jeux) : seulement si l'appli est utilisable
+  // (essai, abonnement, délai de grâce, ou blocage désactivé). Voir lib/gate.js.
+  if (!st.enforced || ["trial", "active", "grace"].includes(st.state)) {
+    try {
+      const t = await issueToken(env, deviceId, now);
+      st.contentToken = t.token;
+      st.contentTokenExpiresAt = t.expiresAt;
+    } catch (e) {
+      console.error("content token", e);
+    }
+  }
   return json(st);
 }
 
@@ -782,6 +794,8 @@ async function adminStats(request, env) {
     // Encore installée ou non : dernier signe de vie = ouverture de l'appli (last_seen) ou
     // signe de vie quotidien en arrière-plan (device_pings, 4.9.2 et plus).
     ...(await lifeSigns(env, now)),
+    contentAccess7d: await contentAccess(env, now),
+    versions: await appVersions(env, now),
     // Abonnement (payé ou offert) arrivé à échéance, pas renouvelé.
     subExpired: await one(
       "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at <= ?", now),
@@ -813,6 +827,36 @@ async function lifeSigns(env, now) {
     probablyUninstalled: (row && row.gone) || 0,
     trackedDaily: (row && row.tracked) || 0,
   };
+}
+
+/** Demandes de contenus protégés sur 7 jours, avec / sans jeton valide, et mode actuel. */
+async function contentAccess(env, now) {
+  try {
+    const since = new Date(now - 7 * DAY).toISOString().slice(0, 10);
+    const rows = (await env.DB.prepare(
+      "SELECT ok, SUM(n) AS n FROM content_access WHERE day >= ? GROUP BY ok"
+    ).bind(since).all()).results || [];
+    const withToken = rows.filter((r) => r.ok === 1).reduce((a, r) => a + r.n, 0);
+    const without = rows.filter((r) => r.ok === 0).reduce((a, r) => a + r.n, 0);
+    const mode = ["on", "off"].includes(String(env.CONTENT_GATING || "").toLowerCase())
+      ? String(env.CONTENT_GATING).toLowerCase() : "log";
+    return { withToken, without, mode };
+  } catch (e) {
+    return { withToken: 0, without: 0, mode: "log" };
+  }
+}
+
+/** Versions de l'appli des appareils vus ces 7 derniers jours (signe de vie, 4.9.2 et plus). */
+async function appVersions(env, now) {
+  try {
+    const rows = (await env.DB.prepare(
+      "SELECT COALESCE(version, '?') AS version, COUNT(*) AS n FROM device_pings WHERE last_ping > ? " +
+      "GROUP BY version ORDER BY n DESC LIMIT 10"
+    ).bind(now - 7 * DAY).all()).results || [];
+    return rows.map((r) => ({ version: String(r.version), n: r.n }));
+  } catch (e) {
+    return [];
+  }
 }
 
 /** Téléchargements par provenance depuis [since] (« direct » = sans ?src). */

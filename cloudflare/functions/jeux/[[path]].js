@@ -11,6 +11,8 @@
 // app/ : l'APK de l'application et sa fiche version.json (envoyés par .github/workflows/release.yml).
 const ALLOWED = /^(rom|neogeo|app)\/[A-Za-z0-9._\-\/]+$/;
 
+import { guard } from "../../lib/gate.js";
+
 export async function onRequest({ request, params, env }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Méthode non permise", { status: 405 });
@@ -21,6 +23,11 @@ export async function onRequest({ request, params, env }) {
   const key = (Array.isArray(params.path) ? params.path : [params.path || ""]).join("/");
   if (!ALLOWED.test(key) || key.includes("..")) {
     return new Response("Introuvable", { status: 404 });
+  }
+  // Jeux, BIOS et moteur : jeton d'accès (cloudflare/lib/gate.js). L'APK (app/) reste public.
+  if (!key.startsWith("app/")) {
+    const refused = await guard(request, env, "jeux-fichiers");
+    if (refused) return refused;
   }
   const object = request.method === "HEAD" ? await env.JEUX.head(key) : await env.JEUX.get(key);
   if (!object) {
@@ -37,6 +44,6 @@ export async function onRequest({ request, params, env }) {
   } else {
     headers.set("content-type", "application/octet-stream");
   }
-  headers.set("cache-control", "public, max-age=86400");
+  headers.set("cache-control", key.startsWith("app/") ? "public, max-age=86400" : "private, max-age=86400");
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }

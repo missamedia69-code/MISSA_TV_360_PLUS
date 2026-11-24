@@ -57,6 +57,21 @@ CREATE INDEX IF NOT EXISTS download_sources_at ON download_sources(at);
 
 -- Signe de vie quotidien envoyé en arrière-plan par l'appli (4.9.2 et plus), même si elle
 -- n'est pas ouverte : distingue « appli encore installée » de « désinstallée ».
+-- Réglages du serveur (clé de signature des jetons d'accès, créée au premier usage).
+CREATE TABLE IF NOT EXISTS settings (
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL
+);
+
+-- Demandes de contenus protégés, par jour, avec ou sans jeton valide (voir lib/gate.js).
+CREATE TABLE IF NOT EXISTS content_access (
+  day   TEXT NOT NULL,
+  kind  TEXT NOT NULL,
+  ok    INTEGER NOT NULL,
+  n     INTEGER NOT NULL,
+  PRIMARY KEY (day, kind, ok)
+);
+
 CREATE TABLE IF NOT EXISTS device_pings (
   id         TEXT PRIMARY KEY,           -- même empreinte que devices.id
   last_ping  INTEGER NOT NULL,
