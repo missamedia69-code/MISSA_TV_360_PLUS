@@ -1154,8 +1154,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         val bar = binding?.missaRadioMiniPlayer ?: return
         val tr = musicState?.track
         if (tr != null) {
+            // Musiques et Podcasts ont chacun leur lecteur dans la page : pas de mini-lecteur en
+            // double, et jamais le lecteur de l'autre univers (un podcast dans Musiques, etc.).
             val hideOnScreen = currentDestId == R.id.navigation_player ||
-                currentDestId == R.id.navigation_universe_music
+                currentDestId == R.id.navigation_universe_music ||
+                currentDestId == R.id.navigation_universe_podcasts
             bar.isVisible = !hideOnScreen
             if (hideOnScreen) return
 

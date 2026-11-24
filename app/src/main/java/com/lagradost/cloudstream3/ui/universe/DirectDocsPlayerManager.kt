@@ -39,7 +39,12 @@ object DirectDocsPlayerManager {
     private const val ALL_ROW_CAP = 60
     private const val PROMOTED_MEMORY = 140
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Erreur imprévue en arrière-plan : notée et ignorée, jamais de fermeture de l'application.
+    private val ioScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            android.util.Log.e("MissaDocs", "Erreur en arrière-plan", e)
+        }
+    )
 
     private val _videosUpdated = MutableLiveData(0L)
     val videosUpdated: LiveData<Long> = _videosUpdated

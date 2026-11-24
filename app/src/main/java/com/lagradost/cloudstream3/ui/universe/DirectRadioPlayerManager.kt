@@ -82,7 +82,13 @@ object DirectRadioPlayerManager {
     val defaultStations: List<RadioStationPreset>
         get() = MissaRadioProviders.curatedInstantStations
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Une erreur imprévue pendant un chargement (réseau, flux mal formé, mémoire) est notée et
+    // ignorée : sans ce gestionnaire, elle remontait jusqu'au système et fermait l'application.
+    private val ioScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            android.util.Log.e("MissaRadio", "Erreur en arrière-plan", e)
+        }
+    )
     private var player: ExoPlayer? = null
     private var controllerFuture: Future<MediaController>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
