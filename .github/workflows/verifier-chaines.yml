@@ -28,10 +28,13 @@ jobs:
           python3 tv/outils/verifier_chaines.py tv/chaines.m3u rapport.md chaines-en-panne.txt
           cat rapport.md >> "$GITHUB_STEP_SUMMARY"
       - name: Rapport à télécharger
+        # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
+        # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: rapport-chaines
           path: |
             rapport.md
             chaines-en-panne.txt
-          retention-days: 30
+          retention-days: 7
