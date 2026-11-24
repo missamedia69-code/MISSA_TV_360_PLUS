@@ -1,0 +1,122 @@
+# MISSA TV 360 PLUS : suivi des améliorations (mise à jour du 24/11/2026)
+
+Ce document résume tout ce qui a été demandé, fait ou laissé en attente pendant la session de
+travail du 21 au 24 novembre 2026. Il sert de point de départ pour la prochaine session.
+
+## Où on en est
+
+| Élément | État |
+|---|---|
+| Version en ligne (site et mise à jour intégrée) | **4.9.2** (code 84), publiée le 24/11/2026 |
+| Version suivante | **4.9.3** (code 85), prête, **pas encore fusionnée ni publiée** |
+| Branche de travail | `ccr-b413e096-ec1f1e` |
+| Demande de fusion de la 4.9.3 | **#69** (compilation, tests et lint au vert) |
+| Dépôt GitHub | privé depuis le 21/11/2026 |
+
+**Pour publier la 4.9.3 :** fusionner la demande #69, puis lancer le workflow « Publier une
+version (APK) » avec la version `4.9.3`.
+
+---
+
+## 1. Améliorations demandées et faites
+
+### Version 4.9.2 (publiée)
+- **Jeux sur box TV et téléviseurs** : mode d'image « fluide » automatique (sans filtre de
+  netteté), image calculée en 720p au plus (540p sous 1,3 Go), priorité d'affichage, mode
+  « performances soutenues ». Menu pause : **Qualité d'image** (Automatique / Fluide / Nette).
+- **Écran de chargement au premier lancement** : écran plein avec vrai pourcentage
+  (configuration, installation des sources, chargement), tactile et télécommande bloqués
+  jusqu'à 100 %, bouton « Continuer quand même » sans réseau ou après 4 min.
+- **Chaînes TV** : format réel du flux détecté pour les adresses sans extension ;
+  **63 chaînes mortes retirées** (1 092 → 1 029) ; vérification automatique chaque lundi
+  (workflow « Vérifier les chaînes TV »).
+- **Suivi des désinstallations** : signe de vie quotidien en arrière-plan ; /admin/ affiche
+  « ont encore l'application », « sans nouvelles 3 à 7 jours », « probablement désinstallée ».
+- **Extensions** : MegaProvider retiré (il réinstallait tous les dépôts à chaque démarrage).
+- **CI** : le quota de stockage plein de GitHub (dépôt privé, 500 Mo) ne fait plus échouer
+  les contrôles.
+
+### Version 4.9.3 (prête, demande #69)
+- **Contenus protégés par un jeton d'accès** : le serveur ne sert la liste des chaînes, la
+  configuration des extensions et les jeux qu'aux appareils en essai, abonnés ou en délai de
+  grâce. Une application modifiée ne reçoit plus rien.
+  - Démarre en mode **surveillance** (`log`) : tout est servi mais compté.
+  - /admin/ → « Protection des contenus » : % de demandes avec jeton et versions en circulation.
+  - **Quand le % approche 95 %** : GitHub → Settings → Secrets and variables → Actions →
+    Variables → `MISSA_CONTENT_GATING` = `on`, puis relancer « Site vitrine (Cloudflare Pages) ».
+    Pour revenir en arrière : mettre `log` (ne pas supprimer la variable).
+- **84 nouvelles chaînes gratuites et officielles** (1 029 → 1 113) : ORTB, RTB, Espoir TV,
+  BFM TV, RMC Découverte, L'Équipe, Medi 1 TV, AL24 News, TV5Monde Europe, Noovo, chaînes
+  régionales belges et suisses… Écartées : chaînes payantes et 16 rediffusions par des tiers
+  (M6, France 3, Gulli, CNews, LCP…).
+- **Jeux qui rament sur box et télé** : cause probable = écran réglé en **50 Hz** (les jeux
+  tournent à 60 images/s). L'application passe désormais l'écran en **60 Hz** pendant le jeu
+  si l'écran le permet. Test manuel possible : Paramètres de la box → Affichage → 60 Hz.
+- **Musique et podcasts** :
+  - plantage à l'ouverture d'un podcast corrigé (flux RSS limité à 1,5 Mo, erreurs rattrapées) ;
+  - erreurs de chargement en arrière-plan rattrapées dans Musique, Radio, Documentaires,
+    Jeunesse (plus de fermeture de l'application) ;
+  - **un lecteur par univers** : un podcast n'apparaît pas dans Musiques et inversement ; lancer
+    une musique arrête le podcast (et inversement) ; mini-lecteur du bas masqué dans Musiques
+    et Podcasts.
+
+### Site et administration
+- Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
+- **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur
+  « Télécharger l'APK ». Vérifié : le site envoie bien PageView et Lead à Meta.
+- **Provenance des téléchargements** sans cookie : liens `?src=facebook`, `?src=whatsapp`…
+- **/admin/** : statistiques en langage simple, détail par heure / jour / pays / provenance /
+  modèle d'appareil.
+- Mot de passe administrateur (`MISSA_ADMIN_TOKEN`) changé le 23/11/2026.
+
+---
+
+## 2. En attente de décision
+
+1. **Publier la 4.9.3** (demande #69), après la fin des tests sur appareils.
+2. **Bloc FR « pjoejspro » (278 chaînes)** : toutes refusées lors des tests ; compte IPTV
+   personnel dont l'identifiant et le mot de passe sont visibles dans chaque adresse ; chaînes
+   payantes rediffusées sans autorisation. **Recommandation : le retirer.**
+3. **Chaînes de sport** : pas de lien officiel gratuit pour les grands matchs (droits exclusifs).
+   Proposé : chaînes sportives gratuites et officielles (Red Bull TV, chaînes de clubs…) et une
+   rangée « Directs officiels » YouTube des fédérations dans l'univers Sport.
+4. **Activer le blocage des contenus** (`MISSA_CONTENT_GATING = on`) après publication de la
+   4.9.3, quand /admin/ montre ~95 % de demandes avec jeton.
+
+---
+
+## 3. Idées d'amélioration proposées (non commencées)
+
+- **Taille de l'APK (72 Mo)** : x86 gardé (choix du responsable, vieux appareils). Option :
+  APK par processeur **pour les mises à jour intégrées seulement** (~45 Mo), APK complet sur le
+  site. La compression du code (R8) est déconseillée : elle casserait des extensions.
+- **Alléger le démarrage sur petits appareils** (512 Mo) : charger moins d'extensions, ou les
+  charger à l'ouverture de l'univers concerné.
+- **Remontée des plantages** vers le serveur (anonyme) pour corriger les vrais problèmes.
+- **Mise à jour des outils** : wrangler 3 → 4, actions GitHub en Node 20.
+- **Autres plateformes** (ordre conseillé) : 1) application web installable (PC, iPhone,
+  navigateurs) avec TV, radio, podcasts ; 2) « MISSA TV Lite » pour Android 4.4–5 ;
+  3) application PC native ; 4) iPhone sur l'App Store (sans extensions ni chaînes non
+  autorisées, règles d'Apple).
+
+---
+
+## 4. Publicité Meta (pour mémoire)
+
+- Compte publicitaire : **MISSA Business** ; page : **MISSA MEDIA**.
+- Réglages conseillés : objectif Trafic (vues de la page de destination), Android uniquement
+  (version 6.0 minimum), Facebook + Instagram + WhatsApp (Fils, Stories / Statut / Reels), sans
+  Audience Network ni Messenger ; budget global ; lien `https://missatv.pages.dev/?src=facebook`.
+- Pays conseillés : Cameroun, Côte d'Ivoire, Sénégal, Gabon ; ensuite Bénin, Togo, Congo.
+- Textes : mettre en avant radios, podcasts, chaînes gratuites, jeux ; **pas** d'affiches de
+  films ni de logos de chaînes payantes (risque de refus Meta).
+- Adspirer (outil pour gérer les pubs depuis Claude) : relié au compte, mais ne voit pas la
+  page MISSA MEDIA. À reconnecter depuis adspirer.ai/connections en cochant la page.
+
+---
+
+## 5. Pour la prochaine session
+
+Commencer par : « Lis `docs/SUIVI-4.9.3.md` sur la branche `ccr-b413e096-ec1f1e` (ou sur
+`main` si elle a été fusionnée), puis continuons. » Ensuite, donner les nouveaux problèmes
+constatés pendant les tests, un par un.
