@@ -65,6 +65,7 @@
     <string name="app_language">Language de l\'application</string>
     <string name="no_chromecast_support_toast">Ce fournisseur ne supporte pas le Chromecast</string>
     <string name="no_links_found_toast">Aucun lien trouvé</string>
+    <string name="missa_playback_failed">Lecture impossible : la source ne répond pas correctement. Réessayez plus tard ou choisissez une autre source.</string>
     <string name="copy_link_toast">Lien copié dans le presse-papier</string>
     <string name="play_episode_toast">Lecture de l\'episode</string>
     <string name="subs_default_reset_toast">Réinitialiser aux valeurs par défault</string>

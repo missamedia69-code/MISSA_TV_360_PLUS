@@ -1968,6 +1968,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         val hiddenLinks = viewModel.state.sortLinks(currentQualityProfile).count { !it.shouldUseLink }
 
         context?.let { ctx ->
+            if (viewModel.state.erroredLinks.isNotEmpty()) {
+                // Des liens existaient mais aucun n'a pu être lu : pas « Aucun lien trouvé ».
+                showToast(R.string.missa_playback_failed, Toast.LENGTH_LONG)
+            } else
             // Display that there are hidden links to the user.
             if (hiddenLinks > 0) {
                 val noLinksString = ctx.getString(R.string.no_links_found_toast)

@@ -92,6 +92,18 @@ D'après le rapport de mesure en usage réel (box S96 Mini, Android 10, 2 Go, 24
 - **Recherche des liens vidéo sans fin** : limitée à 45 s ; sans lien, un message s'affiche.
 - **Image dans l'image** : plus d'appel (ni d'erreur) sur les box qui ne la gèrent pas.
 
+Puis d'après le rapport sur téléphone (Galaxy S22 Ultra, APK de test `ac156f…`) — jeux et
+absence d'ANR confirmés :
+- **Radio ou musique qui continue pendant un jeu** : mise en pause à l'ouverture du jeu, et le
+  jeu prend la priorité audio d'Android.
+- **Chargements du catalogue qui se chevauchent / se relancent** : la liste des extensions est
+  comparée sans tenir compte de leur ordre de chargement ; une récolte en cours n'est plus
+  annulée et recommencée ; au démarrage, l'accueil vérifie lui-même toutes les 3 s si les
+  extensions sont prêtes.
+- **Téléchargement qui échoue sans message** : « Échec du téléchargement » s'affiche.
+- **Faux « Aucun lien trouvé »** quand un lien existe mais ne se lit pas : remplacé par
+  « Lecture impossible : la source ne répond pas correctement… ».
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

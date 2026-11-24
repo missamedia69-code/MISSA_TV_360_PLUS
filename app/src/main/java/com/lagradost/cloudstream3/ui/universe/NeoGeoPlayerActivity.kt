@@ -154,6 +154,10 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
         }
         setContentView(root)
         enterImmersiveMode()
+        // Radio, musique ou podcast en cours : en pause pendant le jeu (le son du jeu passe par
+        // le moteur, hors du lecteur de l'application ; sans cela les deux sons se superposaient).
+        DirectRadioPlayerManager.pauseForOtherAudio()
+        requestGameAudioFocus()
 
         val catalogue = MissaGames.cachedCatalogue(this)
         val g = catalogue?.games?.firstOrNull { it.id == intent.getStringExtra(EXTRA_ID) }
@@ -569,5 +573,47 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
     override fun onPause() {
         saveSram()
         super.onPause()
+    }
+
+    private var audioFocusRequest: android.media.AudioFocusRequest? = null
+
+    /**
+     * Le moteur du jeu joue le son lui-même, sans prévenir Android : les autres applications
+     * (et le lecteur audio de MISSA) continuaient de jouer. On prend la priorité audio pour la
+     * durée du jeu ; elle est rendue en quittant.
+     */
+    private fun requestGameAudioFocus() {
+        runCatching {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val request = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setOnAudioFocusChangeListener { }
+                    .build()
+                audioFocusRequest = request
+                am.requestAudioFocus(request)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(null, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                audioFocusRequest?.let { am?.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                am?.abandonAudioFocus(null)
+            }
+        }
+        super.onDestroy()
     }
 }

@@ -483,6 +483,13 @@ class MediaUniverseViewModel : ViewModel() {
     val catalogSnapshot: LiveData<UnifiedCatalogSnapshot> = _catalogSnapshot
 
     private var catalogJob: Job? = null
+
+    /** Extensions changées pendant une récolte : une seule récolte de plus, à la fin. */
+    @Volatile
+    private var pendingReload = false
+
+    /** Attente des extensions au démarrage (une seule à la fois). */
+    private var pluginWaitJob: Job? = null
     private var lastLoadedProviderSignature: String = ""
 
     /** Launch seed already used to re-roll the Musiques rows (FRESH-01). */
@@ -721,10 +728,11 @@ class MediaUniverseViewModel : ViewModel() {
         val now = System.currentTimeMillis()
         val providerSignature = computeProviderSignature()
 
-        if (!forceReload &&
-            catalogJob?.isActive == true &&
-            providerSignature == lastLoadedProviderSignature
-        ) {
+        if (!forceReload && catalogJob?.isActive == true) {
+            // Une récolte est en cours : on la laisse finir au lieu de l'annuler et de tout
+            // recommencer. Si les extensions ont changé entre-temps, une seule nouvelle récolte
+            // suivra (voir la fin de la tâche).
+            if (providerSignature != lastLoadedProviderSignature) pendingReload = true
             return
         }
 
@@ -795,6 +803,20 @@ class MediaUniverseViewModel : ViewModel() {
                     )
                     // Signature vide : le prochain chargement d'extensions relance la récolte.
                     lastLoadedProviderSignature = ""
+                    // Et si l'événement « extensions chargées » arrive avant cet écran (ou se
+                    // perd), on vérifie nous-mêmes toutes les 3 s pendant 2 min au plus : avant,
+                    // l'accueil pouvait attendre près d'une minute (rapport 4.9.5, téléphone).
+                    if (pluginsStillLoading && pluginWaitJob?.isActive != true) {
+                        pluginWaitJob = viewModelScope.launch {
+                            repeat(40) {
+                                delay(3_000)
+                                if (countActiveProviders() > 0) {
+                                    ensureCatalogLoaded(forceReload = false)
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
                     return@launch
                 }
 
@@ -1014,6 +1036,11 @@ class MediaUniverseViewModel : ViewModel() {
             } finally {
                 // Jamais de publication partielle après la fin (ou l'échec) de la récolte.
                 progressivePublisher?.cancel()
+                if (pendingReload) {
+                    pendingReload = false
+                    // Après la fin de cette tâche (le finally s'exécute encore à l'intérieur).
+                    viewModelScope.launch { ensureCatalogLoaded(forceReload = false) }
+                }
             }
         }
     }
@@ -2254,9 +2281,14 @@ class MediaUniverseViewModel : ViewModel() {
     }
 
     private fun computeProviderSignature(): String {
+        // Triée : les extensions se chargent par lots, dans un ordre qui varie. Sans tri, la même
+        // liste donnait une signature différente et relançait toute la récolte (rapport 4.9.5 :
+        // catalogue rechargé à chaque retour à l'accueil, chargements qui se chevauchent).
         val base = apis.withLock {
             apis.filter { !it.supportedTypes.all { t -> t == TvType.NSFW } }
-                .joinToString("|") { "${it.name}:${it.lang}:${it.hasMainPage}" }
+                .map { "${it.name}:${it.lang}:${it.hasMainPage}" }
+                .sorted()
+                .joinToString("|")
         }
         // EXT-GROUPS : un changement de groupe doit relancer la moisson
         return "$base#${MissaExtensionGroups.signature()}"

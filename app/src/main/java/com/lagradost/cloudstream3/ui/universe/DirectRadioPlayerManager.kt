@@ -690,6 +690,14 @@ object DirectRadioPlayerManager {
         }
     }
 
+    /**
+     * Met en pause ce qui joue dans le lecteur audio partagé (radio, musique ou podcast), par
+     * exemple à l'ouverture d'un jeu : sinon les deux sons se superposent (rapport 4.9.5).
+     */
+    fun pauseForOtherAudio() {
+        runCatching { player?.takeIf { it.isPlaying || it.playWhenReady }?.pause() }
+    }
+
     internal fun yieldPlaybackToMusic() {
         sleepRunnable?.let { mainHandler.removeCallbacks(it) }
         sleepRunnable = null

@@ -235,6 +235,8 @@ object VideoDownloadManager {
     /**
      * @param hlsProgress will together with hlsTotal display another notification if used, to lessen the confusion about estimated size.
      * */
+    private val failureToastShown: MutableSet<Int> = java.util.Collections.synchronizedSet(HashSet())
+
     @SuppressLint("StringFormatInvalid")
     private suspend fun createDownloadNotification(
         context: Context,
@@ -249,6 +251,19 @@ object VideoDownloadManager {
         hlsTotal: Long? = null,
         bytesPerSecond: Long
     ): Notification? {
+        // Échec signalé à l'écran, une fois par téléchargement : un échec immédiat (taille encore
+        // inconnue) ne produisait aucune notification, et l'utilisateur restait sur « Téléchargement
+        // commencé » (rapport 4.9.5).
+        if (state == DownloadType.IsFailed && failureToastShown.add(ep.id)) {
+            main {
+                showToast(
+                    context.getString(R.string.download_failed) + " : " + ep.mainName,
+                    Toast.LENGTH_LONG
+                )
+            }
+        } else if (state != DownloadType.IsFailed) {
+            failureToastShown.remove(ep.id)
+        }
         try {
             if (total <= 0) return null// crash, invalid data
 
