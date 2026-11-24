@@ -134,6 +134,25 @@ Puis d'après le test sur télé 512 Mo (APK de test `34f148…`) :
 - **Dépôt « AMSC French » toujours présent** : l'APK lit la configuration publiée sur le site,
   qui n'est mise à jour qu'après passage sur `main`.
 
+Puis d'après l'audit sur télé 512 Mo (MediaTek, Android 9, sans services Google), points
+traités :
+- **Recherche piégée à la télécommande** (P2) : « Bas » depuis le champ mène aux catégories
+  puis aux résultats affichés ; après validation, le focus quitte le champ.
+- **Recherche lente et gels** (P1/P4) : 3 extensions à la fois sur appareil léger (8 sinon),
+  12 s au plus chacune ; résultats au fil des réponses.
+- **Fiche bloquée sur le squelette** (P3) : erreur avec « Réessayer » au bout de 25 s.
+- **Image dans l'image / Chromecast** (P11) : PiP abandonnée après le premier refus de
+  l'appareil ; Chromecast jamais initialisé sans services Google.
+- **Libellés** (P9) : « Aucune trace trouvée » → « Pas de résumé disponible » ; bouton liste
+  « Aucun » → « Ma liste ».
+- **Contenu** (P13) : titres surtout en arabe/chinois/coréen après les autres et jamais en tête
+  du bandeau ; une même série une seule fois par rangée ; accroche publicitaire des sites
+  retirée des résumés.
+
+Restent (non traités) : faux indicateurs de focus (P6), écran noir de l'accueil (P7), rangée
+collée au mini-lecteur (P8), barre d'onglets (P10), lettres en gras (P12), finitions (P14),
+mémoire au-delà de ce qui est déjà fait (P5).
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

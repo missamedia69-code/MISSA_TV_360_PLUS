@@ -831,10 +831,21 @@ object AppContextUtils {
         return currentAudioFocusChangeListener
     }
 
+    /** Résultat mémorisé pour la session : la vérification est coûteuse (4.9.5). */
+    @Volatile
+    private var castApiAvailableCache: Boolean? = null
+
     fun Context.isCastApiAvailable(): Boolean {
+        castApiAvailableCache?.let { return it }
         val isCastApiAvailable =
             GoogleApiAvailability.getInstance()
                 .isGooglePlayServicesAvailable(applicationContext) == ConnectionResult.SUCCESS
+        // 4.9.5 (audit TV) : sans services Google (beaucoup de téléviseurs), Chromecast était
+        // quand même initialisé à chaque ouverture du lecteur (exception à chaque fois).
+        if (!isCastApiAvailable) {
+            castApiAvailableCache = false
+            return false
+        }
 
         try {
             applicationContext?.let {
@@ -843,11 +854,12 @@ object AppContextUtils {
             }
         } catch (e: Exception) {
             println(e)
-            // Track non-fatal
+            // Track non-fatal (pas mémorisé : l'initialisation peut simplement ne pas être finie)
             return false
         }
 
-        return isCastApiAvailable
+        castApiAvailableCache = true
+        return true
     }
 
     fun Context.isConnectedToChromecast(): Boolean {

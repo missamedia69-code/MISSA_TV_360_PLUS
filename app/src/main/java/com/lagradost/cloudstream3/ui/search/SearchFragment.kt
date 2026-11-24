@@ -229,6 +229,37 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         }
     }
 
+    /** Liste visible sous la barre de recherche (suggestions, résultats ou historique). */
+    private fun visibleTvResultsList(): View? = binding?.run {
+        listOf<View>(searchSuggestionsRecycler, searchMasterRecycler, searchAutofitResults, searchHistoryRecycler)
+            .firstOrNull { it.isVisible && (it as? ViewGroup)?.childCount != 0 }
+    }
+
+    /** TV : la touche « Bas » des catégories mène à la liste affichée. */
+    private fun updateTvChipsFocusTarget() {
+        if (isLayout(PHONE)) return
+        val chips = binding?.tvtypesChipsScroll?.tvtypesChips?.root ?: return
+        chips.nextFocusDownId = visibleTvResultsList()?.id ?: R.id.search_history_recycler
+    }
+
+    /**
+     * TV : quitte le champ de recherche vers le bas (catégories, sinon premier résultat).
+     * Vrai si le focus a bien bougé.
+     */
+    private fun moveTvFocusBelowSearchField(): Boolean {
+        val b = binding ?: return false
+        updateTvChipsFocusTarget()
+        val chips = b.tvtypesChipsScroll.tvtypesChips.root
+        val firstChip = (chips as? ViewGroup)?.let { group ->
+            (0 until group.childCount).map { group.getChildAt(it) }
+                .firstOrNull { it.isShown && it.isFocusable }
+        }
+        if (firstChip != null && firstChip.requestFocus()) return true
+        val list = visibleTvResultsList() as? ViewGroup ?: return false
+        val firstItem = (0 until list.childCount).map { list.getChildAt(it) }.firstOrNull { it.isShown }
+        return firstItem?.requestFocus() == true || list.requestFocus()
+    }
+
     override fun fixLayout(view: View) {
         fixSystemBarsPadding(
             view,
@@ -255,8 +286,23 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     SearchHelper.handleSearchClickCallback(callback)
                 }
 
-            searchRoot.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.tag =
-                "tv_no_focus_tag"
+            searchRoot.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.let { field ->
+                field.tag = "tv_no_focus_tag"
+                // 4.9.5 (audit TV) : sur télécommande, « Bas » depuis le champ restait piégé :
+                // le champ visait une grille masquée et la touche était perdue. On descend
+                // maintenant vers les catégories, puis vers les résultats affichés.
+                if (!isLayout(PHONE)) {
+                    field.setOnKeyListener { _, keyCode, event ->
+                        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+                            keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                        ) {
+                            moveTvFocusBelowSearchField()
+                        } else {
+                            false
+                        }
+                    }
+                }
+            }
             searchAutofitResults.setRecycledViewPool(SearchAdapter.sharedPool)
             searchAutofitResults.adapter = adapter
             searchLoadingBar.alpha = 0f
@@ -447,6 +493,11 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 binding.mainSearch.let {
                     hideKeyboard(it)
                 }
+                // TV : après validation, le focus quitte le champ pour les catégories ; un appui
+                // sur « Bas » mène ensuite aux résultats.
+                if (!isLayout(PHONE)) {
+                    binding.mainSearch.post { moveTvFocusBelowSearchField() }
+                }
 
                 return true
             }
@@ -482,6 +533,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     // Hide suggestions when showing history or showing search results
                     searchSuggestionsRecycler.isVisible = !showHistory && isSearchSuggestionsEnabled
                 }
+                updateTvChipsFocusTarget()
 
                 return true
             }
@@ -733,8 +785,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                         searchViewModel.clearSuggestions()
                     }
                 } else {
-                    // Reset to default focus target (history)
-                    binding.tvtypesChipsScroll.tvtypesChips.root.nextFocusDownId = R.id.search_history_recycler
+                    // 4.9.5 : la liste réellement affichée (historique ou résultats), pas
+                    // toujours l'historique, masqué pendant une recherche.
+                    updateTvChipsFocusTarget()
                     // Detach back button callback when no suggestions
                     activity?.detachBackPressedCallback("SearchFragment")
                 }

@@ -31,6 +31,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import com.lagradost.cloudstream3.ui.universe.MissaDeviceProfile
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -72,6 +76,10 @@ class SearchViewModel : ViewModel() {
      * Maps provider name to search list.
      * @see [HomeViewModel.expandable] */
     private val expandableSearches: MutableMap<String, ExpandableSearchList> = ConcurrentHashMap()
+
+    private companion object {
+        const val SEARCH_PROVIDER_TIMEOUT_MS = 12_000L
+    }
 
     private var currentSearchIndex = 0
     private var onGoingSearch: Job? = null
@@ -290,10 +298,21 @@ class SearchViewModel : ViewModel() {
                         }
                     } else null
 
+                    // 4.9.5 (audit TV 512 Mo) : toutes les extensions étaient interrogées en même
+                    // temps (332 fils, 141 connexions, gels de 39 s, 1 min 30 avant les premiers
+                    // résultats). Au plus 3 à la fois sur appareil léger (8 sinon), et 12 s au
+                    // plus par extension : les résultats s'affichent au fil des réponses.
+                    val limiter = Semaphore(MissaDeviceProfile.parallelism(normal = 8, light = 3))
                     repos.filter { a ->
                         (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                     }.amap { a -> // Parallel
-                        val search = if (isQuickSearch) a.quickSearch(effectiveQuery) else a.search(effectiveQuery, 1)
+                        if (currentSearchIndex != currentIndex) return@amap
+                        val search = limiter.withPermit {
+                            if (currentSearchIndex != currentIndex) return@withPermit null
+                            withTimeoutOrNull(SEARCH_PROVIDER_TIMEOUT_MS) {
+                                if (isQuickSearch) a.quickSearch(effectiveQuery) else a.search(effectiveQuery, 1)
+                            }
+                        } ?: return@amap
                         if (currentSearchIndex != currentIndex) return@amap
                         if (search is Resource.Success) {
                             val searchValue = search.value

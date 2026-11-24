@@ -1739,6 +1739,7 @@ class MediaUniverseViewModel : ViewModel() {
             sourceFilteredEntries
         }
 
+        val seenTitlesByBucket = HashMap<String, HashSet<String>>()
         for (entry in orderedEntries) {
             val entryUrl = entry.primary.url
             // DOC-LIVE-01: live channels & streams detected in plugin feeds (url, section, tags)
@@ -1779,7 +1780,13 @@ class MediaUniverseViewModel : ViewModel() {
                         rank = cat.editorialRank
                     )
                 }
-                if (bucket.items.size < 40 && bucket.items.none { it.url == entry.primary.url }) {
+                // 4.9.5 (audit TV) : une même série n'apparaît qu'une fois par rangée (avant,
+                // « Billions » 6 fois de suite, un épisode par vignette).
+                val dupKey = if (popularityOrdered) MissaTrending.duplicateKey(entry.primary.name) else ""
+                val seen = if (dupKey.isNotEmpty()) seenTitlesByBucket.getOrPut(cat.id) { HashSet() } else null
+                if (bucket.items.size < 40 && bucket.items.none { it.url == entry.primary.url } &&
+                    (seen == null || seen.add(dupKey))
+                ) {
                     bucket.items.add(entry.primary)
                 }
                 if (definition.isHorizontalCards ||
@@ -1804,13 +1811,17 @@ class MediaUniverseViewModel : ViewModel() {
             }
             for (e in videoEntries) {
                 val rank = MissaTrending.rankOf(e.primary.name) ?: continue
-                if (rank < MissaTrending.TRENDING_RANK_LIMIT) picked.putIfAbsent(e.primary.url, e.primary)
+                if (rank < MissaTrending.TRENDING_RANK_LIMIT) {
+                    picked.putIfAbsent(MissaTrending.duplicateKey(e.primary.name).ifEmpty { e.primary.url }, e.primary)
+                }
                 if (picked.size >= 40) break
             }
             if (picked.size < 12) {
                 for (e in videoEntries) {
                     if (picked.size >= 24) break
-                    if (MissaTrending.isRecent(e.primary)) picked.putIfAbsent(e.primary.url, e.primary)
+                    if (MissaTrending.isRecent(e.primary) && !MissaTrending.isMostlyNonLatin(e.primary.name)) {
+                        picked.putIfAbsent(MissaTrending.duplicateKey(e.primary.name).ifEmpty { e.primary.url }, e.primary)
+                    }
                 }
             }
             if (picked.isEmpty()) {
@@ -2297,6 +2308,8 @@ class MediaUniverseViewModel : ViewModel() {
             }
             val ranked = eligible.sortedWith(
                 compareBy<UnifiedCatalogEntry> { heroRank[it.dedupKey] ?: Int.MAX_VALUE }
+                    // Audit TV : pas de titre en arabe/chinois/coréen en tête du bandeau.
+                    .thenBy { MissaTrending.isMostlyNonLatin(it.primary.name) }
                     .thenByDescending { !it.primary.posterUrl.isNullOrBlank() }
                     .thenByDescending { it.details != null }
                     .thenByDescending { !it.details?.backgroundPosterUrl.isNullOrBlank() }
@@ -2324,7 +2337,7 @@ class MediaUniverseViewModel : ViewModel() {
                 details = details,
                 allSources = entry.sources,
                 eyebrow = eyebrowText,
-                plot = details?.plot?.takeIf { it.isNotBlank() }
+                plot = MissaTrending.cleanPlot(details?.plot)?.takeIf { it.isNotBlank() }
                     ?: entry.sectionHints.take(2).joinToString(" • ").ifBlank { null },
                 yearText = details?.year?.toString(),
                 durationText = durationFormatted,

@@ -1660,4 +1660,6 @@ Engine: %5$s (%6$s)</string>
         <item quantity="other">%d games · Neo Geo</item>
     </plurals>
     <string name="missa_official_site">Official website</string>
+    <string name="missa_result_timeout">This title is not responding. Try again, or search for it in your other extensions.</string>
+    <string name="missa_my_list">My list</string>
 </resources>

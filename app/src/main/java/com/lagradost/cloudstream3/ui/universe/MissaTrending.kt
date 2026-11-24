@@ -176,6 +176,65 @@ object MissaTrending {
             .replace(Regex(" +"), " ")
     }
 
+    /**
+     * Titre surtout écrit dans un autre alphabet que le latin (arabe, chinois, coréen…).
+     * Audit TV : le grand bandeau et les premières vignettes de l'accueil étaient en arabe dans
+     * une interface française. Ces titres restent disponibles, mais passent après les autres.
+     */
+    fun isMostlyNonLatin(name: String?): Boolean {
+        if (name.isNullOrBlank()) return false
+        var latin = 0
+        var other = 0
+        for (ch in name) {
+            if (!ch.isLetter()) continue
+            if (Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.LATIN) latin++ else other++
+        }
+        return other > latin
+    }
+
+    private val episodeMarker = Regex(
+        "(الحلقة|الموسم|مسلسل|episode|épisode|saison|season|\\bep\\b|\\bs\\d+e\\d+)",
+        RegexOption.IGNORE_CASE
+    )
+    private val digits = Regex("\\d+")
+
+    /**
+     * Clé pour repérer les doublons d'une même rangée : « مسلسل Billions الموسم السابع
+     * الحلقة 3 » et « … الحلقة 4 » donnent la même clé (« billions »). Les numéros ne sont
+     * retirés que pour les épisodes : « Avatar » et « Avatar 2 » restent deux films.
+     */
+    fun duplicateKey(name: String?): String {
+        if (name.isNullOrBlank()) return ""
+        val base = normalize(name)
+        return if (episodeMarker.containsMatchIn(name)) {
+            base.replace(digits, " ").trim().replace(Regex(" +"), " ")
+        } else {
+            base
+        }
+    }
+
+    private val seoLead = Regex("^\\s*(résumé|resume|synopsis|regarder|voir|télécharger|telecharger)", RegexOption.IGNORE_CASE)
+    private val seoWords = Regex(
+        "\\b(streaming|complet|vf|vostfr|hd|vod|gratuit|gratuitement|sans limite|sans inscription|en ligne|full hd)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Retire l'accroche publicitaire que certains sites mettent devant le résumé (audit TV) :
+     * « Résumé du film Avatar en streaming complet vf et vostfr hd vod gratuit sans limite et
+     * sans inscription Un marine paraplégique… » → « Un marine paraplégique… ».
+     */
+    fun cleanPlot(plot: String?): String? {
+        if (plot.isNullOrBlank()) return plot
+        val head = plot.take(240)
+        if (!seoLead.containsMatchIn(head)) return plot
+        val hits = seoWords.findAll(head).toList()
+        if (hits.size < 2) return plot
+        val rest = plot.substring(hits.last().range.last + 1)
+            .trimStart(' ', ',', '.', ':', ';', '-', '–', '—', '!', '\n')
+        return if (rest.length >= 30) rest else plot
+    }
+
     /** Année d'une vignette d'extension, si l'extension l'a donnée. */
     fun yearOf(card: SearchResponse): Int? = when (card) {
         is MovieSearchResponse -> card.year
@@ -199,17 +258,19 @@ object MissaTrending {
         if (items.size < 2) return items
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         // Rang et année calculés une seule fois par vignette (pas à chaque comparaison).
-        data class Keyed<T>(val value: T, val rank: Int, val year: Int, val index: Int)
+        data class Keyed<T>(val value: T, val rank: Int, val foreign: Boolean, val year: Int, val index: Int)
         return items.mapIndexed { i, item ->
             val c = card(item)
             Keyed(
                 item,
                 rankOf(c.name) ?: Int.MAX_VALUE,
+                isMostlyNonLatin(c.name),
                 (yearOf(c) ?: 0).coerceAtMost(currentYear + 1),
                 i
             )
         }.sortedWith(
             compareBy<Keyed<T>> { it.rank }
+                .thenBy { it.foreign }
                 .thenByDescending { it.year }
                 .thenBy { it.index }
         ).map { it.value }

@@ -239,7 +239,7 @@
     <string name="vpn_torrent">Ce fournisseur est un torrent, un VPN est recommandé</string>
     <string name="provider_info_meta">Les métadonnées ne sont pas fournies par le site, le chargement de la vidéo échouera si elles n\'existent pas sur le site.</string>
     <string name="torrent_plot">Description</string>
-    <string name="normal_no_plot">Aucune trace trouvée</string>
+    <string name="normal_no_plot">Pas de résumé disponible</string>
     <string name="torrent_no_plot">Aucune description trouvée</string>
     <string name="show_log_cat">Afficher le Logcat 🐈</string>
     <string name="picture_in_picture">Picture-in-picture</string>
@@ -1618,4 +1618,6 @@ Moteur : %5$s (%6$s)</string>
         <item quantity="other">%d jeux · Neo Geo</item>
     </plurals>
     <string name="missa_official_site">Site officiel</string>
+    <string name="missa_result_timeout">Ce titre ne répond pas. Réessayez, ou cherchez-le dans vos autres extensions.</string>
+    <string name="missa_my_list">Ma liste</string>
 </resources>
