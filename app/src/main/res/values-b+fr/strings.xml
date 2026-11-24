@@ -1449,6 +1449,15 @@ Source : %6$s</string>
     <string name="neogeo_restart">Recommencer la partie</string>
     <string name="neogeo_controls">Commandes</string>
     <string name="neogeo_quit">Quitter le jeu</string>
+    <string name="missa_startup_title">MISSA TV 360</string>
+    <string name="missa_startup_hint" formatted="false">Premier lancement : la préparation de l\'application peut prendre une à deux minutes. Patientez jusqu\'à 100 %.</string>
+    <string name="missa_startup_percent">%1$d %%</string>
+    <string name="missa_startup_step_config">Téléchargement de la configuration…</string>
+    <string name="missa_startup_step_install">Installation des sources : %1$d sur %2$d</string>
+    <string name="missa_startup_step_loading">Chargement des sources…</string>
+    <string name="missa_startup_step_done">C\'est prêt !</string>
+    <string name="missa_startup_step_offline">Pas de connexion internet. Connectez-vous puis rouvrez l\'application pour terminer la préparation.</string>
+    <string name="missa_startup_continue">Continuer quand même</string>
     <string name="neogeo_image_mode">Qualité d\'image</string>
     <string name="neogeo_image_auto">Automatique (recommandé)</string>
     <string name="neogeo_image_smooth">Fluide : idéal pour les box TV et téléviseurs</string>

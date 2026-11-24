@@ -58,6 +58,7 @@ export async function onRequest(context) {
     if (!env.DB) return json({ error: "db_missing" }, 503);
 
     if (path === "/licence" && request.method === "POST") return cors(await licence(request, env));
+    if (path === "/ping" && request.method === "POST") return cors(await ping(request, env));
     if (path === "/code" && request.method === "GET") return cors(await codeInfo(request, env));
     if (path === "/pay" && request.method === "POST") return cors(await pay(request, env));
     if (path === "/link" && request.method === "POST") return cors(await link(request, env));
@@ -110,6 +111,24 @@ async function licence(request, env) {
     id, amount: PLANS[id].amount, currency: PLANS[id].currency, days: PLANS[id].days, label: PLANS[id].label,
   }));
   return json(st);
+}
+
+/**
+ * Signe de vie quotidien de l'appli (tâche de fond, même appli fermée). Rien n'est renvoyé :
+ * sert seulement à savoir si l'appli est encore installée. Appareils déjà connus seulement.
+ */
+async function ping(request, env) {
+  const body = await readJson(request);
+  const deviceId = String(body.deviceId || "");
+  if (!/^[a-f0-9]{64}$/.test(deviceId)) return json({ error: "bad_device" }, 400);
+  const version = String(body.version || "").slice(0, 20);
+  const known = await env.DB.prepare("SELECT 1 AS k FROM devices WHERE id = ?").bind(deviceId).first();
+  if (!known) return json({ ok: false });
+  await env.DB.prepare(
+    "INSERT INTO device_pings (id, last_ping, version) VALUES (?, ?, ?) " +
+    "ON CONFLICT(id) DO UPDATE SET last_ping = excluded.last_ping, version = excluded.version"
+  ).bind(deviceId, Date.now(), version).run();
+  return json({ ok: true });
 }
 
 async function createDevice(env, deviceId, model, now) {
@@ -760,6 +779,9 @@ async function adminStats(request, env) {
     trialOver: await one(
       "SELECT COUNT(*) AS n FROM devices d WHERE d.first_seen + ? <= ? AND NOT EXISTS " +
       "(SELECT 1 FROM subscriptions s WHERE s.id = d.subscription_id)", trialEnd, now),
+    // Encore installée ou non : dernier signe de vie = ouverture de l'appli (last_seen) ou
+    // signe de vie quotidien en arrière-plan (device_pings, 4.9.2 et plus).
+    ...(await lifeSigns(env, now)),
     // Abonnement (payé ou offert) arrivé à échéance, pas renouvelé.
     subExpired: await one(
       "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at <= ?", now),
@@ -768,6 +790,29 @@ async function adminStats(request, env) {
     sources30d: await downloadSources(env, now - 30 * DAY),
     serverTime: now,
   });
+}
+
+/**
+ * Appareils répartis selon leur dernier signe de vie :
+ * - installed : moins de 3 jours ; silent : 3 à 7 jours (éteint, hors ligne ou désinstallé) ;
+ * - gone : plus de 7 jours (très probablement désinstallée) ; tracked : appareils qui envoient
+ *   le signe de vie quotidien (4.9.2 et plus), pour qui ce classement est fiable.
+ */
+async function lifeSigns(env, now) {
+  const last = "MAX(d.last_seen, COALESCE(p.last_ping, 0))";
+  const row = await env.DB.prepare(
+    `SELECT SUM(CASE WHEN ${last} > ? THEN 1 ELSE 0 END) AS installed,
+            SUM(CASE WHEN ${last} <= ? AND ${last} > ? THEN 1 ELSE 0 END) AS silent,
+            SUM(CASE WHEN ${last} <= ? THEN 1 ELSE 0 END) AS gone,
+            SUM(CASE WHEN p.id IS NOT NULL THEN 1 ELSE 0 END) AS tracked
+     FROM devices d LEFT JOIN device_pings p ON p.id = d.id`
+  ).bind(now - 3 * DAY, now - 3 * DAY, now - 7 * DAY, now - 7 * DAY).first();
+  return {
+    stillInstalled: (row && row.installed) || 0,
+    silent: (row && row.silent) || 0,
+    probablyUninstalled: (row && row.gone) || 0,
+    trackedDaily: (row && row.tracked) || 0,
+  };
 }
 
 /** Téléchargements par provenance depuis [since] (« direct » = sans ?src). */

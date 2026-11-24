@@ -199,6 +199,7 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
         }
         val view = GLRetroView(this, data)
         retroView = view
+        if (smooth) lightenRendering(view)
         lifecycle.addObserver(view)
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.isFocusable = true
@@ -436,6 +437,36 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             view.unserializeState(file.readBytes(), useEmulationThread = false)
         }.getOrDefault(false)
         Toast.makeText(this, if (ok) R.string.neogeo_state_loaded else R.string.neogeo_state_error, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Allège le rendu sur box TV, téléviseurs et petits appareils :
+     * - image calculée en 720p au plus (540p sous 1,3 Go) puis agrandie par l'écran, sans coût :
+     *   la Neo Geo affiche 320 x 224, inutile de faire dessiner 1080p ou 4K à une petite puce
+     *   graphique qui partage souvent sa mémoire avec le système ;
+     * - fil du jeu en priorité d'affichage ;
+     * - mode « performances soutenues » d'Android quand l'appareil le propose (pas de baisse de
+     *   fréquence brutale du processeur après quelques minutes).
+     */
+    private fun lightenRendering(view: GLRetroView) {
+        runCatching {
+            val metrics = resources.displayMetrics
+            val w = maxOf(metrics.widthPixels, metrics.heightPixels)
+            val h = minOf(metrics.widthPixels, metrics.heightPixels)
+            val maxH = if (MissaDeviceProfile.isLowRam(this)) 540 else 720
+            if (h > maxH && w > 0) {
+                view.holder.setFixedSize(w * maxH / h, maxH)
+            }
+        }
+        runCatching {
+            view.queueEvent { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+        }
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                if (pm?.isSustainedPerformanceModeSupported == true) window.setSustainedPerformanceMode(true)
+            }
+        }
     }
 
     /**

@@ -117,7 +117,13 @@
         <div class="stat"><b id="s-devices">–</b><span>L'ont installée et ouverte</span><small>Appareils qui ont ouvert l'appli au moins une fois. <span id="s-new7">–</span> nouveaux ces 7 jours<span id="s-rate"></span>.</small></div>
         <div class="stat wide"><b id="s-active7">–</b><span>L'utilisent encore</span><small>Ont ouvert l'appli ces 7 derniers jours (<span id="s-active">–</span> aujourd'hui). C'est le meilleur chiffre pour « ont encore l'appli » : Android ne prévient pas quand quelqu'un la désinstalle.</small></div>
       </div>
-      <h3 class="grp">2. Où en sont les appareils installés</h3>
+      <h3 class="grp">2. Encore installée ou désinstallée</h3>
+      <div class="stats">
+        <div class="stat"><b id="s-still">–</b><span>Ont encore l'application</span><small>Signe de vie il y a moins de 3 jours (appli ouverte, ou signe quotidien envoyé en arrière-plan).</small></div>
+        <div class="stat"><b id="s-silent">–</b><span>Sans nouvelles depuis 3 à 7 jours</span><small>Appareil éteint, sans internet, ou appli désinstallée récemment.</small></div>
+        <div class="stat wide"><b id="s-gone">–</b><span>Probablement désinstallée</span><small>Aucun signe de vie depuis plus de 7 jours. Fiable pour les appareils en version 4.9.2 ou plus (<span id="s-tracked">–</span> appareils) ; avant, seule l'ouverture de l'appli comptait.</small></div>
+      </div>
+      <h3 class="grp">3. Où en sont les appareils installés (essai, abonnement)</h3>
       <div class="stats">
         <div class="stat"><b id="s-trial">–</b><span>En essai gratuit</span><small>Installés il y a moins de 24 h, essai encore en cours.</small></div>
         <div class="stat"><b id="s-over">–</b><span>Essai terminé, sans payer</span><small>Les 24 h sont passées, jamais abonnés : bloqués sur l'écran d'abonnement.</small></div>
@@ -125,7 +131,7 @@
         <div class="stat"><b id="s-expired">–</b><span>Abonnement terminé</span><small>Ont été abonnés, abonnement expiré et pas renouvelé.</small></div>
       </div>
       <p class="muted" id="s-check"></p>
-      <h3 class="grp">3. Argent</h3>
+      <h3 class="grp">4. Argent</h3>
       <div class="stats">
         <div class="stat wide"><b id="s-revenue">–</b><span>FCFA encaissés</span><small><span id="s-payments">–</span> paiement(s) réussi(s), hors paiements de test.</small></div>
       </div>
@@ -265,6 +271,8 @@
         $("s-active").textContent = fmt(j.activeToday); $("s-active7").textContent = fmt(j.active7d);
         $("s-trial").textContent = fmt(j.inTrial); $("s-subs").textContent = fmt(j.subscribed);
         $("s-over").textContent = fmt(j.trialOver); $("s-expired").textContent = fmt(j.subExpired);
+        $("s-still").textContent = fmt(j.stillInstalled); $("s-silent").textContent = fmt(j.silent);
+        $("s-gone").textContent = fmt(j.probablyUninstalled); $("s-tracked").textContent = fmt(j.trackedDaily);
         $("s-rate").textContent = j.downloads ? " · " + Math.round(100 * j.devices / j.downloads) + " % des téléchargements" : "";
         var sum = (j.inTrial || 0) + (j.trialOver || 0) + (j.subscribed || 0) + (j.subExpired || 0);
         $("s-check").textContent = "En essai + essai terminé + abonnés + abonnement terminé = " + fmt(sum) +
