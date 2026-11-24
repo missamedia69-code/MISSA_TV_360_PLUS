@@ -287,7 +287,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 }
 
             searchRoot.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.let { field ->
-                field.tag = "tv_no_focus_tag"
+                // Téléphone : pas de contour. TV : le champ a maintenant le contour vert du
+                // curseur (audit : « le champ focalisé n'a aucun contour visible »).
+                if (isLayout(PHONE)) field.tag = "tv_no_focus_tag"
                 // 4.9.5 (audit TV) : sur télécommande, « Bas » depuis le champ restait piégé :
                 // le champ visait une grille masquée et la touche était perdue. On descend
                 // maintenant vers les catégories, puis vers les résultats affichés.

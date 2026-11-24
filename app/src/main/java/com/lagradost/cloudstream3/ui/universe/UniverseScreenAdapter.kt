@@ -1336,6 +1336,9 @@ internal class UniverseScreenAdapter(
                 if (state.isPlaying) R.drawable.ic_baseline_pause_24
                 else R.drawable.ic_baseline_play_arrow_24
             )
+            // 4.9.5 (audit TV) : le bouton disait « Écouter » avec l'icône pause pendant la
+            // lecture. Le texte suit maintenant l'action réelle.
+            playBtn.setText(if (state.isPlaying) R.string.pause else R.string.universe_hero_listen)
             shuffleBtn.iconTint = ColorStateList.valueOf(if (state.shuffleEnabled) accentColor else mutedColor)
             repeatBtn.setIconResource(
                 if (state.repeatMode == MusicRepeatMode.ONE) R.drawable.ic_missa_repeat_one

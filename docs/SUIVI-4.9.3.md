@@ -149,9 +149,26 @@ traités :
   du bandeau ; une même série une seule fois par rangée ; accroche publicitaire des sites
   retirée des résumés.
 
-Restent (non traités) : faux indicateurs de focus (P6), écran noir de l'accueil (P7), rangée
-collée au mini-lecteur (P8), barre d'onglets (P10), lettres en gras (P12), finitions (P14),
-mémoire au-delà de ce qui est déjà fait (P5).
+Puis le reste de l'audit :
+- **Faux contours de focus** (P6) : le contour vert ne réapparaît plus sur un ancien élément
+  (« Accueil ») ; onglets et loupe restylés quand le curseur part ; champ de recherche avec
+  contour ; pendant le chargement d'une fiche, le curseur ne va plus sur le mini-lecteur, et
+  va sur « Réessayer » en cas d'échec.
+- **Accueil noir 4 à 7 s** (P7) : la dernière mise en page de l'univers est réaffichée tout de
+  suite, puis remplacée par la nouvelle.
+- **Rangée collée en bas** (P8) : une rangée qui arrive dans le dernier tiers remonte à ~1/5
+  de l'écran ; la hauteur du mini-lecteur est retirée de la zone visible.
+- **Barre d'onglets** (P10) : en remontant du contenu, le curseur arrive sur l'onglet actif ;
+  marges élargies pour que « Accueil » ne soit plus coupé par le fondu.
+- **Mémoire / affiches vidées** (P5) : cache d'images gardé (15 % du tas sur appareil léger) ;
+  images TMDB « originales » ramenées à 780 px.
+- **Lettres en gras** (P12) : ligatures et variantes contextuelles de la police désactivées.
+- **Finitions** (P14) : bouton « Écouter / Pause » selon la lecture ; touche Recherche de la
+  télécommande → écran de recherche.
+
+Non fait (volontairement) : noms d'extensions nettoyés dans la recherche (le nom sert de clé au
+bouton « Voir plus ») ; premier OK du lecteur (changement de comportement à valider) ; bouton
+« Film » des chaînes WITV (l'extension les déclare comme films).
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.

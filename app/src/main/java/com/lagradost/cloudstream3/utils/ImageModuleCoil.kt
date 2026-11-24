@@ -51,8 +51,12 @@ object ImageLoader {
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
-                MemoryCache.Builder().maxSizePercent(context, 0.1)//10 % of heap for mem-cache
-                    .strongReferencesEnabled(false)
+                // 4.9.5 (audit TV) : avec des références faibles seulement, le moindre nettoyage
+                // mémoire vidait le cache et toutes les affiches de l'accueil disparaissaient au
+                // retour d'une fiche. Cache borné (10 % du tas, 15 % sur appareil léger, où les
+                // images sont en 16 bits) mais gardé.
+                MemoryCache.Builder().maxSizePercent(context, if (lowRam) 0.15 else 0.1)
+                    .strongReferencesEnabled(true)
                     .build()
             }
             .diskCache {
@@ -67,6 +71,9 @@ object ImageLoader {
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { buildDefaultClient(context) }))
                 add(SvgDecoder.Factory())
+                // 4.9.5 : images TMDB « originales » (jusqu'à 4 000 px) ramenées à 780 px :
+                // invisible à l'écran, mais beaucoup moins de mémoire et de données.
+                add(TmdbImageSizeMapper)
                 if (isBrokenHardware) {
                     add(BitmapFactoryDecoder.Factory())
                 } // sw decoder
@@ -192,4 +199,14 @@ object ImageLoader {
         imageData: ByteBuffer?,
         builder: ImageRequest.Builder.() -> Unit = {}
     ) = loadImageInternal(imageData = imageData, builder = builder)
+}
+
+/** « image.tmdb.org/t/p/original/… » → « …/t/p/w780/… » (4.9.5). */
+private object TmdbImageSizeMapper : coil3.map.Mapper<String, String> {
+    private val original = Regex("(image\\.tmdb\\.org/t/p/)(original|w1280|w1920|w2000)/")
+    override fun map(data: String, options: coil3.request.Options): String? {
+        if (!data.contains("image.tmdb.org/t/p/")) return null
+        val mapped = data.replace(original, "$1w780/")
+        return if (mapped == data) null else mapped
+    }
 }

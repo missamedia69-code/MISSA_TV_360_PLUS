@@ -879,6 +879,14 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         // hors du Main. Le numéro de génération évite qu'une projection lancée avant un
         // changement de filtre n'écrase la suivante, arrivée plus vite.
         val generation = ++projectionGeneration
+        val isDefaultView = searchOverrideEntries == null && currentSearchQuery.isBlank() &&
+            selectedCategoryKey.isNullOrBlank() && selectedSources.isEmpty() && !showAllRows
+        // 4.9.5 (audit TV) : en revenant sur un univers, l'écran restait noir 4 à 7 s le temps
+        // de recalculer les rangées (box 512 Mo). La dernière mise en page de cet univers est
+        // affichée tout de suite, puis remplacée par la nouvelle dès qu'elle est prête.
+        if ((screenAdapter?.itemCount ?: 0) == 0 && isDefaultView) {
+            viewModel.cachedProjection(universeId)?.let { applyProjection(it) }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             val projection = viewModel.projectUniverseAsync(
                 universeId = universeId,
@@ -893,6 +901,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
             // Une projection plus récente est déjà partie, ou la vue a été détruite :
             // ce résultat n'est plus le bon.
             if (generation != projectionGeneration || !isAdded) return@launch
+            if (isDefaultView) viewModel.rememberProjection(universeId, projection)
             applyProjection(projection)
         }
     }

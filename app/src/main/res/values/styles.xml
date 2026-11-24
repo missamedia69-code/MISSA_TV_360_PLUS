@@ -571,14 +571,20 @@
     </style>
 
     <style name="AppTextViewStyle" parent="android:Widget.TextView">
+        <!-- 4.9.5 (audit TV) : lettres affichées en gras au milieu des mots (ligatures de la police). -->
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="android:fontFamily">@font/google_sans</item>
     </style>
 
     <style name="AppButtonStyle" parent="android:Widget.Holo.Button">
+        <!-- 4.9.5 (audit TV) : lettres affichées en gras au milieu des mots (ligatures de la police). -->
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="android:fontFamily">@font/google_sans</item>
     </style>
 
     <style name="AppEditStyle" parent="android:Widget.EditText">
+        <!-- 4.9.5 (audit TV) : lettres affichées en gras au milieu des mots (ligatures de la police). -->
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="android:fontFamily">@font/google_sans</item>
     </style>
 
@@ -1196,6 +1202,7 @@
 
     <!-- MISSA TV 360 PLUS Type Scale (THEME-05: 6 styles, >=12sp everywhere, @font/google_sans) -->
     <style name="TextAppearance.Missa.ScreenTitle" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_screen_title</item>
@@ -1204,6 +1211,7 @@
     </style>
 
     <style name="TextAppearance.Missa.RowTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_row_title</item>
@@ -1213,6 +1221,7 @@
 
     <!-- AUDIT H9/H10: the size of a universe, printed where the hub card used to be empty -->
     <style name="TextAppearance.Missa.CardCount" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_card_count</item>
@@ -1221,6 +1230,7 @@
     </style>
 
     <style name="TextAppearance.Missa.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_body</item>
@@ -1228,6 +1238,7 @@
     </style>
 
     <style name="TextAppearance.Missa.Caption" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_caption</item>
@@ -1235,6 +1246,7 @@
     </style>
 
     <style name="TextAppearance.Missa.Button" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_button</item>
@@ -1245,11 +1257,13 @@
     <!-- Libellés de la barre du bas (téléphone) : compacts, pour que « Téléchargements »
          et « Paramètres » tiennent sans être coupés, même avec une grande police. -->
     <style name="TextAppearance.Missa.BottomNavLabel" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="android:textSize">11sp</item>
         <item name="android:letterSpacing">0</item>
     </style>
 
     <style name="TextAppearance.Missa.Badge" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:fontFeatureSettings">\"liga\" 0, \"clig\" 0, \"calt\" 0</item>
         <item name="fontFamily">@font/google_sans</item>
         <item name="android:fontFamily">@font/google_sans</item>
         <item name="android:textSize">@dimen/missa_text_badge</item>

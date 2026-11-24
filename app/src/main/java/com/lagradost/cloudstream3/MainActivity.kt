@@ -580,6 +580,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
     private val universeButtonByDestId = LinkedHashMap<Int, MaterialButton>()
     private var activeTopUniverseButton: MaterialButton? = null
+    private var topBarEntryGuardInstalled = false
     private var mobileBrandCollapsed = false
 
     fun navigateToUniverseWithParentalGuard(definition: UniverseDefinition) {
@@ -981,6 +982,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 isFocusableInTouchMode = false
                 if (isTvMode) {
                     setOnFocusChangeListener { v, hasFocus ->
+                        // 4.9.5 (audit TV) : style recalculé à chaque entrée ET sortie du
+                        // curseur (sinon un onglet restait surligné après son passage).
+                        (v as? MaterialButton)?.let { MissaUiFactory.stylePillSelection(it, it.isSelected, hasFocus) }
                         if (hasFocus) centerPillInStrip(topScroll, v)
                     }
                     setOnKeyListener { v, keyCode, event ->
@@ -1035,6 +1039,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     setPadding(0, 0, 0, 0)
                     isFocusable = true
                     isFocusableInTouchMode = false
+                    setOnFocusChangeListener { v, hasFocus ->
+                        (v as? MaterialButton)?.let { MissaUiFactory.stylePillSelection(it, it.isSelected, hasFocus) }
+                    }
                     setOnKeyListener { v, keyCode, event ->
                         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
                             focusCurrentDestinationContent(v)
@@ -1046,6 +1053,24 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 utilityContainer.addView(utilBtn)
                 allTopButtons.add(utilBtn)
             }
+        }
+
+        // 4.9.5 (audit TV) : en remontant du contenu vers la barre, le curseur tombait sur
+        // l'onglet le plus proche (et l'onglet actif sortait de l'écran). Il arrive maintenant
+        // toujours sur l'onglet actif ; ensuite Gauche/Droite parcourent les onglets.
+        if (isTvMode && !topBarEntryGuardInstalled) {
+            val shell = binding?.missaTopShell
+            binding?.root?.viewTreeObserver?.addOnGlobalFocusChangeListener { oldFocus, newFocus ->
+                if (shell == null || newFocus == null || oldFocus == null) return@addOnGlobalFocusChangeListener
+                if (newFocus.tag != "missa_pill") return@addOnGlobalFocusChangeListener
+                if (isViewDescendantOf(oldFocus, shell)) return@addOnGlobalFocusChangeListener
+                if (!isViewDescendantOf(newFocus, shell)) return@addOnGlobalFocusChangeListener
+                val active = activeTopUniverseButton ?: return@addOnGlobalFocusChangeListener
+                if (active !== newFocus && active.isShown && active.tag == "missa_pill") {
+                    newFocus.post { active.requestFocus() }
+                }
+            }
+            topBarEntryGuardInstalled = true
         }
 
         if (isTvMode) {
@@ -1536,6 +1561,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             if (currentFragment is MediaUniverseFragment && currentFragment.triggerVoiceOrTextSearch()) {
                 return true
             }
+            // 4.9.5 (audit TV) : ailleurs, la touche Recherche ne faisait rien. Elle ouvre
+            // maintenant l'écran de recherche.
+            val navController = navHost?.navController
+            if (navController != null && navController.currentDestination?.id != R.id.navigation_search &&
+                navController.currentDestination?.id != R.id.navigation_player
+            ) {
+                val opened = runCatching { navigateTopLevelDestination(navController, R.id.navigation_search) }.isSuccess
+                if (opened) return true
+            }
         }
         return CommonActivity.onKeyDown(this, keyCode, event) ?: super.onKeyDown(keyCode, event)
     }
@@ -2001,6 +2035,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 !isInsideComposeView(newFocus) &&
                 !isNonLeafFocusContainer(newFocus)
             focusOutline.isVisible = visible
+            // 4.9.5 (audit TV) : le focus est parti sur un élément sans contour (champ de
+            // recherche…). On oublie l'ancien élément : sinon le moindre défilement redessinait
+            // le contour vert sur lui (« Accueil » encadré alors que le curseur est ailleurs).
+            if (!visible && !same && !exactlyTheSame && newFocus != null) {
+                lastFocus = WeakReference(null)
+            }
 
             if (visible && newFocus != null) {
                 // Prevent duplicate foreground/background focus rings (e.g. @drawable/outline_drawable) inside MainActivity.

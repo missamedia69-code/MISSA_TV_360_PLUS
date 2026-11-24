@@ -958,6 +958,18 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                 resultLoading.isVisible = data is Resource.Loading
 
                 resultLoadingError.isVisible = data is Resource.Failure
+
+                // 4.9.5 (audit TV) : pendant le squelette, le curseur partait sur le mini-lecteur
+                // (OK aurait agi sur la musique). Il reste « posé » sur le squelette (sans contour),
+                // puis va sur « Réessayer » en cas d'échec.
+                if (data is Resource.Loading) {
+                    resultLoading.tag = "tv_no_focus_tag"
+                    resultLoading.isFocusable = true
+                    if (!resultLoading.hasFocus()) resultLoading.requestFocus()
+                } else {
+                    resultLoading.isFocusable = false
+                    if (data is Resource.Failure) resultReloadConnectionerror.requestFocus()
+                }
                 //resultReloadConnectionOpenInBrowser.isVisible = data is Resource.Failure
             }
         }

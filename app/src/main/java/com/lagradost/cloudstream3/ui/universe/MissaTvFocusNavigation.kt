@@ -871,7 +871,9 @@ class MissaVerticalUniverseLayoutManager(
     ): Boolean {
         val pos = getPosition(child)
         val topLimit = parent.paddingTop
-        val bottomLimit = parent.height - parent.paddingBottom
+        // 4.9.5 (audit TV) : le mini-lecteur (radio / musique) recouvre le bas de la liste. Sa
+        // hauteur est retirée de la zone visible, sinon la rangée choisie finissait dessous.
+        val bottomLimit = parent.height - parent.paddingBottom - bottomObstruction(parent)
 
         // Whenever focus lands on Row 0 (HeroCarousel / MusicDeck / CompactBanner),
         // ALWAYS restore Row 0 completely to `top = paddingTop` so the banner is never half-hidden!
@@ -896,12 +898,18 @@ class MissaVerticalUniverseLayoutManager(
             // inside that 8px band: each press then nudged the whole page by a few pixels, up
             // or down, although nothing was hidden. Only a row really cut by the viewport may
             // move the page now; a row that fits and is visible stays exactly where it is.
-            if (fitsWithMargin && rowTop >= topLimit && rowBottom <= bottomLimit) {
+            // 4.9.5 (audit TV) : une rangée qui descend dans le dernier tiers de l'écran remonte
+            // vers le haut (à ~1/5 de la hauteur) : on voit ce qui suit, au lieu d'une rangée
+            // collée en bas avec le titre de la suivante caché.
+            val lowerBand = bottomLimit - viewportHeight / 3
+            val inLowerBand = fitsWithMargin && rowBottom > lowerBand && rowTop > topLimit + viewportHeight / 5
+            if (fitsWithMargin && rowTop >= topLimit && rowBottom <= bottomLimit && !inLowerBand) {
                 return false
             }
 
             var dy = when {
                 fitsWithMargin && rowTop < topLimit -> rowTop - (topLimit + frameMargin)
+                inLowerBand -> rowTop - (topLimit + viewportHeight / 5)
                 fitsWithMargin && rowBottom > bottomLimit -> rowBottom - (bottomLimit - frameMargin)
                 else -> 0
             }
@@ -924,6 +932,18 @@ class MissaVerticalUniverseLayoutManager(
             }
         }
         return super.requestChildRectangleOnScreen(parent, child, rect, immediate, focusedChildVisible)
+    }
+
+    /** Hauteur du bas de la liste cachée par le mini-lecteur, 0 s'il n'est pas affiché. */
+    private fun bottomObstruction(rv: RecyclerView): Int {
+        val mini = (rv.rootView as? ViewGroup)?.findViewById<View>(R.id.missa_radio_mini_player)
+        if (mini == null || !mini.isShown) return 0
+        val rvLoc = IntArray(2)
+        val miniLoc = IntArray(2)
+        rv.getLocationOnScreen(rvLoc)
+        mini.getLocationOnScreen(miniLoc)
+        val rvBottom = rvLoc[1] + rv.height
+        return (rvBottom - miniLoc[1]).coerceIn(0, rv.height / 3)
     }
 
     private fun findIntraRowVerticalTarget(

@@ -99,8 +99,8 @@
                             android:layout_height="match_parent"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="20dp"
-                            android:paddingEnd="24dp" />
+                            android:paddingStart="@dimen/missa_top_strip_fade_width"
+                            android:paddingEnd="@dimen/missa_top_strip_fade_width" />
                     </HorizontalScrollView>
 
                 </FrameLayout>

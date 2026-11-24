@@ -494,6 +494,18 @@ class MediaUniverseViewModel : ViewModel() {
     @Volatile
     private var pendingReload = false
 
+    /**
+     * Dernière mise en page affichée de chaque univers (vue par défaut, sans recherche ni
+     * filtre). Réaffichée immédiatement au retour sur l'univers (4.9.5, écran noir sur TV).
+     */
+    private val projectionCache = ConcurrentHashMap<String, UniverseScreenProjection>()
+
+    fun cachedProjection(universeId: String): UniverseScreenProjection? = projectionCache[universeId]
+
+    fun rememberProjection(universeId: String, projection: UniverseScreenProjection) {
+        projectionCache[universeId] = projection
+    }
+
     /** Liste des titres de l'heure (TMDB), relue toutes les 12 h au plus (4.9.5). */
     private var trendingJob: Job? = null
 
