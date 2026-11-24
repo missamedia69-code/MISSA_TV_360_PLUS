@@ -63,6 +63,8 @@ import android.widget.Toast
 class NeoGeoPlayerActivity : AppCompatActivity() {
 
     companion object {
+        /** Délai maximal avant la première image du jeu (au-delà : message d'erreur). */
+        private const val LAUNCH_TIMEOUT_MS = 45_000L
         private const val PREFS = "missa_neogeo"
         private const val KEY_IMAGE = "image_mode"
         private const val IMAGE_AUTO = "auto"
@@ -175,8 +177,10 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             return
         }
 
-        // Écran en 50 Hz (fréquent sur les box TV et téléviseurs) : le jeu (≈ 60 images/s) saccade
-        // et ralentit. On demande d'abord 60 Hz à l'écran, puis on lance le jeu (voir plus bas).
+        // 4.9.3 demandait ici à l'écran de passer en 60 Hz avant de lancer le jeu. Sur un
+        // téléviseur, ce changement de mode prend plusieurs secondes et le jeu démarrait pendant
+        // que l'écran se reconfigurait : le moteur ne recevait jamais d'image et restait bloqué
+        // sur « Lancement… » (4.9.4, téléviseur LG). Retiré : le jeu démarre tout de suite.
         root.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         fun startGame() {
             if (isFinishing || isDestroyed) return
@@ -230,6 +234,14 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
                 started = true
                 status.isVisible = false
             }
+            // Garde-fou : aucune image au bout de 45 s = le jeu ne démarrera pas. Message au lieu
+            // d'un écran « Lancement… » figé pour toujours.
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(LAUNCH_TIMEOUT_MS)
+                if (!started && !isFinishing && !isDestroyed) {
+                    fail(getString(R.string.neogeo_launch_timeout))
+                }
+            }
             lifecycleScope.launch {
                 val code = view.getGLRetroErrors().first()
                 fail(
@@ -242,7 +254,7 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
                 )
     
         }
-        withGameRefreshRate(root) { startGame() }
+        startGame()
     }
     }
 
@@ -447,55 +459,6 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             view.unserializeState(file.readBytes(), useEmulationThread = false)
         }.getOrDefault(false)
         Toast.makeText(this, if (ok) R.string.neogeo_state_loaded else R.string.neogeo_state_error, Toast.LENGTH_SHORT).show()
-    }
-
-    private var displayListener: android.hardware.display.DisplayManager.DisplayListener? = null
-
-    /**
-     * Les jeux Neo Geo tournent à ≈ 60 images par seconde. Sur un écran réglé en 50 Hz (format
-     * télé, fréquent sur les box et téléviseurs en Afrique et en Europe), le moteur ne peut pas se
-     * caler sur l'écran : images saccadées et jeu ralenti sur les petits processeurs. Si l'écran
-     * propose la même résolution en 60 Hz, on la demande pour la durée du jeu (Android revient
-     * seul à l'ancien réglage en quittant), puis on lance [start] une fois l'écran passé en 60 Hz
-     * (2,5 s au plus). Sinon, [start] tout de suite.
-     */
-    private fun withGameRefreshRate(root: View, start: () -> Unit) {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) return start()
-        val target = runCatching {
-            @Suppress("DEPRECATION")
-            val display = windowManager.defaultDisplay
-            val current = display.mode
-            if (kotlin.math.abs(current.refreshRate - 60f) < 1.5f) return start()
-            display.supportedModes.filter {
-                it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight &&
-                    kotlin.math.abs(it.refreshRate - 60f) < 1.5f
-            }.maxByOrNull { it.refreshRate }
-        }.getOrNull() ?: return start()
-
-        var launched = false
-        val dm = getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-        fun launch() {
-            if (launched) return
-            launched = true
-            displayListener?.let { runCatching { dm.unregisterDisplayListener(it) } }
-            displayListener = null
-            start()
-        }
-        val listener = object : android.hardware.display.DisplayManager.DisplayListener {
-            override fun onDisplayAdded(displayId: Int) = Unit
-            override fun onDisplayRemoved(displayId: Int) = Unit
-            override fun onDisplayChanged(displayId: Int) {
-                @Suppress("DEPRECATION")
-                val rate = runCatching { windowManager.defaultDisplay.refreshRate }.getOrDefault(0f)
-                if (kotlin.math.abs(rate - 60f) < 1.5f) launch()
-            }
-        }
-        displayListener = listener
-        runCatching { dm.registerDisplayListener(listener, android.os.Handler(mainLooper)) }
-        runCatching {
-            window.attributes = window.attributes.also { it.preferredDisplayModeId = target.modeId }
-        }.onFailure { return launch() }
-        root.postDelayed({ launch() }, 2_500)
     }
 
     /**

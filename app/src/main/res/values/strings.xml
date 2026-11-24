@@ -1487,6 +1487,7 @@ Source: %6$s</string>
     <string name="neogeo_load_error">The game could not start. Check that the Neo Geo BIOS (%1$s) and the game file are complete, then try again.</string>
     <string name="neogeo_gl_error">This device\'s graphics chip is not compatible with the Neo Geo engine.</string>
     <string name="neogeo_generic_error">The game stopped unexpectedly (code %1$d).</string>
+    <string name="neogeo_launch_timeout">The game does not start on this device. Close and launch it again; if the problem persists, restart the device.</string>
     <string name="neogeo_resume">Resume</string>
     <string name="neogeo_restart">Restart the game</string>
     <string name="neogeo_controls">Controls</string>

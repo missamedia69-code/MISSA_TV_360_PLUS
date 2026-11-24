@@ -50,8 +50,9 @@ version (APK) » avec la version `4.9.3`.
   régionales belges et suisses… Écartées : chaînes payantes et 16 rediffusions par des tiers
   (M6, France 3, Gulli, CNews, LCP…).
 - **Jeux qui rament sur box et télé** : cause probable = écran réglé en **50 Hz** (les jeux
-  tournent à 60 images/s). L'application passe désormais l'écran en **60 Hz** pendant le jeu
-  si l'écran le permet. Test manuel possible : Paramètres de la box → Affichage → 60 Hz.
+  tournent à 60 images/s). La 4.9.3 passait l'écran en **60 Hz** pendant le jeu ; **retiré en
+  4.9.5** (sur téléviseur, les jeux restaient bloqués sur « Lancement… »). Réglage manuel
+  possible : Paramètres de la box → Affichage → 60 Hz.
 - **Musique et podcasts** :
   - plantage à l'ouverture d'un podcast corrigé (flux RSS limité à 1,5 Mo, erreurs rattrapées) ;
   - erreurs de chargement en arrière-plan rattrapées dans Musique, Radio, Documentaires,
@@ -74,6 +75,11 @@ version (APK) » avec la version `4.9.3`.
   s'installe partout) et un APK par processeur. La mise à jour intégrée prend celui du
   processeur de l'appareil (Android le donne exactement), sinon l'APK complet. Le site garde
   l'APK complet : le navigateur ne permet pas de connaître le processeur à coup sûr.
+
+### Version 4.9.5
+- **Jeux bloqués sur « Lancement… »** (4.9.4, téléviseur) : le passage automatique de l'écran en
+  60 Hz est retiré ; un jeu qui n'affiche rien au bout de 45 s affiche un message au lieu de
+  rester figé.
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.

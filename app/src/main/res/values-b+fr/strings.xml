@@ -1445,6 +1445,7 @@ Source : %6$s</string>
     <string name="neogeo_load_error">Le jeu n’a pas pu démarrer. Vérifiez que le BIOS Neo Geo (%1$s) et le fichier du jeu sont complets, puis réessayez.</string>
     <string name="neogeo_gl_error">La puce graphique de cet appareil n’est pas compatible avec le moteur Neo Geo.</string>
     <string name="neogeo_generic_error">Le jeu s’est arrêté de façon inattendue (code %1$d).</string>
+    <string name="neogeo_launch_timeout">Le jeu ne démarre pas sur cet appareil. Fermez puis relancez le jeu ; si le problème continue, redémarrez l’appareil.</string>
     <string name="neogeo_resume">Reprendre</string>
     <string name="neogeo_restart">Recommencer la partie</string>
     <string name="neogeo_controls">Commandes</string>
