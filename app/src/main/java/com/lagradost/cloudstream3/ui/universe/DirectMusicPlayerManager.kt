@@ -1980,7 +1980,11 @@ object DirectMusicPlayerManager {
         activeVideoCandidates = emptyList()
         if (isOwningPlayback) {
             activeAppContext?.let { ctx ->
-                DirectRadioPlayerManager.getOrCreatePlayer(ctx).stop()
+                val exo = DirectRadioPlayerManager.getOrCreatePlayer(ctx)
+                // 4.9.5 : image du clip détachée AVANT l'arrêt du décodeur (sinon il rendait
+                // ses images à une surface déjà reprise, avec un gel de l'écran à l'arrêt).
+                runCatching { exo.clearVideoSurface() }
+                exo.stop()
             }
             isOwningPlayback = false
         }

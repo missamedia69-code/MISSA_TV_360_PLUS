@@ -321,6 +321,10 @@ object AppContextUtils {
     @WorkerThread
     suspend fun Context.addProgramsToContinueWatching(data: List<DataStoreHelper.ResumeWatchingResult>) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        // 4.9.5 : la rangée « À suivre » d'Android TV n'existe que sur les téléviseurs et box.
+        // Sur téléphone, la requête échouait à chaque démarrage (« Failed to find provider
+        // info for android.media.tv »).
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) return
         val context = this
         continueWatchingLock.withLock {
             // A way to get all last watched timestamps

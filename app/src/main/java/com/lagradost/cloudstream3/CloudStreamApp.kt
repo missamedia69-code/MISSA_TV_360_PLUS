@@ -87,6 +87,8 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // 4.9.5 : suivi « application à l'écran » (le catalogue ne se charge plus écran éteint).
+        com.lagradost.cloudstream3.ui.universe.MissaAppState.register(this)
         // If we want to initialize Coil as early as possible, maybe when
         // loading an image or GIF in a splash screen activity.
         // buildImageLoader(applicationContext)

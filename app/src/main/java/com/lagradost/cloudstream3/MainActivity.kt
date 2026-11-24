@@ -3145,7 +3145,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
 
-        main {
+        // 4.9.5 : chaîne de la page d'accueil Android TV seulement sur téléviseur et box, et
+        // hors du fil d'affichage (requête au fournisseur de chaînes TV au démarrage).
+        if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) ioSafe {
             val channelId =
                 TvChannelUtils.getChannelId(this@MainActivity, getString(R.string.app_name))
             if (channelId == null) {

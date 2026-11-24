@@ -334,6 +334,8 @@ dependencies {
 
     // Coil Image Loading
     implementation(libs.bundles.coil)
+    // 4.9.5 : logos de chaînes au format SVG (Wikimedia, Fandom), jusque-là jamais affichés.
+    implementation(libs.coil.svg)
 
     // Media 3 (ExoPlayer)
     implementation(libs.bundles.media3)

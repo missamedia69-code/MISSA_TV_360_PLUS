@@ -326,6 +326,10 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
     private fun setTrailers(trailers: List<Pair<ExtractorLink, String>>?) {
         context?.updateHasTrailers()
         if (!LoadResponse.isTrailersEnabled) return
+        // 4.9.5 : fiche ouverte pour lancer directement la lecture (reprise, épisode choisi) :
+        // pas de bande-annonce. Elle se décodait (YouTube VP9) en même temps que le film,
+        // avec un gel de l'écran et deux lecteurs en mémoire (rapport sur téléphone).
+        if (getStoredData()?.start != null) return
         currentTrailers = trailers?.sortedBy { -it.first.quality } ?: emptyList()
         loadTrailer()
     }

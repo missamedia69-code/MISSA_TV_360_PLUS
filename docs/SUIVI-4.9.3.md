@@ -104,6 +104,27 @@ absence d'ANR confirmés :
 - **Faux « Aucun lien trouvé »** quand un lien existe mais ne se lit pas : remplacé par
   « Lecture impossible : la source ne répond pas correctement… ».
 
+Puis, toujours d'après le rapport sur téléphone, les points restants :
+- **Écran éteint** : le catalogue ne se charge plus quand l'application est cachée (Android lui
+  coupait le réseau et toutes les extensions échouaient). Il reprend au retour à l'écran, et une
+  extension qui a échoué pendant la mise en veille est réessayée une fois.
+- **Extensions toujours en panne** (Yakmov…) : après 2 échecs de suite, mises de côté 2 h, puis
+  6 h, puis 24 h ; une seule réussite efface tout ; « Tirer pour actualiser » réessaie tout.
+  Le dépôt « AMSC French » (Coflix, Wiflix, 1Jour1Film, Frembed…) est retiré de la configuration.
+- **Processeur et mémoire** : le catalogue intermédiaire est retrié toutes les 5 s (au lieu de
+  2 s) après les 3 premiers affichages ; une table de sources qui ne se vidait jamais est bornée.
+- **Fermeture du lecteur** : l'image est détachée avant l'arrêt du décodeur (fin des erreurs
+  « slot not owned » et des gels à chaque fermeture) ; idem à l'arrêt d'un clip musical.
+- **Bande-annonce YouTube** qui se lançait en même temps que le film : plus chargée quand la fiche
+  est ouverte pour lancer directement la lecture.
+- **Chaînes en direct** : plus d'aperçus de navigation (le générateur interrogeait le flux en même
+  temps que le lecteur) ; erreur « index hors limites » du générateur corrigée.
+- **Yacine TV** : caractères invisibles retirés des en-têtes (« Referer ») au lieu d'un refus.
+- **Démarrage sur téléphone** : plus de requêtes aux services Android TV (seulement sur télé/box,
+  et hors du fil d'affichage).
+- **Images** : logos SVG affichés ; miniatures YouTube « _custom » remplacées par une miniature
+  qui existe toujours ; position des messages appliquée sur Android 11+.
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

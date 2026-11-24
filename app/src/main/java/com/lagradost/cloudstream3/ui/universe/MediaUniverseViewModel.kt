@@ -476,6 +476,10 @@ class MediaUniverseViewModel : ViewModel() {
     private fun clearCachesForReload() {
         categoryMemo.clear()
         trimDetailsCache()
+        // 4.9.5 : cette table n'était jamais vidée et grossissait à chaque récolte (mémoire de
+        // l'application qui ne redescendait jamais). La récolte qui commence la remplit à
+        // nouveau ; au-delà de 4 000 titres, on repart de zéro.
+        if (sourcesByItemUrl.size > 4_000) sourcesByItemUrl.clear()
     }
     private val frozenHeroKeysByUniverse = ConcurrentHashMap<String, List<String>>()
 
@@ -761,7 +765,20 @@ class MediaUniverseViewModel : ViewModel() {
             var progressivePublisher: Job? = null
             try {
                 clearCachesForReload()
-                val selectedProviders = selectProvidersForCatalog(requireMainPage = true)
+                // 4.9.5 : extensions en échec à chaque fois mises de côté un temps (voir
+                // MissaMainPageHealth). « Tirer pour actualiser » (refetchOnline) les réessaie.
+                val allSelected = selectProvidersForCatalog(requireMainPage = true)
+                val selectedProviders = if (refetchOnline) allSelected else {
+                    val now0 = System.currentTimeMillis()
+                    allSelected.filterNot { MissaMainPageHealth.shouldSkip(it.first.name, now0) }
+                }
+                if (selectedProviders.size < allSelected.size) {
+                    Log.i(
+                        TAG,
+                        "Providers set aside after repeated failures: " +
+                            (allSelected - selectedProviders.toSet()).joinToString { it.first.name }
+                    )
+                }
                 val activeCount = countActiveProviders()
                 val totalSelected = selectedProviders.size
                 Log.i(
@@ -850,11 +867,19 @@ class MediaUniverseViewModel : ViewModel() {
                 val onItems: (List<RawHarvestedItem>) -> Unit = { items -> liveItems.addAll(items) }
                 var publishedRaw = 0
                 progressivePublisher = launch {
+                    var publishCount = 0
                     while (true) {
-                        delay(PROGRESSIVE_PUBLISH_MS)
+                        // 4.9.5 : chaque affichage intermédiaire retrie TOUT ce qui a été reçu.
+                        // Les 3 premiers vont vite (écran rempli tout de suite), ensuite toutes
+                        // les 5 s seulement : sur téléphone, 40 extensions retriées toutes les
+                        // 2 s faisaient monter le processeur à 500 % et la mémoire de 200 Mo.
+                        delay(if (publishCount < 3) PROGRESSIVE_PUBLISH_MS else 5_000L)
+                        // Rien à afficher application cachée (écran éteint) : on attend.
+                        if (!MissaAppState.isForeground) continue
                         val copy = synchronized(liveItems) { ArrayList(liveItems) }
                         if (copy.size == publishedRaw) continue
                         publishedRaw = copy.size
+                        publishCount++
                         val partial = withContext(Dispatchers.Default) { normalizeAndDeduplicate(copy) }
                         // Un catalogue déjà affiché (cache) n'est remplacé que par plus riche.
                         if (partial.isEmpty() || partial.size < existingEntries.size) continue
@@ -2383,7 +2408,7 @@ class MediaUniverseViewModel : ViewModel() {
                 }
                 // The permit block must evaluate to the item list: a trailing statement here
                 // silently turns the whole block into Unit and breaks awaitAll().flatten().
-                val items: List<RawHarvestedItem> = semaphore.withPermit {
+                suspend fun fetch(): List<RawHarvestedItem> = semaphore.withPermit {
                     withTimeoutOrNull(PROVIDER_MAINPAGE_TIMEOUT_MS) {
                         try {
                             val repository = APIRepository(api)
@@ -2420,6 +2445,32 @@ class MediaUniverseViewModel : ViewModel() {
                             emptyList()
                         }
                     }.orEmpty()
+                }
+
+                // 4.9.5 : jamais de requête écran éteint (Android coupe alors le réseau de
+                // l'application et toutes les extensions échouaient). On attend le retour à
+                // l'écran ; une extension qui a échoué pendant une mise en veille ou sans réseau
+                // est réessayée une fois. Seuls les échecs « propres » la mettent de côté.
+                MissaAppState.awaitForegroundAndNetwork(ctx)
+                var items: List<RawHarvestedItem> = emptyList()
+                for (attempt in 0..1) {
+                    val epoch = MissaAppState.backgroundEpoch
+                    items = fetch()
+                    if (items.isNotEmpty()) {
+                        MissaMainPageHealth.recordSuccess(api.name)
+                        break
+                    }
+                    val disturbed = epoch != MissaAppState.backgroundEpoch ||
+                        !MissaAppState.isForeground ||
+                        !MissaAppState.hasUsableNetwork(ctx)
+                    if (!disturbed) {
+                        MissaMainPageHealth.recordFailure(api.name)
+                        break
+                    }
+                    if (attempt == 0) {
+                        Log.i(TAG, "Provider '${api.name}' failed while hidden or offline: retry when back")
+                        MissaAppState.awaitForegroundAndNetwork(ctx)
+                    }
                 }
                 // A provider that resolves but returns nothing is the most common silent
                 // failure: site moved, selector broke, geo-block, or the 14s timeout hit.

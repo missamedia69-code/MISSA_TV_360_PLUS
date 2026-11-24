@@ -630,6 +630,15 @@ class CS3IPlayer : IPlayer {
                 removeListener(it)
                 playerListener = null
             }
+            // 4.9.5 : la surface d'affichage est détachée AVANT l'arrêt du décodeur. Sinon le
+            // décodeur rendait ses images à une surface que l'écran avait déjà reprise
+            // (« cancelBuffer: slot N is not owned », 4 à 12 fois par fermeture) et l'écran
+            // gelait 0,25 à 0,35 s à chaque fermeture ou passage à la vidéo suivante.
+            try {
+                clearVideoSurface()
+            } catch (t: Throwable) {
+                logError(t)
+            }
             stop()
             release()
         }
@@ -783,7 +792,7 @@ class CS3IPlayer : IPlayer {
             val source = OkHttpDataSource.Factory(client).setUserAgent(USER_AGENT)
 
             if (!headers.isNullOrEmpty()) {
-                source.setDefaultRequestProperties(headers)
+                source.setDefaultRequestProperties(com.lagradost.cloudstream3.utils.cleanHttpHeaders(headers))
             }
             return source
         }
@@ -858,7 +867,9 @@ class CS3IPlayer : IPlayer {
 
             // These are extra headers the browser like to insert, not sure if we want to include them
             // for WIDEVINE/drm as well? Do that if someone gets 404 and creates an issue.
-            val headers = refererMap + link.headers // Adds the headers from the provider, e.g Authorization
+            val headers = com.lagradost.cloudstream3.utils.cleanHttpHeaders(
+                refererMap + link.headers // Adds the headers from the provider, e.g Authorization
+            )
 
             return source.apply {
                 setDefaultRequestProperties(headers)

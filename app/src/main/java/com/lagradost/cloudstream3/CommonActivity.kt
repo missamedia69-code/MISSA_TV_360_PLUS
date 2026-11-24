@@ -185,10 +185,12 @@ object CommonActivity {
             // custom toasts are deprecated and won't appear when cs3 sets minSDK to api30 (A11)
             val toast = Toast(act)
             toast.duration = duration ?: Toast.LENGTH_SHORT
-            toast.setGravity(Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM, 0, 5.toPx)
             @Suppress("DEPRECATION")
             toast.view =
                 binding.root // FIXME Find an alternative using default Toasts since custom toasts are deprecated and won't appear with api30 set as minSDK version.
+            // 4.9.5 : position fixée APRÈS la vue. Avant, Android 11+ voyait un toast texte
+            // (« setGravity() shouldn't be called on text toasts ») et ignorait la position.
+            toast.setGravity(Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM, 0, 5.toPx)
             currentToast = toast
             toast.show()
 
