@@ -136,6 +136,15 @@ def main():
             if state in ("morte", "lente"):
                 f.write(f"{state}\t{ch['name']}\t{mask(ch['url'])}\t{detail}\n")
     print(dict(counts))
+    # Résumé par serveur dans le journal (le rapport complet est dans le résumé du workflow).
+    per = collections.defaultdict(collections.Counter)
+    for ch, (state, _) in zip(chans, results):
+        per[urllib.parse.urlsplit(ch["url"]).hostname][state] += 1
+    print("serveur\tok\tgeobloquee\tmorte\tlente\tautre")
+    for host, c in sorted(per.items(), key=lambda kv: -sum(kv[1].values()))[:40]:
+        print(f"{host}\t{c['ok']}\t{c['geobloquee']}\t{c['morte']}\t{c['lente']}\t{c['autre']}")
+    errs = collections.Counter(d for s, d in results if s == "morte")
+    print("causes des chaînes mortes :", dict(errs.most_common(8)))
 
 
 if __name__ == "__main__":
