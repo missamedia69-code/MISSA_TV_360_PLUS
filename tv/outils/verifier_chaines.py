@@ -61,7 +61,14 @@ def mask(url):
 
 
 def fetch(url, ua, ref, nbytes=2048):
-    req = urllib.request.Request(url, headers={"User-Agent": ua or UA_DEFAULT, "Range": f"bytes=0-{nbytes - 1}"})
+    # Listes HLS : lues en entier (les adresses vidéo peuvent venir après des Ko de balises).
+    is_list = urllib.parse.urlsplit(url).path.lower().endswith((".m3u8", ".m3u"))
+    headers = {"User-Agent": ua or UA_DEFAULT}
+    if is_list:
+        nbytes = 512 * 1024
+    else:
+        headers["Range"] = f"bytes=0-{nbytes - 1}"
+    req = urllib.request.Request(url, headers=headers)
     if ref:
         req.add_header("Referer", ref)
     host = urllib.parse.urlsplit(url).hostname or ""
@@ -79,8 +86,13 @@ def check(ch):
         text = body.decode("latin-1", "replace")
         if "#EXTM3U" in text[:200] or "mpegurl" in ctype.lower():
             lines = [l.strip() for l in text.splitlines() if l.strip() and not l.startswith("#")]
+            if len(body) >= 2048 and not urllib.parse.urlsplit(final).path.lower().endswith((".m3u8", ".m3u")):
+                # liste HLS servie sous une autre adresse : relue en entier
+                status, ctype, body, final = fetch(final, ch["ua"], ch["ref"], 512 * 1024)
+                text = body.decode("latin-1", "replace")
+                lines = [l.strip() for l in text.splitlines() if l.strip() and not l.startswith("#")]
             if not lines:
-                return "morte", "liste HLS vide"
+                return "morte", f"liste HLS vide ({len(body)} octets, {urllib.parse.urlsplit(final).hostname})"
             if "#EXT-X-STREAM-INF" in text:  # liste principale : on ouvre la première qualité
                 sub = urllib.parse.urljoin(final, lines[0])
                 s2, _, b2, _ = fetch(sub, ch["ua"], ch["ref"])
