@@ -8,8 +8,9 @@ conforme sur tous les appareils, sans nouvelle version de l'APK :
   autres extensions de ces dépôts désinstallées si `"exclusif": true`) ;
 - chaque extension diffuse dans les **univers** indiqués.
 
-La configuration actuelle est la sauvegarde du 20 novembre 2026 : 47 extensions dans
-12 dépôts, avec `"exclusif": true`. Lors de la première ouverture avec accès réseau,
+La configuration actuelle est la sauvegarde du 20 novembre 2026, moins MegaProvider (22/11) et
+le dépôt « AMSC French » (24/11 : ses 7 extensions ne lisaient plus, son serveur
+amsc.duckdns.org était introuvable) : 39 extensions dans 10 dépôts, avec `"exclusif": true`. Lors de la première ouverture avec accès réseau,
 l'application télécharge `extensions/config.json` depuis le site (ou GitHub en secours),
 installe les extensions disponibles et applique leurs univers. Les dépôts et extensions
 absents de la sauvegarde sont retirés ; une extension temporairement introuvable est
