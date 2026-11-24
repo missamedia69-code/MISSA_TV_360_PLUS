@@ -21,6 +21,7 @@ import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.ui.universe.MissaContentSource
 import com.lagradost.cloudstream3.ui.universe.MissaExtensionGroups
+import com.lagradost.cloudstream3.ui.universe.MissaStartupLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -198,7 +199,12 @@ object MissaExtensionsConfig {
                 download(activity)
                 setKey(LAST_CHECK_KEY, now)
             }
-            val text = localFile(activity).takeIf { it.isFile }?.readText() ?: return@withLock false
+            val text = localFile(activity).takeIf { it.isFile }?.readText()
+            if (text == null) {
+                MissaStartupLoader.onOffline()
+                return@withLock false
+            }
+            MissaStartupLoader.onConfigReady()
             val entries = parse(text) ?: return@withLock false
             // Une liste vide (fichier abîmé, mal rempli) ne doit pas tout désinstaller.
             if (entries.isEmpty()) return@withLock false
@@ -298,6 +304,7 @@ object MissaExtensionsConfig {
         val toInstall = entries.count {
             !PluginManager.getPluginPath(activity, it.internalName, it.repositoryUrl).exists()
         }
+        MissaStartupLoader.onInstallProgress(0, toInstall)
         if (toInstall > 0) {
             withContext(Dispatchers.Main) {
                 runCatching {
@@ -338,7 +345,8 @@ object MissaExtensionsConfig {
                                 }?.plugin
                                 if (plugin == null) {
                                     Log.w(TAG, "Extension introuvable dans ${entry.repositoryUrl} : ${entry.internalName}")
-                                    synchronized(counterLock) { failed++ }
+                                    val done = synchronized(counterLock) { failed++; installed + failed }
+                                    MissaStartupLoader.onInstallProgress(done, toInstall)
                                     return@async
                                 }
                                 val ok = downloadSlots.withPermit {
@@ -346,7 +354,8 @@ object MissaExtensionsConfig {
                                         activity, plugin.url, plugin.fileHash, plugin.internalName, repoUrl, true
                                     )
                                 }
-                                synchronized(counterLock) { if (ok) installed++ else failed++ }
+                                val done = synchronized(counterLock) { if (ok) installed++ else failed++; installed + failed }
+                                MissaStartupLoader.onInstallProgress(done, toInstall)
                                 if (ok) changed.set(true)
                             }
                         }.awaitAll()

@@ -2406,6 +2406,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             safe { showToast(R.string.safe_mode_file, Toast.LENGTH_LONG) }
         }
 
+        // Premier lancement : écran de chargement bloquant jusqu'à 100 % (extensions installées
+        // et chargées). Pas en mode sans échec : rien n'y serait installé.
+        if (!safeModeActive) {
+            safe { com.lagradost.cloudstream3.ui.universe.MissaStartupLoader.attachIfNeeded(this) }
+        }
+        // Signe de vie quotidien (appli encore installée ou non, page /admin/ du site).
+        safe { com.lagradost.cloudstream3.ui.activation.MissaHeartbeatWorker.schedule(this) }
+
         ioSafe {
             DataStoreHelper.currentHomePage?.let { homeApi ->
                 mainPluginsLoadedEvent.invoke(loadSinglePlugin(this@MainActivity, homeApi))
@@ -2421,10 +2429,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 )
             } else {
                 ioSafe {
+                  var startupOk = false
+                  try {
                     // Extensions imposées par extensions/config.json du dépôt : dépôts,
                     // extensions et univers. Avant le chargement des extensions en ligne.
                     runCatching { MissaExtensionsConfig.sync(this@MainActivity) }
                         .onFailure { logError(it) }
+                    com.lagradost.cloudstream3.ui.universe.MissaStartupLoader.onLoading()
                     val now = System.currentTimeMillis()
                     val lastCheck = getKey<Long>("missa_plugin_update_check_v1") ?: 0L
                     // DATA-01 : toutes les 6 h en Wi-Fi, une fois par jour sur données mobiles.
@@ -2450,6 +2461,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     } else {
                         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
                     }
+                    startupOk = true
+                  } finally {
+                    // Toujours fermer l'écran de chargement, même après une erreur.
+                    com.lagradost.cloudstream3.ui.universe.MissaStartupLoader.onFinished(startupOk)
+                  }
 
                     //Automatically download not existing plugins, using mode specified.
                     /*val autoDownloadPlugin = AutoDownloadMode.getEnum(

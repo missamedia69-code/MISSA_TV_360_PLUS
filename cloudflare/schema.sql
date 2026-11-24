@@ -54,6 +54,14 @@ CREATE TABLE IF NOT EXISTS download_sources (
   source   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS download_sources_at ON download_sources(at);
+
+-- Signe de vie quotidien envoyé en arrière-plan par l'appli (4.9.2 et plus), même si elle
+-- n'est pas ouverte : distingue « appli encore installée » de « désinstallée ».
+CREATE TABLE IF NOT EXISTS device_pings (
+  id         TEXT PRIMARY KEY,           -- même empreinte que devices.id
+  last_ping  INTEGER NOT NULL,
+  version    TEXT
+);
 CREATE INDEX IF NOT EXISTS devices_first_seen ON devices(first_seen);
 CREATE INDEX IF NOT EXISTS devices_last_seen ON devices(last_seen);
 

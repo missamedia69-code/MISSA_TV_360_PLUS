@@ -52,6 +52,9 @@ jobs:
         fi
 
     - name: Upload Artifact
+      # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
+      # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).
+      continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
         name: pull-request-build

@@ -393,12 +393,53 @@ class LiveChannelGenerator(private val channel: MissaLiveTv.Channel) : NoVideoGe
         offset: Int,
         isCasting: Boolean
     ): Boolean {
-        val link = newExtractorLink(source = channel.name, name = channel.name, url = channel.url) {
+        val link = newExtractorLink(
+            source = channel.name, name = channel.name, url = channel.url,
+            type = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { detectType(channel) }
+        ) {
             referer = channel.referer.orEmpty()
             quality = Qualities.Unknown.value
             channel.userAgent?.let { headers = mapOf("User-Agent" to it) }
         }
         callback(link to null)
         return true
+    }
+
+    /**
+     * Format du flux. L'adresse suffit quand elle finit par .m3u8, .mpd, .ts, .mp4… Sinon
+     * (adresses en .php, sans extension, récepteurs satellite « :8001/1:0:1:… »), le lecteur
+     * la prenait pour une vidéo simple et beaucoup de chaînes HLS ne démarraient pas : on lit
+     * alors l'en-tête et les premiers octets du flux (5 s au plus) pour connaître le vrai format.
+     */
+    private fun detectType(ch: MissaLiveTv.Channel): ExtractorLinkType? {
+        val path = runCatching { java.net.URI(ch.url).path.orEmpty().lowercase() }.getOrDefault("")
+        if (listOf(".m3u8", ".m3u", ".mpd", ".ts", ".mp4", ".mkv", ".aac", ".mp3").any { path.endsWith(it) }) {
+            return null // déduit de l'adresse, comme avant
+        }
+        if (!ch.url.startsWith("http", ignoreCase = true)) return null
+        return runCatching {
+            val conn = java.net.URL(ch.url).openConnection() as java.net.HttpURLConnection
+            try {
+                conn.connectTimeout = 5_000
+                conn.readTimeout = 5_000
+                conn.instanceFollowRedirects = true
+                ch.userAgent?.let { conn.setRequestProperty("User-Agent", it) }
+                ch.referer?.takeIf { it.isNotBlank() }?.let { conn.setRequestProperty("Referer", it) }
+                conn.setRequestProperty("Range", "bytes=0-1023")
+                val contentType = conn.contentType.orEmpty().lowercase()
+                val head = conn.inputStream.use { input ->
+                    val buf = ByteArray(1024)
+                    val n = input.read(buf)
+                    if (n > 0) String(buf, 0, n, Charsets.ISO_8859_1) else ""
+                }
+                when {
+                    "mpegurl" in contentType || head.trimStart().startsWith("#EXTM3U") -> ExtractorLinkType.M3U8
+                    "dash+xml" in contentType || head.contains("<MPD", ignoreCase = true) -> ExtractorLinkType.DASH
+                    else -> ExtractorLinkType.VIDEO
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
     }
 }

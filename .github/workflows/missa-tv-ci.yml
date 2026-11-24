@@ -66,12 +66,15 @@ jobs:
           fi
 
       - name: Upload debug APK
+        # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
+        # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: missa-tv-360-prerelease-debug
           path: app/build/outputs/apk/prerelease/debug/*.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
       # PERF A1 : une application debuggable tourne sans les optimisations d'ART. Les mesures
       # de fluidité faites sur l'APK debug sous-estiment donc les performances réelles. On
@@ -98,12 +101,15 @@ jobs:
           fi
 
       - name: Upload release APK
+        # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
+        # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: missa-tv-360-prerelease-release
           path: app/build/outputs/apk/prerelease/release/*.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   # PERF A13 : aucun lint ne tournait en CI (checkReleaseBuilds est à false et rien
   # d'autre ne le lançait). On l'ajoute sur son propre job, pour ne pas rallonger la
@@ -136,9 +142,12 @@ jobs:
 
       - name: Upload lint report
         if: always()
+        # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
+        # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: missa-tv-360-lint-report
           path: app/build/reports/lint-results-prereleaseDebug.html
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 2

@@ -62,6 +62,11 @@ import android.widget.Toast
 class NeoGeoPlayerActivity : AppCompatActivity() {
 
     companion object {
+        private const val PREFS = "missa_neogeo"
+        private const val KEY_IMAGE = "image_mode"
+        private const val IMAGE_AUTO = "auto"
+        private const val IMAGE_SMOOTH = "smooth"
+        private const val IMAGE_SHARP = "sharp"
         private const val EXTRA_ID = "missa_neogeo_game_id"
         private const val EXTRA_TITLE = "missa_neogeo_game_title"
 
@@ -169,7 +174,7 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             return
         }
 
-        val lowRam = MissaDeviceProfile.isLowRam(this)
+        val smooth = isSmoothMode()
         val saves = MissaGames.savesDir(this)
         sramFile = File(saves, g.id + ".srm")
         stateFile = File(saves, g.id + ".state")
@@ -185,14 +190,16 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
                 Variable("geolith_memcard", "on")
             )
             saveRAMState = sramFile?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
-            // Petits appareils : pas de filtre d'image ni de latence audio minimale (moins de CPU).
-            shader = if (lowRam) ShaderConfig.Default else ShaderConfig.Sharp
-            skipDuplicateFrames = lowRam
-            preferLowLatencyAudio = !lowRam
+            // Mode fluide (box TV, téléviseurs, petits appareils) : pas de filtre d'image calculé
+            // par la puce graphique, images identiques non redessinées, son sans latence minimale.
+            shader = if (smooth) ShaderConfig.Default else ShaderConfig.Sharp
+            skipDuplicateFrames = smooth
+            preferLowLatencyAudio = !smooth
             rumbleEventsEnabled = false
         }
         val view = GLRetroView(this, data)
         retroView = view
+        if (smooth) lightenRendering(view)
         lifecycle.addObserver(view)
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.isFocusable = true
@@ -395,6 +402,7 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
                 view.reset()
             })
             add(getString(R.string.neogeo_controls) to { showControls() })
+            add(getString(R.string.neogeo_image_mode) to { showImageMode() })
             add(getString(R.string.neogeo_quit) to { quitGame() })
         }
         AlertDialog.Builder(this)
@@ -429,6 +437,77 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             view.unserializeState(file.readBytes(), useEmulationThread = false)
         }.getOrDefault(false)
         Toast.makeText(this, if (ok) R.string.neogeo_state_loaded else R.string.neogeo_state_error, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Allège le rendu sur box TV, téléviseurs et petits appareils :
+     * - image calculée en 720p au plus (540p sous 1,3 Go) puis agrandie par l'écran, sans coût :
+     *   la Neo Geo affiche 320 x 224, inutile de faire dessiner 1080p ou 4K à une petite puce
+     *   graphique qui partage souvent sa mémoire avec le système ;
+     * - fil du jeu en priorité d'affichage ;
+     * - mode « performances soutenues » d'Android quand l'appareil le propose (pas de baisse de
+     *   fréquence brutale du processeur après quelques minutes).
+     */
+    private fun lightenRendering(view: GLRetroView) {
+        runCatching {
+            val metrics = resources.displayMetrics
+            val w = maxOf(metrics.widthPixels, metrics.heightPixels)
+            val h = minOf(metrics.widthPixels, metrics.heightPixels)
+            val maxH = if (MissaDeviceProfile.isLowRam(this)) 540 else 720
+            if (h > maxH && w > 0) {
+                view.holder.setFixedSize(w * maxH / h, maxH)
+            }
+        }
+        runCatching {
+            view.queueEvent { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+        }
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                if (pm?.isSustainedPerformanceModeSupported == true) window.setSustainedPerformanceMode(true)
+            }
+        }
+    }
+
+    /**
+     * Mode d'image : « fluide » (aucun filtre, recommandé sur box TV et téléviseurs) ou « net »
+     * (filtre de netteté, pour téléphones et appareils puissants). Choix gardé par appareil ;
+     * sans choix, l'application décide (voir [isSmoothMode]).
+     */
+    private fun showImageMode() {
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val labels = arrayOf(
+            getString(R.string.neogeo_image_auto),
+            getString(R.string.neogeo_image_smooth),
+            getString(R.string.neogeo_image_sharp)
+        )
+        val values = arrayOf(IMAGE_AUTO, IMAGE_SMOOTH, IMAGE_SHARP)
+        val current = values.indexOf(prefs.getString(KEY_IMAGE, IMAGE_AUTO)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.neogeo_image_mode)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                prefs.edit().putString(KEY_IMAGE, values[which]).apply()
+                // Le filtre change tout de suite ; le reste au prochain lancement du jeu.
+                retroView?.shader = if (isSmoothMode()) ShaderConfig.Default else ShaderConfig.Sharp
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    /**
+     * Vrai si le jeu doit tourner en mode fluide. Choix de l'utilisateur d'abord ; sinon fluide
+     * sur téléviseur et box TV (puce graphique souvent faible, image agrandie en 1080p ou 4K),
+     * sur appareil léger (moins de 1,3 Go) et sur système 32 bits.
+     */
+    private fun isSmoothMode(): Boolean {
+        when (getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_IMAGE, IMAGE_AUTO)) {
+            IMAGE_SMOOTH -> return true
+            IMAGE_SHARP -> return false
+        }
+        val tv = isLayout(TV) ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+        return tv || MissaDeviceProfile.isLowRam(this) || android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()
     }
 
     private fun showControls() {
