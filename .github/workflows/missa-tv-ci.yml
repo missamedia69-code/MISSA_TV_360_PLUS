@@ -86,7 +86,7 @@ jobs:
         # dans le résumé du job et en annotation.
         run: |
           set -o pipefail
-          if ! ./gradlew :app:assemblePrereleaseRelease --stacktrace 2>&1 | tee gradle-release.log; then
+          if ! ./gradlew :app:assemblePrereleaseRelease -PmissaAbiSplits=true --stacktrace 2>&1 | tee gradle-release.log; then
             {
               echo "### Gradle Release Build Failure Tail"
               echo '```'
@@ -99,6 +99,13 @@ jobs:
             echo "::error title=GradleReleaseFailure::${SUMMARY_ONE_LINE}"
             exit 1
           fi
+          # Un APK complet (universal) et un par processeur, comme pour la publication.
+          {
+            echo "### APK produits"
+            echo '```'
+            ls -l app/build/outputs/apk/prerelease/release/*.apk | awk '{printf "%6.1f Mo  %s\n", $5/1048576, $NF}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload release APK
         # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
@@ -107,7 +114,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: missa-tv-360-prerelease-release
-          path: app/build/outputs/apk/prerelease/release/*.apk
+          # L'APK complet seulement : les APK par processeur rempliraient le quota de stockage.
+          path: app/build/outputs/apk/prerelease/release/*universal*.apk
           if-no-files-found: error
           retention-days: 2
 

@@ -1154,8 +1154,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         val bar = binding?.missaRadioMiniPlayer ?: return
         val tr = musicState?.track
         if (tr != null) {
+            // Musiques et Podcasts ont chacun leur lecteur dans la page : pas de mini-lecteur en
+            // double, et jamais le lecteur de l'autre univers (un podcast dans Musiques, etc.).
             val hideOnScreen = currentDestId == R.id.navigation_player ||
-                currentDestId == R.id.navigation_universe_music
+                currentDestId == R.id.navigation_universe_music ||
+                currentDestId == R.id.navigation_universe_podcasts
             bar.isVisible = !hideOnScreen
             if (hideOnScreen) return
 
@@ -2190,6 +2193,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
 
         setLastError(this)
+        // Plantage ou arrêt forcé par Android lors du dernier lancement : rapport anonyme
+        // envoyé au serveur dès qu'il y a du réseau (page /admin/ du site).
+        safe { com.lagradost.cloudstream3.ui.activation.MissaCrashReporter.collectAndSchedule(this, lastError) }
 
         val settingsForProvider = SettingsJson()
         settingsForProvider.enableAdult =
@@ -2789,6 +2795,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         navController.addOnDestinationChangedListener { _: NavController, navDestination: NavDestination, bundle: Bundle? ->
             // Intercept search and add a query
             updateNavBar(navDestination)
+            safe {
+                com.lagradost.cloudstream3.ui.activation.MissaCrashReporter.noteScreen(
+                    this,
+                    runCatching { resources.getResourceEntryName(navDestination.id) }.getOrNull()
+                        ?: navDestination.label?.toString()
+                )
+            }
             if (navDestination.matchDestination(R.id.navigation_search) && !nextSearchQuery.isNullOrBlank()) {
                 bundle?.apply {
                     this.putString(SearchFragment.SEARCH_QUERY, nextSearchQuery)

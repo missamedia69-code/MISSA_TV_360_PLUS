@@ -278,6 +278,21 @@ android {
         viewBinding = true
     }
 
+    // APK par processeur (mises à jour intégrées plus légères), en plus de l'APK complet
+    // « universal » (celui du site, qui s'installe partout). Seulement quand on le demande :
+    // ./gradlew ... -PmissaAbiSplits=true (workflow de publication et CI). Tous les APK ont le
+    // même versionCode : l'appli installée prend celui de son processeur (GithubReleases).
+    if (project.findProperty("missaAbiSplits")?.toString() == "true") {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                isUniversalApk = true
+            }
+        }
+    }
+
     packaging {
         jniLibs {
             // Enables legacy JNI packaging to reduce APK size (similar to builds before minSdk 23).

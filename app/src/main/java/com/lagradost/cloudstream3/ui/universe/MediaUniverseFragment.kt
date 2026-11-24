@@ -640,6 +640,8 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
      * without rebuilding catalog projections, category pills, or touching `PlayerView` / TV focus.
      */
     private fun tryApplyMusicProgressOnlyUpdate(nextState: MusicPlaybackState): Boolean {
+        // Podcast en cours : Musiques n'affiche pas sa progression (voir renderScreen).
+        if (nextState.track?.itemKind == MusicItemKind.PODCAST) return false
         val adapter = screenAdapter ?: return false
         val currentItems = adapter.currentList
         if (currentItems.isEmpty()) return false
@@ -976,9 +978,12 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         // PODCASTS-03 : le lecteur audio n'apparaît dans l'univers Podcasts que lorsqu'un podcast
         // est en cours. Il laisse alors voir les épisodes de l'émission ouverte, exactement comme
         // Musiques laisse voir les titres d'un album.
-        val musicState = DirectMusicPlayerManager.currentState()
-        val playingPodcast = universeId == "podcasts" &&
-            musicState.track?.itemKind == MusicItemKind.PODCAST
+        val liveState = DirectMusicPlayerManager.currentState()
+        val podcastActive = liveState.track?.itemKind == MusicItemKind.PODCAST
+        val playingPodcast = universeId == "podcasts" && podcastActive
+        // Un lecteur par univers : un podcast en cours n'apparaît pas dans Musiques (le lecteur
+        // de Musiques reste vide) ; lancer un titre ici arrête le podcast et prend le lecteur.
+        val musicState = if (universeId == "music" && podcastActive) MusicPlaybackState() else liveState
         if (universeId == "music" || playingPodcast) {
             // Musiques puts the Sophisticated Studio MP3 & Live Clip Player Console directly at position 0,
             // followed immediately by the interactive Playlist / Album Tracklist whenever opened.
@@ -1321,7 +1326,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         }
         // KIDS-02: Kids hero titles play as videos in the standard player.
         if (item is DirectKidsSearchResponse) {
-            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item) }
+            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item, collectVisibleVideoQueue(item)) }
             return
         }
         val preferred = viewModel.resolvePreferredCard(item, slide.allSources)
@@ -1349,7 +1354,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
             return
         }
         if (item is DirectKidsSearchResponse) {
-            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item) }
+            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item, collectVisibleVideoQueue(item)) }
             return
         }
         val preferred = viewModel.resolvePreferredCard(item, slide.allSources)
@@ -1375,8 +1380,9 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
      * le joue. C'est le même geste depuis une vignette ou depuis le bandeau du haut.
      */
     private fun openPodcastCard(card: DirectPodcastSearchResponse) {
+        val ctx = context ?: return
         if (!card.isShow) {
-            DirectPodcastPlayerManager.playEpisode(requireContext(), card.toEpisode())
+            DirectPodcastPlayerManager.playEpisode(ctx, card.toEpisode())
             return
         }
         val showId = DirectPodcastPlayerManager.showIdFromScheme(card.url)
@@ -1384,14 +1390,16 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
             DirectPodcastPlayerManager.snapshotShows().firstOrNull { it.id == id }
         }
         if (known != null) {
-            DirectPodcastPlayerManager.playShow(requireContext(), known)
+            DirectPodcastPlayerManager.playShow(ctx, known)
             return
         }
         // L'émission a quitté la mémoire : on la retrouve avant de l'ouvrir.
         viewLifecycleOwner.lifecycleScope.launch {
-            val found = showId?.let { DirectPodcastPlayerManager.findShow(it) }
-            if (found != null && isAdded) {
-                DirectPodcastPlayerManager.playShow(requireContext(), found)
+            // Réseau coupé ou réponse illisible : rien ne se passe, mais pas de plantage.
+            val found = runCatching { showId?.let { DirectPodcastPlayerManager.findShow(it) } }.getOrNull()
+            val liveCtx = context
+            if (found != null && isAdded && liveCtx != null) {
+                DirectPodcastPlayerManager.playShow(liveCtx, found)
             }
         }
     }
@@ -1411,7 +1419,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         }
 
         if (card is DirectKidsSearchResponse) {
-            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, card) }
+            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, card, collectVisibleVideoQueue(card)) }
             return
         }
 
@@ -1681,6 +1689,22 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         MissaUniverseDialogs.showCustomRadioStreamDialog(requireContext()) {
             renderScreen()
         }
+    }
+
+    /**
+     * Enfants, Docs & Live : les vidéos à enchaîner après [selected]. D'abord la rangée qui
+     * contient la vignette, puis toutes les autres vidéos affichées dans l'univers.
+     */
+    private fun collectVisibleVideoQueue(selected: DirectKidsSearchResponse): List<DirectKidsSearchResponse> {
+        val rows = screenAdapter?.currentList.orEmpty().map { item ->
+            when (item) {
+                is UniverseListItem.CategoryRow -> item.row.items.filterIsInstance<DirectKidsSearchResponse>()
+                is UniverseListItem.SearchGrid -> item.row.items.filterIsInstance<DirectKidsSearchResponse>()
+                else -> emptyList()
+            }
+        }
+        val ownRow = rows.firstOrNull { row -> row.any { it.url == selected.url } }.orEmpty()
+        return (ownRow + rows.flatten()).distinctBy { it.url }
     }
 
     private fun collectVisibleMusicQueue(selected: DirectMusicSearchResponse): List<DirectMusicSearchResponse> {

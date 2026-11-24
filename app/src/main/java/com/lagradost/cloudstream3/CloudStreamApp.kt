@@ -54,6 +54,9 @@ class ExceptionHandler(
             }
 
             PrintStream(errorFile).use { ps ->
+                com.lagradost.cloudstream3.ui.activation.MissaCrashReporter.currentScreen?.let {
+                    ps.println(com.lagradost.cloudstream3.ui.activation.MissaCrashReporter.SCREEN_PREFIX + it)
+                }
                 ps.println("Currently loading extension: ${PluginManager.currentlyLoading ?: "none"}")
                 ps.println("Fatal exception on thread ${thread.name} ($threadId)")
                 error.printStackTrace(ps)

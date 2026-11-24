@@ -131,7 +131,12 @@
         <div class="stat"><b id="s-expired">–</b><span>Abonnement terminé</span><small>Ont été abonnés, abonnement expiré et pas renouvelé.</small></div>
       </div>
       <p class="muted" id="s-check"></p>
-      <h3 class="grp">4. Argent</h3>
+      <h3 class="grp">4. Protection des contenus</h3>
+      <div class="stats">
+        <div class="stat wide"><b id="s-gate">–</b><span>Demandes de contenus avec jeton (7 jours)</span><small id="s-gate-detail">–</small></div>
+        <div class="stat wide"><b id="s-ver-top">–</b><span>Versions de l'application (vues ces 7 jours)</span><small id="s-versions">–</small></div>
+      </div>
+      <h3 class="grp">5. Argent</h3>
       <div class="stats">
         <div class="stat wide"><b id="s-revenue">–</b><span>FCFA encaissés</span><small><span id="s-payments">–</span> paiement(s) réussi(s), hors paiements de test.</small></div>
       </div>
@@ -198,6 +203,17 @@
     </div>
     <div class="msg" id="tkmsg" role="status" aria-live="polite"></div>
     <div id="tickets"></div>
+  </section>
+
+  <section class="card" aria-labelledby="cr-title">
+    <h2 id="cr-title">Plantages de l'application</h2>
+    <p class="muted">Envoyés automatiquement au redémarrage qui suit un plantage (version 4.9.4 et plus).
+      « Mémoire » : Android a fermé l'application faute de mémoire. « Bloquée » : l'application ne répondait plus.</p>
+    <div class="actions">
+      <button type="button" id="cr-load">Voir les plantages</button>
+    </div>
+    <div class="msg" id="crmsg" role="status" aria-live="polite"></div>
+    <div id="crashes"></div>
   </section>
 </main>
 <script>
@@ -273,6 +289,16 @@
         $("s-over").textContent = fmt(j.trialOver); $("s-expired").textContent = fmt(j.subExpired);
         $("s-still").textContent = fmt(j.stillInstalled); $("s-silent").textContent = fmt(j.silent);
         $("s-gone").textContent = fmt(j.probablyUninstalled); $("s-tracked").textContent = fmt(j.trackedDaily);
+        var ca = j.contentAccess7d || { withToken: 0, without: 0, mode: "log" };
+        var totalCa = ca.withToken + ca.without;
+        $("s-gate").textContent = totalCa ? Math.round(100 * ca.withToken / totalCa) + " %" : "–";
+        var modes = { on: "ACTIVÉ : les demandes sans jeton sont refusées.",
+          log: "Surveillance : tout est servi, mais compté. Quand ce chiffre approche 95 %, activez le blocage (variable MISSA_CONTENT_GATING = on).",
+          off: "Désactivé : rien n'est compté." };
+        $("s-gate-detail").textContent = fmt(ca.withToken) + " avec jeton, " + fmt(ca.without) + " sans jeton (anciennes versions ou applis modifiées). Mode : " + (modes[ca.mode] || ca.mode);
+        var vs = j.versions || [];
+        $("s-ver-top").textContent = vs.length ? vs[0].version : "–";
+        $("s-versions").textContent = vs.length ? vs.map(function (v) { return v.version + " : " + fmt(v.n); }).join(" · ") + " (versions 4.9.2 et plus)" : "Aucun signe de vie encore (versions 4.9.2 et plus).";
         $("s-rate").textContent = j.downloads ? " · " + Math.round(100 * j.devices / j.downloads) + " % des téléchargements" : "";
         var sum = (j.inTrial || 0) + (j.trialOver || 0) + (j.subscribed || 0) + (j.subExpired || 0);
         $("s-check").textContent = "En essai + essai terminé + abonnés + abonnement terminé = " + fmt(sum) +
@@ -442,6 +468,39 @@
         });
       }).catch(function () { sayTk("Pas de connexion au serveur.", "err"); });
   }
+  var CRASH_KINDS = { java: "Erreur", memoire: "Mémoire", natif: "Natif", bloquee: "Bloquée", autre: "Autre" };
+  function sayCr(text, kind) { var m = $("crmsg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : ""); }
+  function loadCrashes() {
+    if (!token()) { sayCr("Entrez d'abord le mot de passe administrateur.", "err"); return; }
+    sayCr("Chargement…");
+    fetch("/api/admin/crashes", { headers: { "Authorization": "Bearer " + token() } })
+      .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
+      .then(function (res) {
+        if (res[0] === 403) { sayCr("Mot de passe refusé.", "err"); return; }
+        if (res[0] !== 200) { sayCr("Erreur du serveur (" + res[0] + ").", "err"); return; }
+        var j = res[1], list = $("crashes"); list.innerHTML = "";
+        var parts = j.byKind.map(function (k) { return (CRASH_KINDS[k.kind] || k.kind) + " : " + k.n; });
+        sayCr(j.crashes.length ? "14 derniers jours — " + (parts.join(", ") || "aucun") : "Aucun plantage reçu.");
+        j.crashes.forEach(function (c) {
+          var box = el("div", "ticket");
+          var head = el("div", "head");
+          head.appendChild(el("span", "cat", CRASH_KINDS[c.kind] || c.kind));
+          head.appendChild(el("span", null, new Date(c.at).toLocaleString("fr-FR")));
+          if (c.version) head.appendChild(el("span", null, "v" + c.version));
+          if (c.model) head.appendChild(el("span", null, c.model));
+          if (c.android) head.appendChild(el("span", null, "Android " + c.android));
+          if (c.screen) head.appendChild(el("span", null, c.screen));
+          box.appendChild(head);
+          var det = el("details");
+          det.appendChild(el("summary", null, (c.trace.split("\n").filter(function (l) { return l.trim(); })[0] || "").slice(0, 160)));
+          var pre = el("pre", null, c.trace);
+          pre.style.whiteSpace = "pre-wrap"; pre.style.fontSize = "12px"; pre.style.overflowX = "auto";
+          det.appendChild(pre);
+          box.appendChild(det);
+          list.appendChild(box);
+        });
+      }).catch(function () { sayCr("Pas de connexion au serveur.", "err"); });
+  }
   function sayAn(text, kind) { var m = $("anmsg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : ""); }
   function loadAnns() {
     if (!token()) return;
@@ -490,6 +549,7 @@
 
   $("tk-open").addEventListener("click", function () { loadTickets(false); });
   $("tk-all").addEventListener("click", function () { loadTickets(true); });
+  $("cr-load").addEventListener("click", loadCrashes);
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();

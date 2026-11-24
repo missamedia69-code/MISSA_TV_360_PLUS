@@ -68,14 +68,23 @@ object GithubReleases : GithubRepository {
      * Fiche /api/version du site → [GithubFile]. Null si elle est incomplète : l'adresse doit
      * être en HTTPS sur le site, l'empreinte SHA-256 présente (vérifiée après téléchargement).
      */
-    internal fun parseSiteVersion(text: String): GithubFile? {
+    internal fun parseSiteVersion(
+        text: String,
+        supportedAbis: List<String> = emptyList(),
+    ): GithubFile? {
         val o = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return null
         val version = o.optString("version").trim()
-        val url = o.optString("url").trim()
-        val sha = o.optString("sha256").trim().lowercase()
+        var url = o.optString("url").trim()
+        var sha = o.optString("sha256").trim().lowercase()
         if (!Regex("""\d+(\.\d+)*""").matches(version)) return null
         if (!url.startsWith("https://missatv.pages.dev/")) return null
         if (!Regex("[0-9a-f]{64}").matches(sha)) return null
+        // APK propre au processeur de l'appareil (plus léger), s'il est publié : le premier
+        // de la liste d'Android qui existe. Sinon l'APK complet, qui marche partout.
+        pickAbiApk(o.optJSONObject("abis"), supportedAbis)?.let { (abiUrl, abiSha) ->
+            url = abiUrl
+            sha = abiSha
+        }
         val tag = o.optString("tag").ifBlank { "v$version" }
         return GithubFile(
             digest = "sha256:$sha",
@@ -88,6 +97,23 @@ object GithubReleases : GithubRepository {
         )
     }
 
+    private fun pickAbiApk(abis: org.json.JSONObject?, supportedAbis: List<String>): Pair<String, String>? {
+        if (abis == null) return null
+        for (abi in supportedAbis) {
+            val a = abis.optJSONObject(abi) ?: continue
+            val u = a.optString("url").trim()
+            val h = a.optString("sha256").trim().lowercase()
+            if (u.startsWith("https://missatv.pages.dev/") && u.endsWith(".apk") &&
+                Regex("[0-9a-f]{64}").matches(h)
+            ) return u to h
+        }
+        return null
+    }
+
+    /** Processeurs de l'appareil, du préféré au moins bon (ex. arm64-v8a, armeabi-v7a). */
+    private fun deviceAbis(): List<String> =
+        runCatching { android.os.Build.SUPPORTED_ABIS?.toList() }.getOrNull().orEmpty()
+
     @Throws
     override suspend fun getRelease(
         userName: String,
@@ -98,7 +124,7 @@ object GithubReleases : GithubRepository {
     ): GithubFile {
         // Version publiée : le site d'abord (le dépôt GitHub peut être privé), GitHub en secours.
         if (!prerelease) {
-            runCatching { parseSiteVersion(app.get(SITE_VERSION_URL, timeout = 15L).text) }
+            runCatching { parseSiteVersion(app.get(SITE_VERSION_URL, timeout = 15L).text, deviceAbis()) }
                 .getOrNull()?.let { return it }
         }
         val latestReleaseUrl = if (prerelease) {

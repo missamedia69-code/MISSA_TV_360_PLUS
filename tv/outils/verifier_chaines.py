@@ -160,6 +160,8 @@ def main():
     for ch, (state, detail) in zip(chans, results):
         if state == "morte":
             print(f"MORTE\t{mask(ch['url'])}\t{detail}")
+        elif state == "ok" and "--lister-ok" in sys.argv:
+            print(f"OK\t{mask(ch['url'])}")
 
 
 if __name__ == "__main__":

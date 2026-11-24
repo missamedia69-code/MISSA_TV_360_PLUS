@@ -1,3 +1,4 @@
+import { issueToken } from "../../lib/gate.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
 //
@@ -69,6 +70,8 @@ export async function onRequest(context) {
     if (path === "/admin/devices.csv" && request.method === "GET") return await adminDevicesCsv(request, env);
     if (path === "/admin/details" && request.method === "GET") return await adminDetails(request, env);
     if (path === "/support" && request.method === "POST") return cors(await support(request, env));
+    if (path === "/crash" && request.method === "POST") return cors(await crashReport(request, env));
+    if (path === "/admin/crashes" && request.method === "GET") return await adminCrashes(request, env);
     if (path === "/admin/tickets" && request.method === "GET") return await adminTickets(request, env);
     if (path === "/admin/tickets" && request.method === "POST") return await adminTicketUpdate(request, env);
     if (path === "/dl" && request.method === "GET") return await download(request, env);
@@ -110,6 +113,17 @@ async function licence(request, env) {
   st.plans = ["m1", "m3", "m6", "year"].map((id) => ({
     id, amount: PLANS[id].amount, currency: PLANS[id].currency, days: PLANS[id].days, label: PLANS[id].label,
   }));
+  // Jeton d'accès aux contenus (chaînes, extensions, jeux) : seulement si l'appli est utilisable
+  // (essai, abonnement, délai de grâce, ou blocage désactivé). Voir lib/gate.js.
+  if (!st.enforced || ["trial", "active", "grace"].includes(st.state)) {
+    try {
+      const t = await issueToken(env, deviceId, now);
+      st.contentToken = t.token;
+      st.contentTokenExpiresAt = t.expiresAt;
+    } catch (e) {
+      console.error("content token", e);
+    }
+  }
   return json(st);
 }
 
@@ -565,10 +579,29 @@ async function latestVersion(env) {
     sha256: /^[a-f0-9]{64}$/.test(String(v.sha256 || "")) ? String(v.sha256) : null,
     notes: String(v.notes || ""),
     publishedAt: String(v.publishedAt || ""),
+    // APK par processeur, pour la mise à jour intégrée (4.9.4 et plus) : l'appli installée
+    // prend celui de son processeur, sinon l'APK complet ci-dessus. Le site, lui, propose
+    // toujours l'APK complet (il s'installe sur tous les appareils).
+    abis: abiFiles(v),
   };
   return new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" },
   });
+}
+
+const KNOWN_ABIS = ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"];
+
+function abiFiles(v) {
+  const out = {};
+  const abis = v && typeof v.abis === "object" && v.abis ? v.abis : {};
+  for (const abi of KNOWN_ABIS) {
+    const a = abis[abi];
+    if (!a || !/^app\/[A-Za-z0-9._-]+\.apk$/.test(String(a.file || ""))) continue;
+    const sha = String(a.sha256 || "");
+    if (!/^[a-f0-9]{64}$/.test(sha)) continue;
+    out[abi] = { url: SITE_URL + "jeux/" + a.file, bytes: Number(a.bytes) || 0, sha256: sha };
+  }
+  return out;
 }
 
 /** Chiffres affichés sur le site : téléchargements et appareils (gardés 5 min en cache). */
@@ -627,6 +660,45 @@ async function adminTicketUpdate(request, env) {
   if (!Number.isInteger(id) || id <= 0) return json({ error: "bad_request" }, 400);
   await env.DB.prepare("UPDATE tickets SET status = ? WHERE id = ?").bind(status, id).run();
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- plantages
+
+// L'application envoie, au démarrage qui suit, la trace d'un plantage (ou la raison d'un arrêt
+// forcé par Android : manque de mémoire, blocage). Aucun identifiant d'appareil n'est envoyé.
+const CRASH_KINDS = ["java", "memoire", "natif", "bloquee", "autre"];
+const CRASH_KEEP = 1000;
+
+async function crashReport(request, env) {
+  const body = await readJson(request);
+  const clip = (v, n) => String(v == null ? "" : v).slice(0, n);
+  const trace = clip(body.trace, 12000).trim();
+  if (!trace) return json({ error: "bad_request" }, 400);
+  const kind = CRASH_KINDS.includes(body.kind) ? body.kind : "autre";
+  const now = Date.now();
+  // Garde-fou : au plus 300 rapports par heure pour tout le serveur.
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM crashes WHERE at > ?").bind(now - 3600000).first();
+  if (recent && recent.n >= 300) return json({ ok: false, reason: "busy" });
+  await env.DB.prepare(
+    "INSERT INTO crashes (at, version, android, model, kind, screen, trace) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).bind(now, clip(body.version, 20), clip(body.android, 20), clip(body.model, 80), kind, clip(body.screen, 80) || null, trace).run();
+  await env.DB.prepare(
+    "DELETE FROM crashes WHERE id <= (SELECT id FROM crashes ORDER BY id DESC LIMIT 1 OFFSET ?)"
+  ).bind(CRASH_KEEP).run();
+  return json({ ok: true });
+}
+
+/** Derniers plantages, et leur nombre par jour et par type sur 14 jours. */
+async function adminCrashes(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const since = Date.now() - 14 * DAY;
+  const { results } = await env.DB.prepare(
+    "SELECT id, at, version, android, model, kind, screen, trace FROM crashes ORDER BY at DESC LIMIT 100"
+  ).all();
+  const byKind = await env.DB.prepare(
+    "SELECT kind, COUNT(*) AS n FROM crashes WHERE at > ? GROUP BY kind ORDER BY n DESC"
+  ).bind(since).all();
+  return json({ crashes: results || [], byKind: byKind.results || [] });
 }
 
 // ---------------------------------------------------------------- annonces
@@ -782,6 +854,8 @@ async function adminStats(request, env) {
     // Encore installée ou non : dernier signe de vie = ouverture de l'appli (last_seen) ou
     // signe de vie quotidien en arrière-plan (device_pings, 4.9.2 et plus).
     ...(await lifeSigns(env, now)),
+    contentAccess7d: await contentAccess(env, now),
+    versions: await appVersions(env, now),
     // Abonnement (payé ou offert) arrivé à échéance, pas renouvelé.
     subExpired: await one(
       "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at <= ?", now),
@@ -813,6 +887,36 @@ async function lifeSigns(env, now) {
     probablyUninstalled: (row && row.gone) || 0,
     trackedDaily: (row && row.tracked) || 0,
   };
+}
+
+/** Demandes de contenus protégés sur 7 jours, avec / sans jeton valide, et mode actuel. */
+async function contentAccess(env, now) {
+  try {
+    const since = new Date(now - 7 * DAY).toISOString().slice(0, 10);
+    const rows = (await env.DB.prepare(
+      "SELECT ok, SUM(n) AS n FROM content_access WHERE day >= ? GROUP BY ok"
+    ).bind(since).all()).results || [];
+    const withToken = rows.filter((r) => r.ok === 1).reduce((a, r) => a + r.n, 0);
+    const without = rows.filter((r) => r.ok === 0).reduce((a, r) => a + r.n, 0);
+    const mode = ["on", "off"].includes(String(env.CONTENT_GATING || "").toLowerCase())
+      ? String(env.CONTENT_GATING).toLowerCase() : "log";
+    return { withToken, without, mode };
+  } catch (e) {
+    return { withToken: 0, without: 0, mode: "log" };
+  }
+}
+
+/** Versions de l'appli des appareils vus ces 7 derniers jours (signe de vie, 4.9.2 et plus). */
+async function appVersions(env, now) {
+  try {
+    const rows = (await env.DB.prepare(
+      "SELECT COALESCE(version, '?') AS version, COUNT(*) AS n FROM device_pings WHERE last_ping > ? " +
+      "GROUP BY version ORDER BY n DESC LIMIT 10"
+    ).bind(now - 7 * DAY).all()).results || [];
+    return rows.map((r) => ({ version: String(r.version), n: r.n }));
+  } catch (e) {
+    return [];
+  }
 }
 
 /** Téléchargements par provenance depuis [since] (« direct » = sans ?src). */

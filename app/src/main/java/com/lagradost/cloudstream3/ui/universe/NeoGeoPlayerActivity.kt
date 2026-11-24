@@ -11,6 +11,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.hardware.input.InputManager
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -174,66 +175,75 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             return
         }
 
-        val smooth = isSmoothMode()
-        val saves = MissaGames.savesDir(this)
-        sramFile = File(saves, g.id + ".srm")
-        stateFile = File(saves, g.id + ".state")
-        val data = GLRetroViewData(this).apply {
-            coreFilePath = MissaGames.coreFile(this@NeoGeoPlayerActivity, engine).absolutePath
-            gameFilePath = MissaGames.gameFile(this@NeoGeoPlayerActivity, g).absolutePath
-            systemDirectory = MissaGames.biosDir(this@NeoGeoPlayerActivity).absolutePath
-            savesDirectory = saves.absolutePath
-            variables = arrayOf(
-                Variable("geolith_system_type", catalogue.mode),
-                // Mode arcade : parties gratuites, pas besoin d'insérer des pièces.
-                Variable("geolith_freeplay", "on"),
-                Variable("geolith_memcard", "on")
-            )
-            saveRAMState = sramFile?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
-            // Mode fluide (box TV, téléviseurs, petits appareils) : pas de filtre d'image calculé
-            // par la puce graphique, images identiques non redessinées, son sans latence minimale.
-            shader = if (smooth) ShaderConfig.Default else ShaderConfig.Sharp
-            skipDuplicateFrames = smooth
-            preferLowLatencyAudio = !smooth
-            rumbleEventsEnabled = false
-        }
-        val view = GLRetroView(this, data)
-        retroView = view
-        if (smooth) lightenRendering(view)
-        lifecycle.addObserver(view)
-        root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        view.isFocusable = true
-        view.isFocusableInTouchMode = true
-        view.requestFocus()
-
-        val touchscreen = packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-        if (touchscreen && !isLayout(TV or EMULATOR)) {
-            val pad = NeoGeoTouchPad(this) { key, pressed ->
-                retroView?.sendKeyEvent(if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key, 0)
-            }
-            touchPad = pad
-            root.addView(pad, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            // Manette déjà branchée : pas de manette tactile par-dessus le jeu.
-            if (hasGamepad()) pad.isVisible = false
-        }
+        // Écran en 50 Hz (fréquent sur les box TV et téléviseurs) : le jeu (≈ 60 images/s) saccade
+        // et ralentit. On demande d'abord 60 Hz à l'écran, puis on lance le jeu (voir plus bas).
         root.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        fun startGame() {
+            if (isFinishing || isDestroyed) return
+            (status.parent as? ViewGroup)?.removeView(status)
+            val smooth = isSmoothMode()
+            val saves = MissaGames.savesDir(this)
+            sramFile = File(saves, g.id + ".srm")
+            stateFile = File(saves, g.id + ".state")
+            val data = GLRetroViewData(this).apply {
+                coreFilePath = MissaGames.coreFile(this@NeoGeoPlayerActivity, engine).absolutePath
+                gameFilePath = MissaGames.gameFile(this@NeoGeoPlayerActivity, g).absolutePath
+                systemDirectory = MissaGames.biosDir(this@NeoGeoPlayerActivity).absolutePath
+                savesDirectory = saves.absolutePath
+                variables = arrayOf(
+                    Variable("geolith_system_type", catalogue.mode),
+                    // Mode arcade : parties gratuites, pas besoin d'insérer des pièces.
+                    Variable("geolith_freeplay", "on"),
+                    Variable("geolith_memcard", "on")
+                )
+                saveRAMState = sramFile?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
+                // Mode fluide (box TV, téléviseurs, petits appareils) : pas de filtre d'image calculé
+                // par la puce graphique, images identiques non redessinées, son sans latence minimale.
+                shader = if (smooth) ShaderConfig.Default else ShaderConfig.Sharp
+                skipDuplicateFrames = smooth
+                preferLowLatencyAudio = !smooth
+                rumbleEventsEnabled = false
+            }
+            val view = GLRetroView(this, data)
+            retroView = view
+            if (smooth) lightenRendering(view)
+            lifecycle.addObserver(view)
+            root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            view.isFocusable = true
+            view.isFocusableInTouchMode = true
+            view.requestFocus()
 
-        lifecycleScope.launch {
-            view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
-            started = true
-            status.isVisible = false
-        }
-        lifecycleScope.launch {
-            val code = view.getGLRetroErrors().first()
-            fail(
-                when (code) {
-                    GLRetroView.ERROR_LOAD_GAME -> getString(R.string.neogeo_load_error, bios.fileName)
-                    GLRetroView.ERROR_LOAD_LIBRARY -> getString(R.string.neogeo_engine_error)
-                    GLRetroView.ERROR_GL_NOT_COMPATIBLE -> getString(R.string.neogeo_gl_error)
-                    else -> getString(R.string.neogeo_generic_error, code)
+            val touchscreen = packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+            if (touchscreen && !isLayout(TV or EMULATOR)) {
+                val pad = NeoGeoTouchPad(this) { key, pressed ->
+                    retroView?.sendKeyEvent(if (pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key, 0)
                 }
-            )
+                touchPad = pad
+                root.addView(pad, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                // Manette déjà branchée : pas de manette tactile par-dessus le jeu.
+                if (hasGamepad()) pad.isVisible = false
+            }
+            root.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+            lifecycleScope.launch {
+                view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+                started = true
+                status.isVisible = false
+            }
+            lifecycleScope.launch {
+                val code = view.getGLRetroErrors().first()
+                fail(
+                    when (code) {
+                        GLRetroView.ERROR_LOAD_GAME -> getString(R.string.neogeo_load_error, bios.fileName)
+                        GLRetroView.ERROR_LOAD_LIBRARY -> getString(R.string.neogeo_engine_error)
+                        GLRetroView.ERROR_GL_NOT_COMPATIBLE -> getString(R.string.neogeo_gl_error)
+                        else -> getString(R.string.neogeo_generic_error, code)
+                    }
+                )
+    
         }
+        withGameRefreshRate(root) { startGame() }
+    }
     }
 
     private fun fail(message: String) {
@@ -437,6 +447,55 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             view.unserializeState(file.readBytes(), useEmulationThread = false)
         }.getOrDefault(false)
         Toast.makeText(this, if (ok) R.string.neogeo_state_loaded else R.string.neogeo_state_error, Toast.LENGTH_SHORT).show()
+    }
+
+    private var displayListener: android.hardware.display.DisplayManager.DisplayListener? = null
+
+    /**
+     * Les jeux Neo Geo tournent à ≈ 60 images par seconde. Sur un écran réglé en 50 Hz (format
+     * télé, fréquent sur les box et téléviseurs en Afrique et en Europe), le moteur ne peut pas se
+     * caler sur l'écran : images saccadées et jeu ralenti sur les petits processeurs. Si l'écran
+     * propose la même résolution en 60 Hz, on la demande pour la durée du jeu (Android revient
+     * seul à l'ancien réglage en quittant), puis on lance [start] une fois l'écran passé en 60 Hz
+     * (2,5 s au plus). Sinon, [start] tout de suite.
+     */
+    private fun withGameRefreshRate(root: View, start: () -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) return start()
+        val target = runCatching {
+            @Suppress("DEPRECATION")
+            val display = windowManager.defaultDisplay
+            val current = display.mode
+            if (kotlin.math.abs(current.refreshRate - 60f) < 1.5f) return start()
+            display.supportedModes.filter {
+                it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight &&
+                    kotlin.math.abs(it.refreshRate - 60f) < 1.5f
+            }.maxByOrNull { it.refreshRate }
+        }.getOrNull() ?: return start()
+
+        var launched = false
+        val dm = getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+        fun launch() {
+            if (launched) return
+            launched = true
+            displayListener?.let { runCatching { dm.unregisterDisplayListener(it) } }
+            displayListener = null
+            start()
+        }
+        val listener = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                @Suppress("DEPRECATION")
+                val rate = runCatching { windowManager.defaultDisplay.refreshRate }.getOrDefault(0f)
+                if (kotlin.math.abs(rate - 60f) < 1.5f) launch()
+            }
+        }
+        displayListener = listener
+        runCatching { dm.registerDisplayListener(listener, android.os.Handler(mainLooper)) }
+        runCatching {
+            window.attributes = window.attributes.also { it.preferredDisplayModeId = target.modeId }
+        }.onFailure { return launch() }
+        root.postDelayed({ launch() }, 2_500)
     }
 
     /**

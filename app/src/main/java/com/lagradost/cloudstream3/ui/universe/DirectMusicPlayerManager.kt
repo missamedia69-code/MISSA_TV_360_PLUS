@@ -194,7 +194,13 @@ object DirectMusicPlayerManager {
     // 3 h en Wi-Fi, 8 h sur données mobiles ; « tirer pour actualiser » recharge tout de suite.
     private val REMOTE_CACHE_TTL_MS: Long get() = MissaDataUsage.MUSIC.maxAgeMs()
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Une erreur imprévue pendant un chargement (réseau, flux mal formé, mémoire) est notée et
+    // ignorée : sans ce gestionnaire, elle remontait jusqu'au système et fermait l'application.
+    private val ioScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            android.util.Log.e("MissaMusique", "Erreur en arrière-plan", e)
+        }
+    )
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile
@@ -1073,16 +1079,24 @@ object DirectMusicPlayerManager {
             // PODCASTS-01 : une émission se déplie depuis son flux RSS, pas depuis YouTube.
             val podcastShowId = DirectPodcastPlayerManager.showIdFromScheme(track.streamUrl)
             resolveJob = ioScope.launch {
-                val expandedTracks = if (podcastShowId != null) {
-                    DirectPodcastPlayerManager.expandShowEpisodes(podcastShowId)
-                } else {
-                    MissaMusicProviders.extractYouTubeAlbumOrPlaylistTracks(
-                        playlistOrLazyUrl = track.streamUrl,
-                        fallbackAlbumTitle = track.title,
-                        fallbackArtist = track.artist,
-                        fallbackArtworkUrl = track.artworkUrl,
-                        fallbackGenre = track.genre
-                    )
+                val expandedTracks = try {
+                    if (podcastShowId != null) {
+                        DirectPodcastPlayerManager.expandShowEpisodes(podcastShowId)
+                    } else {
+                        MissaMusicProviders.extractYouTubeAlbumOrPlaylistTracks(
+                            playlistOrLazyUrl = track.streamUrl,
+                            fallbackAlbumTitle = track.title,
+                            fallbackArtist = track.artist,
+                            fallbackArtworkUrl = track.artworkUrl,
+                            fallbackGenre = track.genre
+                        )
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // Échec du chargement : message d'erreur dans le lecteur, pas de plantage.
+                    android.util.Log.e("MissaMusique", "Chargement de la liste impossible", e)
+                    emptyList()
                 }
                 withContext(Dispatchers.Main) {
                     if (!isOwningPlayback) return@withContext

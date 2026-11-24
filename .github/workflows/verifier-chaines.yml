@@ -27,6 +27,11 @@ jobs:
         run: |
           python3 tv/outils/verifier_chaines.py tv/chaines.m3u rapport.md chaines-en-panne.txt
           cat rapport.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Tester les chaînes candidates (tv/candidates.m3u, si présent)
+        if: hashFiles('tv/candidates.m3u') != ''
+        run: |
+          python3 tv/outils/verifier_chaines.py tv/candidates.m3u rapport-candidates.md candidates-en-panne.txt --lister-ok
+          cat rapport-candidates.md >> "$GITHUB_STEP_SUMMARY"
       - name: Rapport à télécharger
         # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
         # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).

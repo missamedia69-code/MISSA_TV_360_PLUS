@@ -62,5 +62,8 @@ Les flux publics ont été testés un par un (serveur aux États-Unis) et leur r
 mesurée. La liste est triée par pays (Cameroun et Afrique francophone d'abord), puis par
 catégorie, puis par nom. Ont été retirés : les flux sous la SD (moins de 400p) et les flux
 internationaux injoignables. Les chaînes africaines injoignables depuis le serveur de test
-sont gardées : elles peuvent n'être accessibles que depuis leur pays. Le bloc de fin
-(`pjoejspro.top`) n'a été ni testé ni retouché.
+sont gardées : elles peuvent n'être accessibles que depuis leur pays.
+
+Le 24/11/2026, le bloc FR « pjoejspro.top » (278 chaînes) a été retiré : chaînes payantes
+rediffusées sans autorisation, depuis un compte IPTV personnel dont l'identifiant figurait
+dans chaque adresse.

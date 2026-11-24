@@ -50,6 +50,7 @@ internal object MissaPodcastProviders {
     private const val USER_AGENT = "MISSA-TV-360-PLUS/2.0 (Android; Universal Media Hub)"
     private const val REQUEST_TIMEOUT_MS = 9_000L
     private const val FEED_TIMEOUT_MS = 12_000L
+    private const val MAX_FEED_BYTES = 1_500_000
 
     private const val MAX_SHOWS = 140
     private const val MAX_EPISODES_PER_SHOW = 60
@@ -136,13 +137,31 @@ internal object MissaPodcastProviders {
         }
     }
 
+    /**
+     * Le flux RSS d'une émission, limité à [MAX_FEED_BYTES]. Certaines émissions publient des
+     * centaines d'épisodes (plusieurs Mo de XML) : les charger en entier, puis tout analyser pour
+     * n'en garder que les [MAX_EPISODES_PER_SHOW] plus récents (en tête du flux), saturait la
+     * mémoire des petits appareils et faisait planter l'application. Le flux tronqué reste lisible
+     * (analyse XML tolérante) et contient les épisodes récents.
+     */
     private suspend fun fetchFeedXml(feedUrl: String): String? =
         withTimeoutOrNull(FEED_TIMEOUT_MS) {
             try {
-                app.get(feedUrl, headers = xmlHeaders).text.takeIf { it.isNotBlank() }
+                val body = app.get(feedUrl, headers = xmlHeaders).okhttpResponse.body
+                body.byteStream().use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(16 * 1024)
+                    while (out.size() < MAX_FEED_BYTES) {
+                        val n = input.read(buf, 0, minOf(buf.size, MAX_FEED_BYTES - out.size()))
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                    }
+                    out.toString("UTF-8")
+                }.takeIf { it.isNotBlank() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
+                // Y compris OutOfMemoryError : jamais de plantage pour un flux de podcast.
                 null
             }
         }
@@ -389,7 +408,7 @@ internal object MissaPodcastProviders {
             // Réseau indisponible : mieux vaut rendre les épisodes d'avant que rien du tout.
             return@withContext cached?.second.orEmpty()
         }
-        val episodes = parsePodcastRss(xml, show)
+        val episodes = runCatching { parsePodcastRss(xml, show) }.getOrDefault(emptyList())
         if (episodes.isEmpty()) {
             return@withContext cached?.second.orEmpty()
         }

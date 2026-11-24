@@ -57,6 +57,21 @@ CREATE INDEX IF NOT EXISTS download_sources_at ON download_sources(at);
 
 -- Signe de vie quotidien envoyé en arrière-plan par l'appli (4.9.2 et plus), même si elle
 -- n'est pas ouverte : distingue « appli encore installée » de « désinstallée ».
+-- Réglages du serveur (clé de signature des jetons d'accès, créée au premier usage).
+CREATE TABLE IF NOT EXISTS settings (
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL
+);
+
+-- Demandes de contenus protégés, par jour, avec ou sans jeton valide (voir lib/gate.js).
+CREATE TABLE IF NOT EXISTS content_access (
+  day   TEXT NOT NULL,
+  kind  TEXT NOT NULL,
+  ok    INTEGER NOT NULL,
+  n     INTEGER NOT NULL,
+  PRIMARY KEY (day, kind, ok)
+);
+
 CREATE TABLE IF NOT EXISTS device_pings (
   id         TEXT PRIMARY KEY,           -- même empreinte que devices.id
   last_ping  INTEGER NOT NULL,
@@ -102,3 +117,17 @@ CREATE TABLE IF NOT EXISTS device_detaches (
   at              INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS device_detaches_sub ON device_detaches(subscription_id, at);
+
+-- Plantages de l'application (4.9.4 et plus), envoyés au redémarrage suivant, sans identifiant
+-- de l'appareil : version, modèle, Android, type d'arrêt et trace de l'erreur.
+CREATE TABLE IF NOT EXISTS crashes (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  at       INTEGER NOT NULL,
+  version  TEXT,
+  android  TEXT,
+  model    TEXT,
+  kind     TEXT NOT NULL,                -- java, memoire, natif, bloquee, autre
+  screen   TEXT,                         -- écran ouvert au moment de l'arrêt, si connu
+  trace    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crashes_at ON crashes(at);

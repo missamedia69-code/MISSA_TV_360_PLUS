@@ -231,6 +231,7 @@ object MissaExtensionsConfig {
             conn.connectTimeout = 4_000
             conn.readTimeout = 8_000
             conn.setRequestProperty("User-Agent", "MISSA-TV-360")
+            com.lagradost.cloudstream3.ui.activation.MissaContentAccess.authorize(conn, context)
             if (etag != null) conn.setRequestProperty("If-None-Match", etag)
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED) return true

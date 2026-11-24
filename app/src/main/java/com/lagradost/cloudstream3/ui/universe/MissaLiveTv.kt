@@ -223,6 +223,7 @@ object MissaLiveTv {
             conn.connectTimeout = 10_000
             conn.readTimeout = 20_000
             conn.setRequestProperty("User-Agent", USER_AGENT)
+            com.lagradost.cloudstream3.ui.activation.MissaContentAccess.authorize(conn, appContext)
             if (etag != null) conn.setRequestProperty("If-None-Match", etag)
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED) return Fetch.UNCHANGED
