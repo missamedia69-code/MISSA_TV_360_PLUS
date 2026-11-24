@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.ui.player.MissaQueuedVideo
 import com.lagradost.cloudstream3.ui.player.OfflinePlaybackHelper
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
@@ -267,19 +268,32 @@ object DirectKidsPlayerManager {
             ?: media.audioUrls.firstOrNull()
     }
 
+    /** Nombre maximal de vidéos enchaînées après celle choisie. */
+    private const val QUEUE_CAP = 40
+
     /**
-     * Opens a Kids video in the full video player. Resolution happens on IO; a short toast is
-     * shown while YouTube streams are extracted, then the player is pushed on the nav stack.
+     * Opens a Kids (or Docs & Live) video in the full video player. Resolution happens on IO;
+     * a short toast is shown while YouTube streams are extracted, then the player is pushed on
+     * the nav stack.
+     *
+     * [queue] : les vidéos à enchaîner ensuite (la rangée de la vignette choisie, puis les autres
+     * rangées). Quand une vidéo se termine, le lecteur passe à la suivante au lieu de s'arrêter.
      */
-    fun playDirectResponse(activity: Activity, card: DirectKidsSearchResponse) {
+    fun playDirectResponse(
+        activity: Activity,
+        card: DirectKidsSearchResponse,
+        queue: List<DirectKidsSearchResponse> = emptyList(),
+    ) {
         Toast.makeText(
             activity,
             activity.getString(R.string.missa_kids_opening_video),
             Toast.LENGTH_SHORT
         ).show()
+        val ordered = buildPlaybackQueue(card, queue)
         ioScope.launch {
             val url = resolvePlayableVideoUrl(card)
             withContext(Dispatchers.Main) {
+                if (activity.isFinishing || activity.isDestroyed) return@withContext
                 if (url.isNullOrBlank()) {
                     Toast.makeText(
                         activity,
@@ -287,10 +301,37 @@ object DirectKidsPlayerManager {
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
-                    OfflinePlaybackHelper.playMedia(activity, url, card.name)
+                    val byUrl = ordered.associateBy { it.url }
+                    OfflinePlaybackHelper.playQueue(
+                        activity,
+                        ordered.map { MissaQueuedVideo(pageUrl = it.url, title = it.name) },
+                        url
+                    ) { next ->
+                        byUrl[next.pageUrl]?.let { resolvePlayableVideoUrl(it) }
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * La vidéo choisie d'abord, puis celles qui la suivent dans [queue], puis celles d'avant
+     * (on boucle sur la rangée). Sans doublons, limité à [QUEUE_CAP] vidéos de plus.
+     */
+    internal fun buildPlaybackQueue(
+        card: DirectKidsSearchResponse,
+        queue: List<DirectKidsSearchResponse>,
+    ): List<DirectKidsSearchResponse> {
+        val start = queue.indexOfFirst { it.url == card.url }
+        val rotated = if (start >= 0) queue.drop(start + 1) + queue.take(start) else queue
+        val seen = hashSetOf(card.url)
+        val out = arrayListOf(card)
+        for (item in rotated) {
+            if (out.size > QUEUE_CAP) break
+            if (item.url.isBlank() || !seen.add(item.url)) continue
+            out.add(item)
+        }
+        return out
     }
 
     /** Resolves the first [count] streams in the background so playback starts instantly. */

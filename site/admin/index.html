@@ -204,6 +204,17 @@
     <div class="msg" id="tkmsg" role="status" aria-live="polite"></div>
     <div id="tickets"></div>
   </section>
+
+  <section class="card" aria-labelledby="cr-title">
+    <h2 id="cr-title">Plantages de l'application</h2>
+    <p class="muted">Envoyés automatiquement au redémarrage qui suit un plantage (version 4.9.4 et plus).
+      « Mémoire » : Android a fermé l'application faute de mémoire. « Bloquée » : l'application ne répondait plus.</p>
+    <div class="actions">
+      <button type="button" id="cr-load">Voir les plantages</button>
+    </div>
+    <div class="msg" id="crmsg" role="status" aria-live="polite"></div>
+    <div id="crashes"></div>
+  </section>
 </main>
 <script>
 (function () {
@@ -457,6 +468,39 @@
         });
       }).catch(function () { sayTk("Pas de connexion au serveur.", "err"); });
   }
+  var CRASH_KINDS = { java: "Erreur", memoire: "Mémoire", natif: "Natif", bloquee: "Bloquée", autre: "Autre" };
+  function sayCr(text, kind) { var m = $("crmsg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : ""); }
+  function loadCrashes() {
+    if (!token()) { sayCr("Entrez d'abord le mot de passe administrateur.", "err"); return; }
+    sayCr("Chargement…");
+    fetch("/api/admin/crashes", { headers: { "Authorization": "Bearer " + token() } })
+      .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
+      .then(function (res) {
+        if (res[0] === 403) { sayCr("Mot de passe refusé.", "err"); return; }
+        if (res[0] !== 200) { sayCr("Erreur du serveur (" + res[0] + ").", "err"); return; }
+        var j = res[1], list = $("crashes"); list.innerHTML = "";
+        var parts = j.byKind.map(function (k) { return (CRASH_KINDS[k.kind] || k.kind) + " : " + k.n; });
+        sayCr(j.crashes.length ? "14 derniers jours — " + (parts.join(", ") || "aucun") : "Aucun plantage reçu.");
+        j.crashes.forEach(function (c) {
+          var box = el("div", "ticket");
+          var head = el("div", "head");
+          head.appendChild(el("span", "cat", CRASH_KINDS[c.kind] || c.kind));
+          head.appendChild(el("span", null, new Date(c.at).toLocaleString("fr-FR")));
+          if (c.version) head.appendChild(el("span", null, "v" + c.version));
+          if (c.model) head.appendChild(el("span", null, c.model));
+          if (c.android) head.appendChild(el("span", null, "Android " + c.android));
+          if (c.screen) head.appendChild(el("span", null, c.screen));
+          box.appendChild(head);
+          var det = el("details");
+          det.appendChild(el("summary", null, (c.trace.split("\n").filter(function (l) { return l.trim(); })[0] || "").slice(0, 160)));
+          var pre = el("pre", null, c.trace);
+          pre.style.whiteSpace = "pre-wrap"; pre.style.fontSize = "12px"; pre.style.overflowX = "auto";
+          det.appendChild(pre);
+          box.appendChild(det);
+          list.appendChild(box);
+        });
+      }).catch(function () { sayCr("Pas de connexion au serveur.", "err"); });
+  }
   function sayAn(text, kind) { var m = $("anmsg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : ""); }
   function loadAnns() {
     if (!token()) return;
@@ -505,6 +549,7 @@
 
   $("tk-open").addEventListener("click", function () { loadTickets(false); });
   $("tk-all").addEventListener("click", function () { loadTickets(true); });
+  $("cr-load").addEventListener("click", loadCrashes);
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();

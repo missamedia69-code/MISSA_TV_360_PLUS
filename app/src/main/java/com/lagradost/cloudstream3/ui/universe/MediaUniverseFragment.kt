@@ -1326,7 +1326,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         }
         // KIDS-02: Kids hero titles play as videos in the standard player.
         if (item is DirectKidsSearchResponse) {
-            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item) }
+            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item, collectVisibleVideoQueue(item)) }
             return
         }
         val preferred = viewModel.resolvePreferredCard(item, slide.allSources)
@@ -1354,7 +1354,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
             return
         }
         if (item is DirectKidsSearchResponse) {
-            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item) }
+            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, item, collectVisibleVideoQueue(item)) }
             return
         }
         val preferred = viewModel.resolvePreferredCard(item, slide.allSources)
@@ -1419,7 +1419,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         }
 
         if (card is DirectKidsSearchResponse) {
-            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, card) }
+            activity?.let { DirectKidsPlayerManager.playDirectResponse(it, card, collectVisibleVideoQueue(card)) }
             return
         }
 
@@ -1689,6 +1689,22 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         MissaUniverseDialogs.showCustomRadioStreamDialog(requireContext()) {
             renderScreen()
         }
+    }
+
+    /**
+     * Enfants, Docs & Live : les vidéos à enchaîner après [selected]. D'abord la rangée qui
+     * contient la vignette, puis toutes les autres vidéos affichées dans l'univers.
+     */
+    private fun collectVisibleVideoQueue(selected: DirectKidsSearchResponse): List<DirectKidsSearchResponse> {
+        val rows = screenAdapter?.currentList.orEmpty().map { item ->
+            when (item) {
+                is UniverseListItem.CategoryRow -> item.row.items.filterIsInstance<DirectKidsSearchResponse>()
+                is UniverseListItem.SearchGrid -> item.row.items.filterIsInstance<DirectKidsSearchResponse>()
+                else -> emptyList()
+            }
+        }
+        val ownRow = rows.firstOrNull { row -> row.any { it.url == selected.url } }.orEmpty()
+        return (ownRow + rows.flatten()).distinctBy { it.url }
     }
 
     private fun collectVisibleMusicQueue(selected: DirectMusicSearchResponse): List<DirectMusicSearchResponse> {

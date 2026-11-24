@@ -57,6 +57,25 @@ object OfflinePlaybackHelper {
         )
     }
 
+    /**
+     * Ouvre une **file de vidéos** : la première est déjà résolue ([firstResolvedUrl]), les
+     * suivantes le sont au fur et à mesure. À la fin d'une vidéo, le lecteur enchaîne la suivante.
+     */
+    fun playQueue(
+        activity: Activity,
+        queue: List<MissaQueuedVideo>,
+        firstResolvedUrl: String,
+        resolve: suspend (MissaQueuedVideo) -> String?,
+    ) {
+        if (queue.isEmpty()) return
+        activity.navigate(
+            R.id.global_to_navigation_player, GeneratorPlayer.newInstance(
+                MissaVideoQueueGenerator(queue, firstResolvedUrl, resolve), 0
+            ),
+            replacePlayerNavOptions
+        )
+    }
+
     // See CloudStreamPackage
     fun playIntent(activity: Activity, intent: Intent?): Boolean {
         if (intent == null) return false

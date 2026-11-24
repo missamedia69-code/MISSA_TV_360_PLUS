@@ -21,6 +21,7 @@ import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.MovieSearchResponse
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.SearchQuality
 import com.lagradost.cloudstream3.SearchResponse
@@ -770,17 +771,26 @@ class MediaUniverseViewModel : ViewModel() {
                 )
 
                 if (selectedProviders.isEmpty()) {
+                    // Au démarrage, les extensions ne sont pas encore chargées : aucune n'est
+                    // sélectionnée. Avant, le catalogue gardé sur l'appareil (affiché tout de
+                    // suite par hydrateDiskCacheAndLoad) était alors effacé, et l'accueil restait
+                    // noir jusqu'à la fin du chargement des extensions. On le garde affiché ;
+                    // la récolte reprendra quand les extensions seront prêtes.
+                    val pluginsStillLoading = !PluginManager.loadedLocalPlugins
                     _catalogSnapshot.value = UnifiedCatalogSnapshot(
-                        isLoading = false,
+                        isLoading = pluginsStillLoading,
                         hasError = false,
                         isOffline = !online,
                         activeProviderCount = activeCount,
                         loadedProvidersCount = 0,
                         totalProvidersCount = 0,
-                        entries = emptyList(),
+                        entries = existingEntries,
                         resumeWatching = resume,
-                        updatedAtMs = System.currentTimeMillis()
+                        updatedAtMs = if (existingEntries.isNotEmpty()) current.updatedAtMs else now,
+                        isFromDiskCache = existingEntries.isNotEmpty()
                     )
+                    // Signature vide : le prochain chargement d'extensions relance la récolte.
+                    lastLoadedProviderSignature = ""
                     return@launch
                 }
 

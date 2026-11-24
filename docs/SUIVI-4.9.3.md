@@ -60,6 +60,17 @@ version (APK) » avec la version `4.9.3`.
     une musique arrête le podcast (et inversement) ; mini-lecteur du bas masqué dans Musiques
     et Podcasts.
 
+### Version 4.9.4 (en cours, branche `ccr-623bf990-iyphlg`, au-dessus de la 4.9.3)
+- **Bloc FR « pjoejspro » retiré** (278 chaînes, 1 113 → 835) et fichier source supprimé du dépôt.
+- **Enfants et Docs & Live : enchaînement automatique** : à la fin d'une vidéo, le lecteur passe
+  à la suivante de la même rangée, puis aux autres rangées (40 vidéos au plus). La vidéo suivante
+  est préparée vers 90 % de la vidéo en cours. Boutons « suivant / précédent » du lecteur actifs.
+- **Écran noir au démarrage** : le catalogue gardé sur l'appareil était effacé tant que les
+  extensions n'étaient pas chargées. Il reste maintenant affiché pendant ce temps.
+- **Plantages remontés au serveur** (anonymes) : /admin/ → « Plantages de l'application ».
+  Sur Android 11 et plus, les fermetures par Android faute de mémoire sont aussi remontées.
+  Sert à trouver la cause du plantage de l'univers Séries sur la télé.
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur
@@ -74,9 +85,7 @@ version (APK) » avec la version `4.9.3`.
 ## 2. En attente de décision
 
 1. **Publier la 4.9.3** (demande #69), après la fin des tests sur appareils.
-2. **Bloc FR « pjoejspro » (278 chaînes)** : toutes refusées lors des tests ; compte IPTV
-   personnel dont l'identifiant et le mot de passe sont visibles dans chaque adresse ; chaînes
-   payantes rediffusées sans autorisation. **Recommandation : le retirer.**
+2. ~~Bloc FR « pjoejspro »~~ : **retiré en 4.9.4**. À remplacer plus tard par d'autres chaînes.
 3. **Chaînes de sport** : pas de lien officiel gratuit pour les grands matchs (droits exclusifs).
    Proposé : chaînes sportives gratuites et officielles (Red Bull TV, chaînes de clubs…) et une
    rangée « Directs officiels » YouTube des fédérations dans l'univers Sport.
@@ -92,7 +101,6 @@ version (APK) » avec la version `4.9.3`.
   site. La compression du code (R8) est déconseillée : elle casserait des extensions.
 - **Alléger le démarrage sur petits appareils** (512 Mo) : charger moins d'extensions, ou les
   charger à l'ouverture de l'univers concerné.
-- **Remontée des plantages** vers le serveur (anonyme) pour corriger les vrais problèmes.
 - **Mise à jour des outils** : wrangler 3 → 4, actions GitHub en Node 20.
 - **Autres plateformes** (ordre conseillé) : 1) application web installable (PC, iPhone,
   navigateurs) avec TV, radio, podcasts ; 2) « MISSA TV Lite » pour Android 4.4–5 ;

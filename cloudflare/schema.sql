@@ -117,3 +117,17 @@ CREATE TABLE IF NOT EXISTS device_detaches (
   at              INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS device_detaches_sub ON device_detaches(subscription_id, at);
+
+-- Plantages de l'application (4.9.4 et plus), envoyés au redémarrage suivant, sans identifiant
+-- de l'appareil : version, modèle, Android, type d'arrêt et trace de l'erreur.
+CREATE TABLE IF NOT EXISTS crashes (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  at       INTEGER NOT NULL,
+  version  TEXT,
+  android  TEXT,
+  model    TEXT,
+  kind     TEXT NOT NULL,                -- java, memoire, natif, bloquee, autre
+  screen   TEXT,                         -- écran ouvert au moment de l'arrêt, si connu
+  trace    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crashes_at ON crashes(at);

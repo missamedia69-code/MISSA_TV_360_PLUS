@@ -2193,6 +2193,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
 
         setLastError(this)
+        // Plantage ou arrêt forcé par Android lors du dernier lancement : rapport anonyme
+        // envoyé au serveur dès qu'il y a du réseau (page /admin/ du site).
+        safe { com.lagradost.cloudstream3.ui.activation.MissaCrashReporter.collectAndSchedule(this, lastError) }
 
         val settingsForProvider = SettingsJson()
         settingsForProvider.enableAdult =
@@ -2792,6 +2795,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         navController.addOnDestinationChangedListener { _: NavController, navDestination: NavDestination, bundle: Bundle? ->
             // Intercept search and add a query
             updateNavBar(navDestination)
+            safe {
+                com.lagradost.cloudstream3.ui.activation.MissaCrashReporter.noteScreen(
+                    this,
+                    runCatching { resources.getResourceEntryName(navDestination.id) }.getOrNull()
+                        ?: navDestination.label?.toString()
+                )
+            }
             if (navDestination.matchDestination(R.id.navigation_search) && !nextSearchQuery.isNullOrBlank()) {
                 bundle?.apply {
                     this.putString(SearchFragment.SEARCH_QUERY, nextSearchQuery)

@@ -70,6 +70,8 @@ export async function onRequest(context) {
     if (path === "/admin/devices.csv" && request.method === "GET") return await adminDevicesCsv(request, env);
     if (path === "/admin/details" && request.method === "GET") return await adminDetails(request, env);
     if (path === "/support" && request.method === "POST") return cors(await support(request, env));
+    if (path === "/crash" && request.method === "POST") return cors(await crashReport(request, env));
+    if (path === "/admin/crashes" && request.method === "GET") return await adminCrashes(request, env);
     if (path === "/admin/tickets" && request.method === "GET") return await adminTickets(request, env);
     if (path === "/admin/tickets" && request.method === "POST") return await adminTicketUpdate(request, env);
     if (path === "/dl" && request.method === "GET") return await download(request, env);
@@ -639,6 +641,45 @@ async function adminTicketUpdate(request, env) {
   if (!Number.isInteger(id) || id <= 0) return json({ error: "bad_request" }, 400);
   await env.DB.prepare("UPDATE tickets SET status = ? WHERE id = ?").bind(status, id).run();
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- plantages
+
+// L'application envoie, au démarrage qui suit, la trace d'un plantage (ou la raison d'un arrêt
+// forcé par Android : manque de mémoire, blocage). Aucun identifiant d'appareil n'est envoyé.
+const CRASH_KINDS = ["java", "memoire", "natif", "bloquee", "autre"];
+const CRASH_KEEP = 1000;
+
+async function crashReport(request, env) {
+  const body = await readJson(request);
+  const clip = (v, n) => String(v == null ? "" : v).slice(0, n);
+  const trace = clip(body.trace, 12000).trim();
+  if (!trace) return json({ error: "bad_request" }, 400);
+  const kind = CRASH_KINDS.includes(body.kind) ? body.kind : "autre";
+  const now = Date.now();
+  // Garde-fou : au plus 300 rapports par heure pour tout le serveur.
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM crashes WHERE at > ?").bind(now - 3600000).first();
+  if (recent && recent.n >= 300) return json({ ok: false, reason: "busy" });
+  await env.DB.prepare(
+    "INSERT INTO crashes (at, version, android, model, kind, screen, trace) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).bind(now, clip(body.version, 20), clip(body.android, 20), clip(body.model, 80), kind, clip(body.screen, 80) || null, trace).run();
+  await env.DB.prepare(
+    "DELETE FROM crashes WHERE id <= (SELECT id FROM crashes ORDER BY id DESC LIMIT 1 OFFSET ?)"
+  ).bind(CRASH_KEEP).run();
+  return json({ ok: true });
+}
+
+/** Derniers plantages, et leur nombre par jour et par type sur 14 jours. */
+async function adminCrashes(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const since = Date.now() - 14 * DAY;
+  const { results } = await env.DB.prepare(
+    "SELECT id, at, version, android, model, kind, screen, trace FROM crashes ORDER BY at DESC LIMIT 100"
+  ).all();
+  const byKind = await env.DB.prepare(
+    "SELECT kind, COUNT(*) AS n FROM crashes WHERE at > ? GROUP BY kind ORDER BY n DESC"
+  ).bind(since).all();
+  return json({ crashes: results || [], byKind: byKind.results || [] });
 }
 
 // ---------------------------------------------------------------- annonces
