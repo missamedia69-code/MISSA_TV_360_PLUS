@@ -122,6 +122,16 @@ object PlayerPipHelper {
         }
 
         if(activity == null) return
+        // Box TV sans image dans l'image : setPictureInPictureParams lève une exception à chaque
+        // lecture / pause (19 fois en 25 min sur une S96 Mini, avec un gel de 1,3 s à
+        // l'ouverture du lecteur). Rien à régler sur ces appareils.
+        val pipFeature = runCatching {
+            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        }.getOrDefault(false)
+        if (!pipFeature) {
+            CommonActivity.isPipDesired = false
+            return
+        }
 
         val actions: ArrayList<RemoteAction> = ArrayList()
         actions.add(

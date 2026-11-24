@@ -177,10 +177,9 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
             return
         }
 
-        // 4.9.3 demandait ici à l'écran de passer en 60 Hz avant de lancer le jeu. Sur un
-        // téléviseur, ce changement de mode prend plusieurs secondes et le jeu démarrait pendant
-        // que l'écran se reconfigurait : le moteur ne recevait jamais d'image et restait bloqué
-        // sur « Lancement… » (4.9.4, téléviseur LG). Retiré : le jeu démarre tout de suite.
+        // 4.9.3 demandait ici à l'écran de passer en 60 Hz avant de lancer le jeu (retiré en
+        // 4.9.5 : un téléviseur met plusieurs secondes à changer de mode, écran noir pendant ce
+        // temps). Le blocage sur « Lancement… » venait, lui, de l'accolade corrigée plus bas.
         root.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         fun startGame() {
             if (isFinishing || isDestroyed) return
@@ -252,10 +251,12 @@ class NeoGeoPlayerActivity : AppCompatActivity() {
                         else -> getString(R.string.neogeo_generic_error, code)
                     }
                 )
-    
+            }
         }
+        // 4.9.3 et 4.9.4 : une accolade mal placée mettait cet appel À L'INTÉRIEUR de
+        // startGame(), qui n'était donc jamais exécutée : écran « Lancement… » figé, moteur
+        // jamais chargé. L'appel est maintenant bien dans onCreate.
         startGame()
-    }
     }
 
     private fun fail(message: String) {

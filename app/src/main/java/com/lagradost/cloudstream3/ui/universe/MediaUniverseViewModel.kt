@@ -732,7 +732,11 @@ class MediaUniverseViewModel : ViewModel() {
             current.entries.isNotEmpty() &&
             !current.isFromDiskCache &&
             providerSignature == lastLoadedProviderSignature &&
-            now - current.updatedAtMs < SNAPSHOT_TTL_MS
+            // 4.9.5 : le catalogue n'est plus retraité à chaque retour à l'accueil après 5 min.
+            // Les copies des extensions restent valables [MissaDataUsage.CATALOGUE] (3 h en
+            // Wi-Fi) : retraiter avant ne faisait que relire les mêmes copies, avec 1 à 4 s de
+            // gel et le processeur saturé sur les petites box.
+            now - current.updatedAtMs < maxOf(SNAPSHOT_TTL_MS, MissaDataUsage.CATALOGUE.maxAgeMs(context))
         ) {
             refreshResumeWatching()
             return
@@ -2421,7 +2425,11 @@ class MediaUniverseViewModel : ViewModel() {
         entries: List<UnifiedCatalogEntry>,
         maxHero: Int = MAX_HERO_ENRICH,
         maxClassifier: Int = MAX_CLASSIFIER_ENRICH
-    ): List<UnifiedCatalogEntry> = coroutineScope {
+    ): List<UnifiedCatalogEntry> = withContext(Dispatchers.Default) {
+        // ANR 4.9.5 (box S96 Mini) : ce travail tournait sur le fil de l'interface (la tâche du
+        // catalogue est lancée dans viewModelScope, donc sur le fil principal). Le tri ci-dessous
+        // y prenait plusieurs secondes : « l'application ne répond pas ». Il tourne maintenant
+        // sur un fil de calcul.
         val apisByName = apis.withLock { apis.associateBy { it.name } }
         val ctx = context
         // DATA-01 : fiche déjà lue lors d'une ouverture précédente (version légère gardée).
@@ -2432,36 +2440,41 @@ class MediaUniverseViewModel : ViewModel() {
             .filter { it.details == null && !it.primary.posterUrl.isNullOrBlank() }
             .take(maxHero)
 
+        val heroKeys = heroTargets.mapTo(HashSet()) { it.dedupKey }
         val classifierTargets = entries
             .filter { entry ->
                 val sec = entry.sectionHints.joinToString(" ")
                 val curType = entry.effectiveType ?: entry.primary.type
                 val url = entry.primary.url
                 entry.details == null &&
-                    entry !in heroTargets &&
+                    entry.dedupKey !in heroKeys &&
                     memoFor(entry) == null &&
                     (MediaUniverseClassifier.shouldLoadDetails("shorts", curType, entry.primary.name, sec, url) ||
                         MediaUniverseClassifier.shouldLoadDetails("kids", curType, entry.primary.name, sec, url) ||
                         MediaUniverseClassifier.shouldLoadDetails("documentaries", curType, entry.primary.name, sec, url) ||
                         MediaUniverseClassifier.shouldLoadDetails("disambiguate", curType, entry.primary.name, sec, url))
             }
-            .sortedByDescending { entry ->
+            // Priorité calculée UNE fois par titre (sortedByDescending la recalculait à chaque
+            // comparaison du tri : des milliers de recherches par expressions régulières).
+            .map { entry ->
                 val sec = entry.sectionHints.joinToString(" ")
                 val url = entry.primary.url
-                maxOf(
+                entry to maxOf(
                     MediaUniverseClassifier.detailPriority("shorts", entry.primary.name, sec, url),
                     MediaUniverseClassifier.detailPriority("kids", entry.primary.name, sec, url),
                     MediaUniverseClassifier.detailPriority("documentaries", entry.primary.name, sec, url),
                     MediaUniverseClassifier.detailPriority("disambiguate", entry.primary.name, sec, url)
                 )
             }
+            .sortedByDescending { it.second }
             .take(maxClassifier)
+            .map { it.first }
 
         val toFetch = (heroTargets + classifierTargets).distinctBy { it.dedupKey }
         val hasMemo = entries.any { it.details == null && memoFor(it) != null }
         if (toFetch.isEmpty() && !hasMemo) {
             Log.d(TAG, "Enrichment skipped: nothing needs details (${entries.size} entries)")
-            return@coroutineScope entries
+            return@withContext entries
         }
         val enrichOk = AtomicInteger(0)
         val enrichFail = AtomicInteger(0)

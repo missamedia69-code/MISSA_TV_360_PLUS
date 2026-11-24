@@ -92,6 +92,7 @@ object DirectRadioPlayerManager {
     private var player: ExoPlayer? = null
     private var controllerFuture: Future<MediaController>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private const val CONNECT_TIMEOUT_MS = 20_000L
     private var sleepRunnable: Runnable? = null
     private var activeSleepMinutes: Int = 0
 
@@ -106,7 +107,29 @@ object DirectRadioPlayerManager {
 
     private val discoveredSearchStations = ConcurrentHashMap<String, RadioStationPreset>()
 
-    private val _state = MutableLiveData(RadioPlaybackState())
+    /**
+     * État de lecture. [latest] est toujours le dernier état écrit, même s'il n'est pas encore
+     * livré à l'écran (postValue est différé) : les rappels du lecteur partent de lui. Avant,
+     * ils relisaient `value`, encore ancienne : l'état « erreur » d'une station morte était
+     * écrasé et l'écran restait sur « Connexion au flux audio… » (rapport 4.9.5).
+     */
+    private class RadioStateLiveData : MutableLiveData<RadioPlaybackState>(RadioPlaybackState()) {
+        @Volatile
+        var latest: RadioPlaybackState = RadioPlaybackState()
+            private set
+
+        override fun setValue(value: RadioPlaybackState?) {
+            latest = value ?: RadioPlaybackState()
+            super.setValue(value)
+        }
+
+        override fun postValue(value: RadioPlaybackState?) {
+            latest = value ?: RadioPlaybackState()
+            super.postValue(value)
+        }
+    }
+
+    private val _state = RadioStateLiveData()
     val state: LiveData<RadioPlaybackState> = _state
 
     private val _stationsUpdated = MutableLiveData(0L)
@@ -385,7 +408,7 @@ object DirectRadioPlayerManager {
             sleepRunnable = runnable
             mainHandler.postDelayed(runnable, activeSleepMinutes * 60_000L)
         }
-        val current = _state.value ?: RadioPlaybackState()
+        val current = _state.latest
         _state.postValue(current.copy(sleepTimerMinutes = activeSleepMinutes))
     }
 
@@ -580,7 +603,7 @@ object DirectRadioPlayerManager {
                 exo.addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (!isOwningPlayback) return
-                        val current = _state.value ?: RadioPlaybackState()
+                        val current = _state.latest
                         _state.postValue(
                             current.copy(
                                 isPlaying = isPlaying,
@@ -592,7 +615,7 @@ object DirectRadioPlayerManager {
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (!isOwningPlayback) return
-                        val current = _state.value ?: RadioPlaybackState()
+                        val current = _state.latest
                         _state.postValue(
                             current.copy(
                                 isPlaying = exo.isPlaying,
@@ -605,7 +628,7 @@ object DirectRadioPlayerManager {
 
                     override fun onPlayerError(error: PlaybackException) {
                         if (!isOwningPlayback) return
-                        val current = _state.value ?: RadioPlaybackState()
+                        val current = _state.latest
                         val station = current.station
                         // 1. Try next mirror URL automatically if available
                         if (station != null && currentFallbackIndex < activeFallbackCandidates.size) {
@@ -675,6 +698,37 @@ object DirectRadioPlayerManager {
         _state.postValue(RadioPlaybackState())
     }
 
+    private var connectTimeout: Runnable? = null
+
+    /**
+     * Une station qui ne répond pas (serveur muet, connexion qui traîne) laissait l'écran sur
+     * « Connexion au flux audio… » sans fin. Au bout de [CONNECT_TIMEOUT_MS] sans son, la
+     * station est marquée en erreur : l'utilisateur voit un message et peut en choisir une autre.
+     */
+    private fun scheduleConnectTimeout(exo: ExoPlayer, preset: RadioStationPreset) {
+        connectTimeout?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            val current = _state.latest
+            if (isOwningPlayback &&
+                current.station?.id == preset.id &&
+                exo.playbackState != Player.STATE_READY &&
+                !exo.isPlaying
+            ) {
+                runCatching { exo.stop() }
+                _state.postValue(
+                    current.copy(
+                        isPlaying = false,
+                        isBuffering = false,
+                        hasError = true,
+                        sleepTimerMinutes = activeSleepMinutes
+                    )
+                )
+            }
+        }
+        connectTimeout = runnable
+        mainHandler.postDelayed(runnable, CONNECT_TIMEOUT_MS)
+    }
+
     private fun startExoStreamUri(
         appContext: Context,
         exo: ExoPlayer,
@@ -699,6 +753,7 @@ object DirectRadioPlayerManager {
             exo.setMediaItem(mediaItem)
             exo.prepare()
             exo.playWhenReady = true
+            scheduleConnectTimeout(exo, preset)
         }.onFailure {
             _state.value = RadioPlaybackState(
                 station = preset,

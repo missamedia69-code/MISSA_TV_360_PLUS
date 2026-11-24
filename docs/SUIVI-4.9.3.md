@@ -76,10 +76,21 @@ version (APK) » avec la version `4.9.3`.
   processeur de l'appareil (Android le donne exactement), sinon l'APK complet. Le site garde
   l'APK complet : le navigateur ne permet pas de connaître le processeur à coup sûr.
 
-### Version 4.9.5
-- **Jeux bloqués sur « Lancement… »** (4.9.4, téléviseur) : le passage automatique de l'écran en
-  60 Hz est retiré ; un jeu qui n'affiche rien au bout de 45 s affiche un message au lieu de
-  rester figé.
+### Version 4.9.5 (en test sur la box S96 Mini)
+D'après le rapport de mesure en usage réel (box S96 Mini, Android 10, 2 Go, 24/11/2026) :
+- **Jeux bloqués sur « Lancement… »** : depuis la 4.9.3, une accolade mal placée faisait que
+  la fonction qui démarre le jeu n'était jamais appelée (moteur jamais chargé). Corrigé. Le
+  passage automatique de l'écran en 60 Hz est aussi retiré ; un jeu sans image au bout de 45 s
+  affiche un message.
+- **« L'application ne répond pas » (ANR)** : le tri du catalogue tournait sur le fil de
+  l'interface et recalculait des expressions régulières à chaque comparaison. Il tourne
+  maintenant en arrière-plan, une seule fois par titre.
+- **Catalogue retraité à chaque retour à l'accueil** (après 5 min) : gardé maintenant tant
+  que les copies des extensions sont valables (3 h en Wi-Fi).
+- **Radio bloquée sur « Connexion au flux audio… »** : l'erreur d'une station morte était
+  écrasée ; corrigé, et une station muette passe en erreur au bout de 20 s.
+- **Recherche des liens vidéo sans fin** : limitée à 45 s ; sans lien, un message s'affiche.
+- **Image dans l'image** : plus d'appel (ni d'erreur) sur les box qui ne la gèrent pas.
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
