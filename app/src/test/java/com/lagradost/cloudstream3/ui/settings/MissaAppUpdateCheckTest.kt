@@ -55,4 +55,32 @@ class MissaAppUpdateCheckTest {
         assertNull(GithubReleases.parseSiteVersion(ok.replace("\"4.9.1\",\"tag\"", "\"x\",\"tag\"")))
         assertNull(GithubReleases.parseSiteVersion("pas du json"))
     }
+
+    @Test
+    fun updatePicksTheApkOfTheDeviceProcessor() {
+        val full = "a".repeat(64)
+        val arm64 = "b".repeat(64)
+        val v7 = "c".repeat(64)
+        val json = """{"version":"4.9.4","tag":"v4.9.4","versionCode":86,
+            "url":"https://missatv.pages.dev/jeux/app/MISSA-TV-360-PLUS-4.9.4.apk","sha256":"$full",
+            "abis":{
+              "arm64-v8a":{"url":"https://missatv.pages.dev/jeux/app/MISSA-TV-360-PLUS-4.9.4-arm64-v8a.apk","sha256":"$arm64"},
+              "armeabi-v7a":{"url":"https://missatv.pages.dev/jeux/app/MISSA-TV-360-PLUS-4.9.4-armeabi-v7a.apk","sha256":"$v7"},
+              "x86":{"url":"https://example.com/x86.apk","sha256":"$full"}
+            }}"""
+        // Téléphone 64 bits : l'APK arm64.
+        val phone = GithubReleases.parseSiteVersion(json, listOf("arm64-v8a", "armeabi-v7a", "armeabi"))!!
+        assertTrue(phone.downloadUrl.endsWith("-arm64-v8a.apk"))
+        assertEquals("sha256:$arm64", phone.digest)
+        // Box TV en 32 bits : l'APK armeabi-v7a.
+        val box = GithubReleases.parseSiteVersion(json, listOf("armeabi-v7a", "armeabi"))!!
+        assertTrue(box.downloadUrl.endsWith("-armeabi-v7a.apk"))
+        assertEquals("sha256:$v7", box.digest)
+        // Processeur Intel : APK x86 refusé (hors du site), donc l'APK complet.
+        val intel = GithubReleases.parseSiteVersion(json, listOf("x86"))!!
+        assertTrue(intel.downloadUrl.endsWith("-4.9.4.apk"))
+        assertEquals("sha256:$full", intel.digest)
+        // Processeur inconnu ou fiche sans « abis » : l'APK complet.
+        assertTrue(GithubReleases.parseSiteVersion(json, emptyList())!!.downloadUrl.endsWith("-4.9.4.apk"))
+    }
 }

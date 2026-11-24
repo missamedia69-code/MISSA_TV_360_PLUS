@@ -70,6 +70,10 @@ version (APK) » avec la version `4.9.3`.
 - **Plantages remontés au serveur** (anonymes) : /admin/ → « Plantages de l'application ».
   Sur Android 11 et plus, les fermetures par Android faute de mémoire sont aussi remontées.
   Sert à trouver la cause du plantage de l'univers Séries sur la télé.
+- **Mises à jour plus légères** : chaque publication produit l'APK complet (site, GitHub,
+  s'installe partout) et un APK par processeur. La mise à jour intégrée prend celui du
+  processeur de l'appareil (Android le donne exactement), sinon l'APK complet. Le site garde
+  l'APK complet : le navigateur ne permet pas de connaître le processeur à coup sûr.
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
@@ -96,9 +100,9 @@ version (APK) » avec la version `4.9.3`.
 
 ## 3. Idées d'amélioration proposées (non commencées)
 
-- **Taille de l'APK (72 Mo)** : x86 gardé (choix du responsable, vieux appareils). Option :
-  APK par processeur **pour les mises à jour intégrées seulement** (~45 Mo), APK complet sur le
-  site. La compression du code (R8) est déconseillée : elle casserait des extensions.
+- **Taille de l'APK (72 Mo)** : x86 gardé dans l'APK du site ; APK par processeur pour les
+  mises à jour (fait en 4.9.4). La compression du code (R8) est déconseillée : elle casserait
+  des extensions.
 - **Alléger le démarrage sur petits appareils** (512 Mo) : charger moins d'extensions, ou les
   charger à l'ouverture de l'univers concerné.
 - **Mise à jour des outils** : wrangler 3 → 4, actions GitHub en Node 20.

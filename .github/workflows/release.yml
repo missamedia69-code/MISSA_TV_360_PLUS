@@ -97,14 +97,28 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.MISSA_KEYSTORE_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleStableRelease --stacktrace
-          APK=$(ls app/build/outputs/apk/stable/release/*.apk | head -n 1)
+          # APK complet (universal : site et GitHub) + un APK par processeur (mises à jour
+          # intégrées, plus légères : l'appli installée prend celui de son processeur).
+          ./gradlew :app:assembleStableRelease -PmissaAbiSplits=true --stacktrace
+          OUT=app/build/outputs/apk/stable/release
+          ls -l "$OUT"
+          APK=$(ls "$OUT"/*universal*.apk 2>/dev/null | head -n 1)
           if [[ -z "$APK" ]]; then
-            echo "::error::Aucun APK produit"
+            echo "::error::Aucun APK complet (universal) produit"
             exit 1
           fi
           cp "$APK" "$APK_NAME"
           sha256sum "$APK_NAME" | tee "$APK_NAME.sha256"
+          mkdir -p par-processeur
+          for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
+            F=$(ls "$OUT"/*-"$ABI"-*.apk 2>/dev/null | head -n 1)
+            if [[ -n "$F" ]]; then
+              cp "$F" "par-processeur/$ABI.apk"
+            else
+              echo "::warning::Pas d'APK pour $ABI : ces appareils prendront l'APK complet."
+            fi
+          done
+          ls -l par-processeur
 
       - name: Vérifier la signature
         shell: bash
@@ -115,6 +129,17 @@ jobs:
             echo "::error::L'APK est signé avec la clé de debug : publication annulée."
             exit 1
           fi
+          # Les APK par processeur doivent porter exactement la même signature que l'APK complet,
+          # sinon la mise à jour serait refusée par Android.
+          REF=$(grep -m1 "SHA-256 digest" signature.txt)
+          for F in par-processeur/*.apk; do
+            [[ -f "$F" ]] || continue
+            GOT=$("$APKSIGNER" verify --print-certs "$F" | grep -m1 "SHA-256 digest")
+            if [[ "$GOT" != "$REF" ]]; then
+              echo "::error::$F n'a pas la même signature que l'APK complet : publication annulée."
+              exit 1
+            fi
+          done
 
       - name: Notes de version
         shell: bash
@@ -161,32 +186,58 @@ jobs:
           VERSION="${TAG#v}"
           FILE="app/MISSA-TV-360-PLUS-$VERSION.apk"
           CODE=$(sed -n 's/^versionCode = "\(.*\)"/\1/p' gradle/libs.versions.toml)
-          # Fiche de la version précédente : son APK sera retiré une fois la nouvelle en place.
+          # Fichiers de la version précédente (APK complet et APK par processeur) : retirés une
+          # fois la nouvelle en place.
           OLD=""
           if npx --yes wrangler@3 r2 object get "$BUCKET/app/version.json" --file old-version.json >/dev/null 2>&1; then
-            OLD=$(python3 -c "import json;print(json.load(open('old-version.json')).get('file',''))" 2>/dev/null || true)
+            OLD=$(python3 -c "
+          import json
+          v = json.load(open('old-version.json'))
+          files = [v.get('file', '')] + [a.get('file', '') for a in (v.get('abis') or {}).values()]
+          print(' '.join(f for f in files if f))" 2>/dev/null || true)
           fi
           npx --yes wrangler@3 r2 object put "$BUCKET/$FILE" --file "$APK_NAME" \
             --content-type application/vnd.android.package-archive
+          for F in par-processeur/*.apk; do
+            [[ -f "$F" ]] || continue
+            ABI=$(basename "$F" .apk)
+            npx --yes wrangler@3 r2 object put "$BUCKET/app/MISSA-TV-360-PLUS-$VERSION-$ABI.apk" --file "$F" \
+              --content-type application/vnd.android.package-archive
+          done
           python3 - "$VERSION" "$TAG" "$CODE" "$FILE" "$APK_NAME" <<'PY'
-          import datetime, hashlib, json, os, sys
+          import datetime, glob, hashlib, json, os, sys
           version, tag, code, file, apk = sys.argv[1:6]
           notes = open("notes.md", encoding="utf-8").read().split("## Installer")[0].strip()
-          with open(apk, "rb") as f:
-              sha = hashlib.sha256(f.read()).hexdigest()
+          def sha(path):
+              with open(path, "rb") as f:
+                  return hashlib.sha256(f.read()).hexdigest()
+          abis = {}
+          for path in sorted(glob.glob("par-processeur/*.apk")):
+              abi = os.path.basename(path)[:-4]
+              abis[abi] = {
+                  "file": f"app/MISSA-TV-360-PLUS-{version}-{abi}.apk",
+                  "bytes": os.path.getsize(path), "sha256": sha(path),
+              }
           json.dump({
               "version": version, "tag": tag, "versionCode": int(code), "file": file,
-              "bytes": os.path.getsize(apk), "sha256": sha, "notes": notes,
+              "bytes": os.path.getsize(apk), "sha256": sha(apk), "notes": notes,
+              "abis": abis,
               "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
           }, open("version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
           PY
           cat version.json
           npx --yes wrangler@3 r2 object put "$BUCKET/app/version.json" --file version.json \
             --content-type "application/json; charset=utf-8"
-          if [[ -n "$OLD" && "$OLD" != "$FILE" && "$OLD" == app/*.apk ]]; then
-            npx --yes wrangler@3 r2 object delete "$BUCKET/$OLD" || true
-            echo "Ancien APK retiré du site : $OLD"
-          fi
+          for O in $OLD; do
+            if [[ "$O" == app/*.apk && "$O" != *"-$VERSION.apk" && "$O" != *"-$VERSION-"* ]]; then
+              npx --yes wrangler@3 r2 object delete "$BUCKET/$O" || true
+              echo "Ancien APK retiré du site : $O"
+            fi
+          done
+          {
+            echo "### APK par processeur (mises à jour intégrées)"
+            ls -l par-processeur | awk 'NR>1 {printf "- %s : %.1f Mo\n", $NF, $5/1048576}'
+          } >> "$GITHUB_STEP_SUMMARY"
           echo "### APK en ligne sur le site : https://missatv.pages.dev/jeux/$FILE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publier la version

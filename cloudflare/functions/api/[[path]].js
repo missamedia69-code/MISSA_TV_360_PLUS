@@ -579,10 +579,29 @@ async function latestVersion(env) {
     sha256: /^[a-f0-9]{64}$/.test(String(v.sha256 || "")) ? String(v.sha256) : null,
     notes: String(v.notes || ""),
     publishedAt: String(v.publishedAt || ""),
+    // APK par processeur, pour la mise à jour intégrée (4.9.4 et plus) : l'appli installée
+    // prend celui de son processeur, sinon l'APK complet ci-dessus. Le site, lui, propose
+    // toujours l'APK complet (il s'installe sur tous les appareils).
+    abis: abiFiles(v),
   };
   return new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" },
   });
+}
+
+const KNOWN_ABIS = ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"];
+
+function abiFiles(v) {
+  const out = {};
+  const abis = v && typeof v.abis === "object" && v.abis ? v.abis : {};
+  for (const abi of KNOWN_ABIS) {
+    const a = abis[abi];
+    if (!a || !/^app\/[A-Za-z0-9._-]+\.apk$/.test(String(a.file || ""))) continue;
+    const sha = String(a.sha256 || "");
+    if (!/^[a-f0-9]{64}$/.test(sha)) continue;
+    out[abi] = { url: SITE_URL + "jeux/" + a.file, bytes: Number(a.bytes) || 0, sha256: sha };
+  }
+  return out;
 }
 
 /** Chiffres affichés sur le site : téléchargements et appareils (gardés 5 min en cache). */
