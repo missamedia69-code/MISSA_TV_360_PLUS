@@ -222,6 +222,14 @@ Puis, à la demande (captures d'une autre application de sport) :
 - **Logos du programme des matchs** : club sans logo chez ESPN (CR Belouizdad, AS Douanes…) →
   écusson aux initiales (« CRB », « DOU ») au lieu du logo d'une autre équipe resté sur la
   carte recyclée (Galatasaray, Aston Villa). Logo de compétition absent : rien.
+- **TV Direct : une seule tuile par chaîne** : les doublons (liste du dépôt + extensions, ou
+  plusieurs extensions : « beIN Sports 1 » ×3-4) sont fusionnés d'après le nom normalisé
+  (sans HD/FHD/1080p/FR/[Geo-blocked]…, le numéro reste : beIN Sports 1 ≠ 2 ; mêmes noms de
+  pays différents dans la liste du dépôt restent séparés). Pastille « N sources ». Au clic, le
+  lecteur essaie les sources dans l'ordre : celle qui a marché la dernière fois, puis la liste
+  du dépôt, puis les extensions de la plus fiable à la moins fiable. Erreur ou pas d'image en
+  12 s → source suivante (« Source 2 sur 4… ») ; toutes en échec → « Chaîne indisponible pour
+  le moment ». Automatique pour toute source ajoutée plus tard dans `extensions/config.json`.
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.

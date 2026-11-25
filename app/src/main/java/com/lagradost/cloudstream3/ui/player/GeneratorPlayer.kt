@@ -330,6 +330,11 @@ class GeneratorPlayer : FullScreenPlayer() {
     private fun watchStall() {
         when (currentPlayerStatus) {
             CSPlayerLoading.IsPlaying -> {
+                if (!missaSourcePlayed) {
+                    // Image affichée : source retenue pour la prochaine fois (chaîne fusionnée).
+                    cancelLiveStartCheck()
+                    liveChannel?.onSourcePlaying(currentSelectedLink?.first?.url)
+                }
                 missaSourcePlayed = true
                 cancelStallCheck()
             }
@@ -353,6 +358,47 @@ class GeneratorPlayer : FullScreenPlayer() {
     private fun cancelStallCheck() {
         stallCheck?.let { stallHandler.removeCallbacks(it) }
         stallCheck = null
+    }
+
+    // ------------------------------------------------------------------ 4.9.6 : chaînes fusionnées
+
+    /** Chaîne de TV en direct (une ou plusieurs sources), sinon null. */
+    private val liveChannel: com.lagradost.cloudstream3.ui.universe.LiveChannelGenerator?
+        get() = viewModel.generator as? com.lagradost.cloudstream3.ui.universe.LiveChannelGenerator
+
+    /** Sources de la chaîne déjà essayées, dans l'ordre (pour « Source 2 sur 4… »). */
+    private val liveTried = LinkedHashSet<Int>()
+    private var liveStartCheck: Runnable? = null
+    private val LIVE_START_TIMEOUT_MS = 12_000L
+
+    private fun cancelLiveStartCheck() {
+        liveStartCheck?.let { stallHandler.removeCallbacks(it) }
+        liveStartCheck = null
+    }
+
+    /**
+     * Une source de la chaîne démarre. Si ce n'est pas la première essayée, on le dit
+     * (« Source 2 sur 4… »). Si elle n'affiche rien en [LIVE_START_TIMEOUT_MS] alors qu'il
+     * en reste d'autres, on passe à la suivante sans attendre une erreur qui peut ne jamais venir.
+     */
+    private fun onLiveSourceStart(link: VideoLink) {
+        val live = liveChannel ?: return
+        cancelLiveStartCheck()
+        val index = live.sourceIndexOf(link.first?.url)
+        if (index != null && liveTried.add(index) && liveTried.size > 1 && live.sourceCount > 1) {
+            showToast(getString(R.string.live_source_switch, liveTried.size, live.sourceCount), Toast.LENGTH_SHORT)
+        }
+        if (live.sourceCount <= 1) return
+        val check = Runnable {
+            liveStartCheck = null
+            if (!isAdded || missaSourcePlayed || currentSelectedLink != link) return@Runnable
+            Log.i(TAG, "Pas d'image après ${LIVE_START_TIMEOUT_MS / 1000} s : source suivante")
+            live.onSourceFailed(link.first?.url)
+            viewModel.modifyState { this.addError(link) }
+            if (hasNextMirror() || viewModel.state.loading is Resource.Loading) nextMirror() else finishNoLinks()
+        }
+        liveStartCheck = check
+        stallHandler.postDelayed(check, LIVE_START_TIMEOUT_MS)
     }
 
     private fun noSubtitles(): Boolean {
@@ -633,6 +679,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         // uiReset() // Removed due to UX
 
         currentSelectedLink = link
+        onLiveSourceStart(link)
         //  setEpisodes(viewModel.getAllMeta() ?: emptyList())
         setPlayerDimen(null)
         setTitle()
@@ -1951,6 +1998,17 @@ class GeneratorPlayer : FullScreenPlayer() {
                     "isPlaying=${player.getIsPlaying()}", exception
         )
 
+        // Chaîne fusionnée : source suivante sans message technique (« Source 2 sur 4… » suffit),
+        // ou « Chaîne indisponible pour le moment » quand toutes ont échoué.
+        liveChannel?.let { live ->
+            cancelLiveStartCheck()
+            live.onSourceFailed(currentSelectedLink?.first?.url)
+            if (live.sourceCount > 1) {
+                if (hasNextMirror() || viewModel.state.loading is Resource.Loading) nextMirror() else finishNoLinks()
+                return
+            }
+        }
+
         if (!hasNextMirror()) {
             viewModel.forceClearCache = true
         }
@@ -1959,7 +2017,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private fun noLinksFound() {
         // MISSA : avant d'abandonner, on essaie le même titre dans une autre extension.
-        if (!fallbackTriggered && viewModel.state.generatorState?.response != null) {
+        if (liveChannel == null && !fallbackTriggered && viewModel.state.generatorState?.response != null) {
             triggerFallback()
             return
         }
@@ -1968,6 +2026,14 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private fun finishNoLinks() {
         viewModel.forceClearCache = true
+        cancelLiveStartCheck()
+        liveChannel?.let { live ->
+            if (live.sourceCount > 1 || viewModel.state.erroredLinks.isNotEmpty()) {
+                showToast(R.string.live_channel_unavailable, Toast.LENGTH_LONG)
+                activity?.popCurrentPage()
+                return
+            }
+        }
         val hiddenLinks = viewModel.state.sortLinks(currentQualityProfile).count { !it.shouldUseLink }
 
         context?.let { ctx ->
@@ -1996,7 +2062,12 @@ class GeneratorPlayer : FullScreenPlayer() {
         if (isPlayerActive.get()) return
         val failed = viewModel.state.erroredLinks
         val link = viewModel.state.sortLinks(currentQualityProfile)
-            .firstOrNull { it.shouldUseLink && it.link !in failed }?.link ?: return
+            .firstOrNull { it.shouldUseLink && it.link !in failed }?.link
+        if (link == null) {
+            // Rien de neuf pour l'instant : le prochain lien arrivé relancera le démarrage.
+            autoStartJob = null
+            return
+        }
         if (!isPlayerActive.compareAndSet(false, true)) return
         loadLink(link, false)
         showPlayerMetadata()
@@ -2010,7 +2081,9 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         val links = viewModel.state.sortLinks(currentQualityProfile)
 
-        val firstAvailableLink = links.firstOrNull { it.shouldUseLink }?.link
+        // Chaîne fusionnée : on ne relance pas une source qui a déjà échoué.
+        val failed = if (liveChannel != null) viewModel.state.erroredLinks else emptySet()
+        val firstAvailableLink = links.firstOrNull { it.shouldUseLink && it.link !in failed }?.link
         if (firstAvailableLink == null) {
             noLinksFound()
             return
@@ -2122,6 +2195,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     override fun onDestroy() {
         cancelStallCheck()
+        cancelLiveStartCheck()
         ResultFragment.updateUI()
         currentVerifyLink?.cancel()
         super.onDestroy()
@@ -2832,7 +2906,8 @@ class GeneratorPlayer : FullScreenPlayer() {
             // MISSA : premier lien utilisable → lecture automatique quelques secondes après.
             if (usableLinks > 0 && !isPlayerActive.get() && autoStartJob == null) {
                 autoStartJob = viewLifecycleOwner.lifecycleScope.launch {
-                    delay(AUTO_START_DELAY_MS)
+                    // Chaîne en direct : les sources arrivent déjà dans l'ordre, pas besoin d'attendre.
+                    delay(if (liveChannel != null) 300L else AUTO_START_DELAY_MS)
                     if (instance == viewModel.state.instance && !isPlayerActive.get()) {
                         safe { autoStartPlayer() }
                     }

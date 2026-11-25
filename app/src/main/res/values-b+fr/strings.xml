@@ -1410,6 +1410,13 @@ Source : %6$s</string>
     <string name="live_tv_crumb_count">%1$s · %2$d</string>
     <string name="live_tv_option_watch">Regarder</string>
     <string name="live_tv_search_hint">Chaîne, catégorie ou pays</string>
+    <plurals name="live_tv_sources_count">
+        <item quantity="one">%d source</item>
+        <item quantity="many">%d sources</item>
+        <item quantity="other">%d sources</item>
+    </plurals>
+    <string name="live_source_switch">Source %1$d sur %2$d…</string>
+    <string name="live_channel_unavailable">Chaîne indisponible pour le moment</string>
     <plurals name="live_tv_channel_count">
         <item quantity="one">%1$d chaîne</item>
         <item quantity="many">%1$d chaînes</item>

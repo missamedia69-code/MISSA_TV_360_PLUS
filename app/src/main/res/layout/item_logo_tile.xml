@@ -64,6 +64,24 @@
                 android:textSize="12sp"
                 android:visibility="gone" />
 
+            <!-- 4.9.6 : chaîne fusionnée, nombre de sources (« 4 sources »). -->
+            <TextView
+                android:id="@+id/logo_tile_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="2dp"
+                android:background="@drawable/missa_eyebrow_pill_bg"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textColor="?attr/missaAccentPrimary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="4 sources" />
+
             <TextView
                 android:id="@+id/logo_tile_playing"
                 android:layout_width="wrap_content"

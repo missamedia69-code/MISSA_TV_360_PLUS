@@ -50,9 +50,30 @@ class LiveTvFragment : MissaLogoScreenFragment() {
     private var m3uChannels: List<MissaLiveTv.Channel> = emptyList()
     private var extChannels: List<MissaLiveTv.Channel> = MissaExtensionLiveTv.cached()
 
-    private fun mergeChannels() {
-        val seen = HashSet<String>()
-        channels = (m3uChannels + extChannels).filter { seen.add(it.url) }
+    /**
+     * 4.9.6 : une seule tuile par chaîne. Les doublons (liste du dépôt + extensions, ou
+     * plusieurs extensions) sont fusionnés et leurs sources essayées l'une après l'autre.
+     */
+    private var mergeGeneration = 0
+
+    /** Fusion hors du fil principal (listes de plusieurs milliers de chaînes) ; false si dépassée. */
+    private suspend fun mergeChannels(): Boolean {
+        val gen = ++mergeGeneration
+        val input = m3uChannels + extChannels
+        val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { MissaChannelMerge.merge(input) }
+        if (gen != mergeGeneration) return false
+        channels = merged
+        return true
+    }
+
+    private fun tileKey(ch: MissaLiveTv.Channel) = "ch:" + (ch.mergeKey ?: ch.url)
+
+    private fun isFavorite(ch: MissaLiveTv.Channel, favs: Set<String>) = ch.allSources.any { it.url in favs }
+
+    private fun toggleFavorite(ch: MissaLiveTv.Channel) {
+        val favs = MissaLiveTv.favoriteUrls()
+        val marked = ch.allSources.filter { it.url in favs }
+        if (marked.isEmpty()) MissaLiveTv.toggleFavorite(ch) else marked.forEach { MissaLiveTv.toggleFavorite(it) }
     }
     private var drill: Drill? = null
     private var returnFocusKey: String? = null
@@ -78,8 +99,9 @@ class LiveTvFragment : MissaLogoScreenFragment() {
         MissaLiveTv.updates.observe(viewLifecycleOwner) { stamp ->
             if (stamp != null && stamp > 0L) {
                 m3uChannels = MissaLiveTv.cachedChannels()
-                mergeChannels()
-                onListChanged()
+                viewLifecycleOwner.lifecycleScope.launch {
+                    if (mergeChannels() && isAdded) onListChanged()
+                }
             }
         }
         load()
@@ -112,16 +134,14 @@ class LiveTvFragment : MissaLogoScreenFragment() {
             val ctx = context ?: return@launch
             if (m3uChannels.isEmpty()) {
                 m3uChannels = MissaLiveTv.channels(ctx)
-                mergeChannels()
+                if (mergeChannels() && isAdded) onListChanged()
                 if (!isAdded) return@launch
-                onListChanged()
             }
             // Puis les chaînes des extensions installées, ajoutées à la liste dès qu'elles arrivent.
             val ext = MissaExtensionLiveTv.channels()
             if (!isAdded || ext == extChannels) return@launch
             extChannels = ext
-            mergeChannels()
-            onListChanged()
+            if (mergeChannels() && isAdded) onListChanged()
         }
     }
 
@@ -134,8 +154,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
             if (!isAdded) return@launch
             if (ext != extChannels) {
                 extChannels = ext
-                mergeChannels()
-                onListChanged()
+                if (mergeChannels() && isAdded) onListChanged()
             }
             Toast.makeText(
                 ctx,
@@ -187,7 +206,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
                 emptyMessage = getString(R.string.live_tv_search_empty)
             }
             null -> when (selectedTab) {
-                TAB_FAVORITES -> channelItems(channels.filter { it.url in favs }, favs).also {
+                TAB_FAVORITES -> channelItems(channels.filter { isFavorite(it, favs) }, favs).also {
                     emptyMessage = getString(R.string.live_tv_favorites_empty)
                 }
                 TAB_GROUPS -> {
@@ -215,12 +234,15 @@ class LiveTvFragment : MissaLogoScreenFragment() {
     private fun channelItems(list: List<MissaLiveTv.Channel>, favs: Set<String>): List<LogoGridItem> {
         shown = list
         return list.map { ch ->
+            val n = ch.allSources.size
+            val sourcesText = if (n > 1) resources.getQuantityString(R.plurals.live_tv_sources_count, n, n) else null
             LogoGridItem.Logo(
-                key = "ch:" + ch.url,
+                key = tileKey(ch),
                 title = ch.name,
-                logos = listOfNotNull(ch.logo),
-                favorite = ch.url in favs,
-                description = listOfNotNull(ch.name, ch.quality, ch.groups.firstOrNull(), ch.provider).joinToString(", ")
+                logos = ch.allSources.mapNotNull { it.logo }.distinct(),
+                favorite = isFavorite(ch, favs),
+                description = listOfNotNull(ch.name, ch.quality, ch.groups.firstOrNull(), sourcesText ?: ch.provider).joinToString(", "),
+                badge = sourcesText
             )
         }
     }
@@ -268,7 +290,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
     private fun matches(ch: MissaLiveTv.Channel, query: String): Boolean {
         val q = normalize(query.trim())
         if (q.isEmpty()) return true
-        return normalize(ch.name).contains(q) || ch.groups.any { normalize(it).contains(q) } ||
+        return ch.allSources.any { normalize(it.name).contains(q) } || ch.groups.any { normalize(it).contains(q) } ||
             (ch.country?.let { normalize(countryName(it, Locale.getDefault())).contains(q) } ?: false)
     }
 
@@ -287,7 +309,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
             }
 
             item is LogoGridItem.Logo -> {
-                val ch = shown.firstOrNull { "ch:" + it.url == item.key } ?: return
+                val ch = shown.firstOrNull { tileKey(it) == item.key } ?: return
                 play(ch)
             }
         }
@@ -303,17 +325,23 @@ class LiveTvFragment : MissaLogoScreenFragment() {
 
     override fun onItemLongClick(item: LogoGridItem) {
         val ctx = context ?: return
-        val ch = shown.firstOrNull { "ch:" + it.url == item.key } ?: return
-        val isFav = ch.url in MissaLiveTv.favoriteUrls()
+        val ch = shown.firstOrNull { tileKey(it) == item.key } ?: return
+        val isFav = isFavorite(ch, MissaLiveTv.favoriteUrls())
         val options = listOf(
             getString(R.string.live_tv_option_watch) to { play(ch) },
             getString(if (isFav) R.string.radio_option_unfavorite else R.string.radio_option_favorite) to {
-                MissaLiveTv.toggleFavorite(ch)
+                toggleFavorite(ch)
                 render()
             }
         )
         AlertDialog.Builder(ctx)
-            .setTitle(listOfNotNull(ch.name, ch.quality, ch.provider).joinToString(" · "))
+            .setTitle(
+                listOfNotNull(
+                    ch.name, ch.quality,
+                    if (ch.alternates.isEmpty()) ch.provider
+                    else resources.getQuantityString(R.plurals.live_tv_sources_count, ch.allSources.size, ch.allSources.size)
+                ).joinToString(" · ")
+            )
             .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
             .show()
     }
@@ -322,8 +350,9 @@ class LiveTvFragment : MissaLogoScreenFragment() {
         val act = activity ?: return
         // La radio s'arrête : on ne veut pas deux sons à la fois.
         DirectRadioPlayerManager.stop()
-        // Chaîne d'extension : c'est l'extension qui fournit le flux (comme dans les autres univers).
-        ch.source?.let { source ->
+        // Chaîne d'extension seule : c'est l'extension qui fournit le flux (comme dans les autres
+        // univers). Plusieurs sources : le lecteur les essaie l'une après l'autre.
+        if (ch.alternates.isEmpty()) ch.source?.let { source ->
             act.loadSearchResult(source, START_ACTION_RESUME_LATEST)
             return
         }
@@ -383,8 +412,40 @@ class LiveTvFragment : MissaLogoScreenFragment() {
     }
 }
 
-/** Donne au lecteur vidéo le flux d'une chaîne, avec son Referer / User-Agent éventuels. */
-class LiveChannelGenerator(private val channel: MissaLiveTv.Channel) : NoVideoGenerator(channel.url.hashCode()) {
+/**
+ * Donne au lecteur vidéo les flux d'une chaîne, avec leurs Referer / User-Agent éventuels.
+ *
+ * 4.9.6 : une chaîne fusionnée ([MissaChannelMerge]) a plusieurs sources. Elles sont données
+ * au lecteur dans l'ordre ([MissaLiveTv.Channel.allSources]) : la liste du dépôt tout de suite,
+ * les extensions une par une (leur page puis leurs liens). Le lecteur démarre sur la première,
+ * passe à la suivante si elle échoue ou n'affiche rien, et note celle qui marche
+ * ([onSourcePlaying]) pour l'essayer en premier la prochaine fois.
+ */
+class LiveChannelGenerator(private val channel: MissaLiveTv.Channel) :
+    NoVideoGenerator((channel.mergeKey ?: channel.url).hashCode()) {
+
+    val sources: List<MissaLiveTv.Channel> = channel.allSources
+    val sourceCount: Int get() = sources.size
+
+    /** Adresse d'un lien → numéro de la source qui l'a fourni. */
+    private val linkSource = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun sourceIndexOf(url: String?): Int? = url?.let { linkSource[it] }
+
+    /** L'image s'affiche : source retenue pour cette chaîne, extension notée comme fiable. */
+    fun onSourcePlaying(url: String?) {
+        val index = sourceIndexOf(url) ?: return
+        val src = sources.getOrNull(index) ?: return
+        MissaChannelMerge.rememberWorking(channel.mergeKey, src.url)
+        com.lagradost.cloudstream3.ui.player.MissaProviderHealth.recordSuccess(src.provider)
+    }
+
+    /** La source n'a rien donné (erreur ou pas d'image à temps). */
+    fun onSourceFailed(url: String?) {
+        val index = sourceIndexOf(url) ?: return
+        com.lagradost.cloudstream3.ui.player.MissaProviderHealth.recordFailure(sources.getOrNull(index)?.provider)
+    }
+
     override suspend fun generateLinks(
         clearCache: Boolean,
         sourceTypes: Set<ExtractorLinkType>,
@@ -393,17 +454,65 @@ class LiveChannelGenerator(private val channel: MissaLiveTv.Channel) : NoVideoGe
         offset: Int,
         isCasting: Boolean
     ): Boolean {
-        val link = newExtractorLink(
-            source = channel.name, name = channel.name, url = channel.url,
-            type = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { detectType(channel) }
-        ) {
-            referer = channel.referer.orEmpty()
-            quality = Qualities.Unknown.value
-            channel.userAgent?.let { headers = mapOf("User-Agent" to it) }
+        var any = false
+        // Les flux directs d'abord, sans attendre les extensions (plus lentes), mais chacun à sa
+        // place : le lecteur garde l'ordre d'arrivée des liens de même qualité.
+        val (direct, viaExtension) = sources.withIndex().partition { it.value.source == null }
+        val ordered = if (direct.firstOrNull()?.index == 0) direct + viaExtension else sources.withIndex().toList()
+        for ((index, src) in ordered) {
+            val search = src.source
+            if (search == null) {
+                val link = newExtractorLink(
+                    source = sourceLabel(index, src), name = sourceLabel(index, src), url = src.url,
+                    type = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { detectType(src) }
+                ) {
+                    referer = src.referer.orEmpty()
+                    quality = Qualities.Unknown.value
+                    src.userAgent?.let { headers = mapOf("User-Agent" to it) }
+                }
+                linkSource[link.url] = index
+                callback(link to null)
+                any = true
+                continue
+            }
+            // Chaîne d'extension : page de la chaîne, puis ses liens (20 s au plus par source).
+            val got = runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(20_000L) { extensionLinks(index, search, isCasting, callback) }
+            }.getOrNull() == true
+            if (!got) com.lagradost.cloudstream3.ui.player.MissaProviderHealth.recordFailure(src.provider)
+            any = any || got
         }
-        callback(link to null)
-        return true
+        return any
     }
+
+    private suspend fun extensionLinks(
+        index: Int,
+        search: com.lagradost.cloudstream3.SearchResponse,
+        isCasting: Boolean,
+        callback: (Pair<ExtractorLink?, ExtractorUri?>) -> Unit
+    ): Boolean {
+        val api = com.lagradost.cloudstream3.APIHolder.getApiFromNameNull(search.apiName) ?: return false
+        val repo = com.lagradost.cloudstream3.ui.APIRepository(api)
+        val page = (repo.load(search.url) as? com.lagradost.cloudstream3.mvvm.Resource.Success)?.value ?: return false
+        val data = when (page) {
+            is com.lagradost.cloudstream3.LiveStreamLoadResponse -> page.dataUrl
+            is com.lagradost.cloudstream3.MovieLoadResponse -> page.dataUrl
+            is com.lagradost.cloudstream3.TvSeriesLoadResponse -> page.episodes.firstOrNull()?.data
+            else -> null
+        } ?: return false
+        var found = false
+        repo.loadLinks(data, isCasting, subtitleCallback = { }) { link ->
+            // Même qualité pour tous : l'ordre des sources décide, pas la qualité annoncée.
+            link.quality = Qualities.Unknown.value
+            linkSource[link.url] = index
+            found = true
+            callback(link to null)
+        }
+        return found
+    }
+
+    private fun sourceLabel(index: Int, src: MissaLiveTv.Channel): String =
+        if (sourceCount <= 1) src.name else "${src.name} · ${src.provider ?: "MISSA TV"}"
 
     /**
      * Format du flux. L'adresse suffit quand elle finit par .m3u8, .mpd, .ts, .mp4… Sinon

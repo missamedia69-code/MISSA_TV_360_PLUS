@@ -59,8 +59,18 @@ object MissaLiveTv {
         /** Chaîne apportée par une extension : élément à ouvrir avec l'extension. */
         val source: com.lagradost.cloudstream3.SearchResponse? = null,
         /** Nom de l'extension qui fournit la chaîne (null pour la liste M3U). */
-        val provider: String? = null
-    )
+        val provider: String? = null,
+        /**
+         * 4.9.6 : autres sources de la même chaîne (doublons fusionnés par [MissaChannelMerge]),
+         * dans l'ordre où le lecteur les essaie après celle-ci.
+         */
+        val alternates: List<Channel> = emptyList(),
+        /** Clé de fusion (nom normalisé) : la même pour toutes les sources d'une chaîne. */
+        val mergeKey: String? = null
+    ) {
+        /** Toutes les sources de la chaîne : celle-ci d'abord, puis les autres. */
+        val allSources: List<Channel> get() = listOf(this) + alternates
+    }
 
     // ------------------------------------------------------------------ Lecture du M3U
 
