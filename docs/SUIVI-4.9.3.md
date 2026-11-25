@@ -197,6 +197,12 @@ Puis, à la demande (captures d'une autre application de sport) :
   cartes « À la une » et cartes de match plus petites, petites pastilles alignées, noms courts
   des équipes (« Celtics »).
 
+- **Écran pivoté / tablettes** : téléphone à l'horizontale (moins de 480 dp de haut) et écrans
+  très larges (840 dp et plus) : menu principal en colonne à gauche (icônes) au lieu de la barre
+  du bas, logo « MISSA TV » masqué ; contenu, barre des univers et mini-lecteur décalés.
+  Programme des matchs : à l'horizontale, sports, filtres et boutons sur une seule ligne ; matchs
+  sur 2 colonnes à partir de 600 dp de large (3 à partir de 1 100 dp).
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

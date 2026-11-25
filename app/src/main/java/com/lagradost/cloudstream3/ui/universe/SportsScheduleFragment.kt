@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.ui.universe
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +22,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -82,6 +84,9 @@ class SportsScheduleFragment : Fragment() {
     private lateinit var recycler: RecyclerView
     private lateinit var tabs: LinearLayout
     private lateinit var filters: LinearLayout
+    private lateinit var headerRow: View
+    private lateinit var filtersScroll: View
+    private lateinit var grid: GridLayoutManager
     private val adapter = ScheduleAdapter()
 
     private val tickHandler = Handler(Looper.getMainLooper())
@@ -103,8 +108,17 @@ class SportsScheduleFragment : Fragment() {
         recycler = view.findViewById(R.id.sports_recycler)
         tabs = view.findViewById(R.id.sports_tabs)
         filters = view.findViewById(R.id.sports_filters)
+        headerRow = view.findViewById(R.id.sports_header_row)
+        filtersScroll = view.findViewById(R.id.sports_filters_scroll)
 
-        recycler.layoutManager = LinearLayoutManager(requireContext())
+        // Une colonne sur téléphone en hauteur ; deux (ou trois) sur écran large ou à l'horizontale.
+        // Le carrousel « À la une » et les titres de jour prennent toute la largeur.
+        grid = GridLayoutManager(requireContext(), columns())
+        grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int =
+                if (adapter.isFullWidth(position)) grid.spanCount else 1
+        }
+        recycler.layoutManager = grid
         recycler.itemAnimator = null
         recycler.adapter = adapter
 
@@ -147,6 +161,32 @@ class SportsScheduleFragment : Fragment() {
         linkJob?.cancel()
         tickHandler.removeCallbacksAndMessages(null)
         super.onDestroyView()
+    }
+
+    /** Peu de hauteur (téléphone à l'horizontale) : toutes les pastilles sur une seule ligne. */
+    private fun compactHeight(): Boolean {
+        val cfg = resources.configuration
+        return !tvMode && cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenHeightDp in 1 until 480
+    }
+
+    private fun columns(): Int {
+        val w = resources.configuration.screenWidthDp
+        return when {
+            w >= 1100 -> 3
+            w >= 600 -> 2
+            else -> 1
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!isAdded || view == null) return
+        grid.spanCount = columns()
+        // Cartes recréées à la nouvelle largeur (carrousel « À la une »).
+        recycler.adapter = null
+        recycler.adapter = adapter
+        buildChips()
+        render()
     }
 
     private fun load(force: Boolean) {
@@ -237,6 +277,9 @@ class SportsScheduleFragment : Fragment() {
 
     private fun buildChips() {
         if (!isAdded) return
+        val compact = compactHeight()
+        headerRow.isVisible = !compact
+        filtersScroll.isVisible = !compact
         tabs.removeAllViews()
         val present = all.map { it.sport }.toSet()
         if (selectedSport != null && selectedSport !in present) selectedSport = null
@@ -248,6 +291,9 @@ class SportsScheduleFragment : Fragment() {
             })
         }
         filters.removeAllViews()
+        // À l'horizontale, les filtres et les boutons suivent les sports sur la même ligne.
+        val filterTarget = if (compact) tabs else filters
+        if (compact) tabs.addView(separator())
         val ofSport = all.filter { selectedSport == null || it.sport == selectedSport }
         val counts = mapOf(
             Filter.ALL to ofSport.size,
@@ -266,11 +312,32 @@ class SportsScheduleFragment : Fragment() {
         Filter.entries.forEach { f ->
             // Pas de pastille vide (sauf « Tous »).
             if (f != Filter.ALL && counts.getValue(f) == 0 && f != selectedFilter) return@forEach
-            filters.addView(chip(getString(labels.getValue(f), counts.getValue(f)), f == selectedFilter) {
+            filterTarget.addView(chip(getString(labels.getValue(f), counts.getValue(f)), f == selectedFilter) {
                 selectedFilter = f
                 buildChips()
                 render()
             })
+        }
+        if (compact) {
+            tabs.addView(separator())
+            tabs.addView(chip(getString(R.string.missa_sports_all_streams), false) {
+                runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
+            })
+            tabs.addView(chip("⟳", false) { load(force = true) }.apply {
+                contentDescription = getString(R.string.missa_sports_refresh)
+            })
+        }
+    }
+
+    /** Petit trait vertical entre deux groupes de pastilles. */
+    private fun separator(): View {
+        val d = resources.displayMetrics.density
+        return View(requireContext()).apply {
+            setBackgroundColor(requireContext().colorFromAttribute(R.attr.missaStrokeSubtle))
+            layoutParams = LinearLayout.LayoutParams((1 * d).toInt(), (20 * d).toInt()).apply {
+                marginEnd = (8 * d).toInt()
+                gravity = Gravity.CENTER_VERTICAL
+            }
         }
     }
 
@@ -457,6 +524,8 @@ class SportsScheduleFragment : Fragment() {
         }
 
         override fun getItemCount(): Int = rows.size
+
+        fun isFullWidth(position: Int): Boolean = rows.getOrNull(position) !is Row.Item
 
         override fun getItemViewType(position: Int): Int = when (rows[position]) {
             is Row.Featured -> 0

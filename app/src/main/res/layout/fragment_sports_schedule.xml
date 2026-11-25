@@ -15,6 +15,7 @@
 
         <!-- En-tête : titre, accès aux diffusions des extensions, actualiser -->
         <LinearLayout
+            android:id="@+id/sports_header_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -80,6 +81,7 @@
         </HorizontalScrollView>
 
         <HorizontalScrollView
+            android:id="@+id/sports_filters_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

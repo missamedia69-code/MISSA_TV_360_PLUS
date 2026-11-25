@@ -589,8 +589,20 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     /** Keeps mobile brand header height stable during vertical scroll so Hero banner never jumps or stalls (NAV-05). */
+    /**
+     * 4.9.5 : menu principal en colonne à gauche au lieu de la barre du bas — téléphone à
+     * l'horizontale (moins de 480 dp de haut) ou écran très large (grande tablette).
+     */
+    fun useSideRail(): Boolean {
+        if (isLayout(TV or EMULATOR)) return false
+        val cfg = resources.configuration
+        val landscapeCompact = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenHeightDp in 1 until 480
+        return landscapeCompact || cfg.screenWidthDp >= 840
+    }
+
     fun onMissaContentScrolled(dy: Int, atTop: Boolean) {
         if (isLayout(TV or EMULATOR)) return
+        if (useSideRail()) return
         val brandRow = binding?.missaMobileBrandRow ?: return
         if (mobileBrandCollapsed) {
             mobileBrandCollapsed = false
@@ -621,7 +633,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         if (navController.currentDestination?.id == destinationId) return
         mobileBrandCollapsed = false
         if (!isLayout(TV or EMULATOR)) {
-            binding?.missaMobileBrandRow?.isVisible =
+            binding?.missaMobileBrandRow?.isVisible = !useSideRail() &&
                 universeNavigationEntries.any { it.destinationId == destinationId }
         }
         val isHomeReset = destinationId == R.id.navigation_home
@@ -1356,19 +1368,42 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 navView.isVisible = false
                 missaTopShell.isVisible = isNavVisible
                 tvTopNavigation.isVisible = isNavVisible
+            } else if (useSideRail()) {
+                // 4.9.5 : téléphone à l'horizontale (peu de hauteur) ou grande tablette : le menu
+                // principal passe en colonne à gauche et le logo est masqué, pour laisser la
+                // hauteur au contenu (avant : barre du bas + logo + univers = presque tout l'écran).
+                navView.isVisible = false
+                navRailView.isVisible = isNavVisible
+                missaTopShell.isVisible = isUniverseDestination
+                tvTopNavigation.isVisible = isUniverseDestination
+                missaMobileBrandRow.isVisible = false
+                if (isUniverseDestination) {
+                    navRailView.menu.findItem(R.id.navigation_home)?.isChecked = true
+                }
             } else {
                 // Mobile: native bottom bar for main sections + top universe strip on universe pages
                 navView.isVisible = isNavVisible
+                if (!mobileBrandCollapsed) missaMobileBrandRow.isVisible = true
                 missaTopShell.isVisible = isUniverseDestination
                 tvTopNavigation.isVisible = isUniverseDestination
                 if (isUniverseDestination) {
                     navView.menu.findItem(R.id.navigation_home)?.isChecked = true
                 }
             }
+            // Contenu, barre des univers et mini-lecteur décalés de la largeur de la colonne.
+            val railOffset = if (navRailView.isVisible) resources.getDimensionPixelSize(R.dimen.nav_rail_view_width) else 0
+            for (v in listOf(missaTopShell, missaRadioMiniPlayer, castMiniControllerHolder)) {
+                (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    if (lp.marginStart != railOffset) {
+                        lp.marginStart = railOffset
+                        v.layoutParams = lp
+                    }
+                }
+            }
             navHostFragment.apply {
                 layoutParams =
                     (navHostFragment.layoutParams as ViewGroup.MarginLayoutParams).apply {
-                        marginStart = 0
+                        marginStart = railOffset
                         marginEnd = 0
                     }
             }
