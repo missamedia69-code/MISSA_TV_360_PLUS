@@ -8195,6 +8195,8 @@ public abstract class com/lagradost/cloudstream3/utils/ExtractorApi {
 }
 
 public final class com/lagradost/cloudstream3/utils/ExtractorApiKt {
+	public static final fun cleanHttpHeaderValue (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun cleanHttpHeaders (Ljava/util/Map;)Ljava/util/Map;
 	public static final fun fixUrl (Lcom/lagradost/cloudstream3/utils/ExtractorApi;Ljava/lang/String;)Ljava/lang/String;
 	public static final fun getAndUnpack (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun getCLEARKEY_UUID ()Ljava/util/UUID;
