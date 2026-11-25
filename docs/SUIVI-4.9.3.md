@@ -7,6 +7,13 @@ travail du 21 au 24 novembre 2026. Il sert de point de départ pour la prochaine
 
 | Élément | État |
 |---|---|
+| Version en ligne (site et mise à jour intégrée) | **4.9.5** (code 87), publiée le 25/11/2026 |
+| Contenu | 4.9.3 (jeton d'accès), 4.9.4, 4.9.5 (rapports box, téléphone, audit TV, accueil, Sports, écran pivoté) |
+| Dépôt « AMSC French » | retiré de la configuration publiée |
+| Application administrateur | **MISSA Admin 2.1** (dossier `outils-admin/`, workflow « Application MISSA Admin (APK) ») |
+| Dépôt GitHub | privé depuis le 21/11/2026 |
+
+---|---|
 | Version en ligne (site et mise à jour intégrée) | **4.9.2** (code 84), publiée le 24/11/2026 |
 | Version suivante | **4.9.3** (code 85), prête, **pas encore fusionnée ni publiée** |
 | Branche de travail | `ccr-b413e096-ec1f1e` |
