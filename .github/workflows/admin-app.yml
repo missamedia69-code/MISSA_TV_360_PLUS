@@ -62,7 +62,9 @@ jobs:
           cp "$APK" MISSA-Admin.apk
           ls -la MISSA-Admin.apk
 
+      # Copie de secours sur GitHub : facultative (quota de stockage souvent plein, dépôt privé).
       - name: Garder l'APK (artefact)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: MISSA-Admin
