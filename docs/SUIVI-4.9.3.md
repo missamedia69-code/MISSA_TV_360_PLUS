@@ -230,6 +230,10 @@ Puis, à la demande (captures d'une autre application de sport) :
   du dépôt, puis les extensions de la plus fiable à la moins fiable. Erreur ou pas d'image en
   12 s → source suivante (« Source 2 sur 4… ») ; toutes en échec → « Chaîne indisponible pour
   le moment ». Automatique pour toute source ajoutée plus tard dans `extensions/config.json`.
+- **Logos radio de l'accueil en miniature** (cartes paysage « Musiques, Podcasts & Radio ») :
+  marges du logo calculées avec la taille finale de la carte (et non celle de la carte
+  recyclée), cadrage de l'image recalculé, logo décodé à la taille du cadre. Nom affiché sous
+  la carte (téléphone) : logo centré.
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.

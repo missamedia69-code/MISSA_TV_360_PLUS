@@ -8,7 +8,8 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.cardview.widget.CardView
-import androidx.core.view.doOnLayout
+import androidx.core.view.doOnNextLayout
+import coil3.size.Precision
 import androidx.core.view.isVisible
 import androidx.palette.graphics.Palette
 import androidx.preference.PreferenceManager
@@ -156,7 +157,14 @@ object SearchResultBuilder {
             cardView.scaleType = ImageView.ScaleType.FIT_CENTER
             cardView.setBackgroundResource(R.drawable.missa_radio_logo_tile)
             cardView.setTag(R.id.missa_radio_logo_key, card.url)
-            applyRadioLogoInsets(cardView)
+            // Nom de la station sous la carte (téléphone) ou par-dessus (TV) : marges différentes.
+            var p = cardText?.parent
+            var titleOverlaid = false
+            while (p != null) {
+                if (p === bg) { titleOverlaid = true; break }
+                p = p.parent
+            }
+            applyRadioLogoInsets(cardView, titleOverlaid)
             monogram?.text = radioMonogram(card.name)
             val logos = (listOfNotNull(card.posterUrl) + card.logoFallbacks)
                 .filter { it.isNotBlank() }
@@ -433,6 +441,9 @@ object SearchResultBuilder {
         }
         showRadioMonogram(monogram, logo, false)
         logo.loadImage(url, headers) {
+            // Décodé à la taille du cadre, même s'il est plus petit (favicon 128 px) : le
+            // logo remplit sa place au lieu de dépendre de l'agrandissement de l'ImageView.
+            precision(Precision.EXACT)
             listener(
                 onSuccess = { _, _ ->
                     if (logo.getTag(R.id.missa_radio_logo_key) == stationKey) {
@@ -449,26 +460,52 @@ object SearchResultBuilder {
 
     /**
      * Marges du logo dans la tuile, proportionnelles à la taille de la carte : le logo
-     * occupe environ la moitié de la hauteur (avant : deux tiers), quelle que soit la
-     * taille d'écran. Le bas garde la place du nom de la station.
+     * occupe environ la moitié de la hauteur, quelle que soit la taille d'écran. Quand le nom
+     * de la station est écrit par-dessus la carte, le bas lui reste réservé ; quand il est
+     * écrit dessous (téléphone), le logo est centré.
+     *
+     * 4.9.6 : les logos s'affichaient en miniature dans les cartes paysage de l'accueil. Les
+     * marges étaient calculées avec la taille de la carte recyclée (avant son changement de
+     * format), et l'image n'était pas recadrée après un changement de marges. Maintenant :
+     * taille visée de la carte (celle qu'on vient de lui donner), recadrage forcé, et logo
+     * décodé à la taille exacte du cadre ([loadRadioLogo]).
      */
-    private fun applyRadioLogoInsets(logo: ImageView) {
-        fun apply(view: View) {
+    private fun applyRadioLogoInsets(logo: ImageView, titleOverlaid: Boolean) {
+        fun apply(view: ImageView, w: Int, h: Int) {
             if (view.getTag(R.id.missa_radio_logo_key) == null) return // recyclée hors radio
-            val h = view.height
-            val w = view.width
             if (h <= 0 || w <= 0) return
-            val top = (h * 0.18f).toInt()
-            val bottom = (h * 0.34f).toInt()
-            val side = maxOf((w * 0.20f).toInt(), top)
+            val top: Int
+            val bottom: Int
+            val side: Int
+            if (titleOverlaid) {
+                top = (h * 0.18f).toInt()
+                bottom = (h * 0.34f).toInt()
+                side = maxOf((w * 0.20f).toInt(), top)
+            } else {
+                top = (h * 0.20f).toInt()
+                bottom = top
+                side = maxOf((w * 0.20f).toInt(), top)
+            }
+            if (view.paddingLeft == side && view.paddingTop == top && view.paddingBottom == bottom) return
             view.setPadding(side, top, side, bottom)
+            // L'ImageView ne recalcule pas le cadrage de son image après un changement de
+            // marges si sa taille ne change pas : on lui redonne l'image pour l'y obliger.
+            view.drawable?.let { d ->
+                view.setImageDrawable(null)
+                view.setImageDrawable(d)
+            }
         }
-        if (logo.width > 0 && logo.height > 0) {
-            apply(logo)
+        // Taille visée : celle donnée à la carte juste avant (paysage / portrait), sinon la taille actuelle.
+        val target = (logo.parent as? View)?.layoutParams
+        val w = target?.width?.takeIf { it > 0 } ?: logo.width
+        val h = target?.height?.takeIf { it > 0 } ?: logo.height
+        if (w > 0 && h > 0) {
+            apply(logo, w, h)
         } else {
-            logo.setPadding(30.toPx, 20.toPx, 30.toPx, 38.toPx)
-            logo.doOnLayout { apply(it) }
+            logo.setPadding(30.toPx, 20.toPx, 30.toPx, if (titleOverlaid) 38.toPx else 20.toPx)
         }
+        // Et une fois la carte mise en page, avec sa taille réelle.
+        logo.doOnNextLayout { apply(it as ImageView, it.width, it.height) }
     }
 
     private fun showRadioMonogram(monogram: TextView?, logo: ImageView, showMonogram: Boolean) {
