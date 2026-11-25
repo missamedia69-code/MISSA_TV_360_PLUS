@@ -1250,6 +1250,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             R.id.navigation_settings_extensions,
             R.id.navigation_settings_plugins,
             R.id.navigation_test_providers -> R.id.navigation_settings
+            R.id.navigation_sports_schedule -> R.id.navigation_universe_sports
             else -> R.id.navigation_home
         }
     }

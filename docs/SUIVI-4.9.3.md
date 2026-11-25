@@ -170,6 +170,18 @@ Non fait (volontairement) : noms d'extensions nettoyés dans la recherche (le no
 bouton « Voir plus ») ; premier OK du lecteur (changement de comportement à valider) ; bouton
 « Film » des chaînes WITV (l'extension les déclare comme films).
 
+Puis, à la demande (captures d'une autre application de sport) :
+- **Programme des matchs** (univers Sports → bouton « Programme des matchs ») : carrousel
+  « À la une » de grandes cartes aux couleurs des équipes qui défile tout seul ; choix du sport
+  (Football, Basket, Combat, F1) et de l'état (Tous, En direct, À venir, Terminés) avec le nombre
+  de matchs ; matchs jour par jour avec compétition, heure locale, logos, score, minute de jeu
+  ou temps restant avant le début. Source : tableau des scores public d'ESPN (sans clé, non
+  officiel : peut changer). Compétitions de football suivies : Ligue des champions, CAN,
+  CDM et qualifications Afrique, Ligue des champions CAF, grands championnats européens,
+  Ligue 1/2, coupes nationales… Un appui cherche la diffusion dans les extensions (les deux
+  équipes citées) ; sinon, proposition de recherche.
+- **« Football en direct » sans football américain** (NFL, NCAA) : rangé avec les autres sports.
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

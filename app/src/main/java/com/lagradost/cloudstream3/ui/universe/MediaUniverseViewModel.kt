@@ -506,6 +506,34 @@ class MediaUniverseViewModel : ViewModel() {
         projectionCache[universeId] = projection
     }
 
+    /**
+     * 4.9.5 : diffusions possibles d'un match du programme, parmi ce que les extensions des
+     * univers Sports et TV Direct proposent. Un titre qui cite les deux équipes passe avant un
+     * titre qui n'en cite qu'une ; sans aucune des deux, rien n'est proposé.
+     */
+    fun findSportsStreams(match: MissaSportsSchedule.Match): List<SearchResponse> {
+        val entries = _catalogSnapshot.value?.entries.orEmpty()
+            .filter { it.universes.contains("sports") || it.universes.contains("live_tv") }
+        if (entries.isEmpty()) return emptyList()
+        val stop = setOf("fc", "cf", "sc", "ac", "afc", "club", "de", "la", "le", "real", "city", "united", "sporting", "the")
+        fun tokens(name: String?): List<String> =
+            MissaTrending.normalize(name ?: "").split(' ').filter { it.length >= 3 && it !in stop }
+        val groups: List<List<String>> = if (match.isTeamMatch) {
+            listOf(tokens(match.home?.name), tokens(match.away?.name)).filter { it.isNotEmpty() }
+        } else {
+            listOf(tokens(match.title).take(3) + tokens(match.competition))
+        }
+        if (groups.isEmpty()) return emptyList()
+        val scored = entries.mapNotNull { e ->
+            val text = " " + MissaTrending.normalize(e.primary.name + " " + e.sectionHints.joinToString(" ")) + " "
+            val hits = groups.count { g -> g.any { t -> text.contains(" $t ") } }
+            if (hits == 0) null else hits to e.primary
+        }
+        val best = scored.maxOfOrNull { it.first } ?: return emptyList()
+        // Rencontre : il faut les deux équipes si au moins un titre les cite toutes les deux.
+        return scored.filter { it.first == best }.map { it.second }.distinctBy { it.url }.take(8)
+    }
+
     /** Liste des titres de l'heure (TMDB), relue toutes les 12 h au plus (4.9.5). */
     private var trendingJob: Job? = null
 

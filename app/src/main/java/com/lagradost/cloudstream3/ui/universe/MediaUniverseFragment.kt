@@ -236,6 +236,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         recentSearchesScroll = view.findViewById(R.id.universe_recent_searches_scroll)
         recentSearchesContainer = view.findViewById(R.id.universe_recent_searches_container)
 
+        setupSportsScheduleEntry(view)
         setupStickyFilterBar()
         setupMasterRecycler()
 
@@ -864,6 +865,27 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         viewModel.recordLastLiveChannel(next)
         activity?.loadSearchResult(next, START_ACTION_RESUME_LATEST)
         return true
+    }
+
+    /**
+     * 4.9.5 : univers Sports — bouton « Programme des matchs » (heures, logos, en direct).
+     * Son texte indique les matchs en cours quand il y en a.
+     */
+    private fun setupSportsScheduleEntry(view: View) {
+        val btn = view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn) ?: return
+        val isSports = universeId == "sports"
+        btn.isVisible = isSports
+        if (!isSports) return
+        btn.tag = "missa_pill"
+        MissaUiFactory.stylePillSelection(btn, true)
+        btn.setOnClickListener {
+            runCatching { findNavController().navigate(R.id.navigation_sports_schedule) }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val matches = runCatching { MissaSportsSchedule.load() }.getOrDefault(emptyList())
+            val live = matches.count { it.state == MissaSportsSchedule.State.LIVE }
+            if (live > 0 && isAdded) btn.text = getString(R.string.missa_sports_schedule_entry_live, live)
+        }
     }
 
     /** ANR-01: coalesces bursts of invalidations into a single projection. */

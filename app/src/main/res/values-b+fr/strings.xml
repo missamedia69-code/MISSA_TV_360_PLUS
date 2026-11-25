@@ -1121,8 +1121,8 @@
     <string name="missa_chip_sports_basket">Basket</string>
     <string name="missa_cat_sports_combat">Sports de combat</string>
     <string name="missa_chip_sports_combat">Combat</string>
-    <string name="missa_cat_sports_motors">Tennis, Rugby &amp; Sports mécaniques</string>
-    <string name="missa_chip_sports_motors">Moteurs</string>
+    <string name="missa_cat_sports_motors">Tennis, Rugby, F1 &amp; autres sports</string>
+    <string name="missa_chip_sports_motors">Autres sports</string>
     <string name="missa_cat_sports_all">Chaînes &amp; Événements Sportifs</string>
     <string name="missa_chip_sports_all">Événements</string>
 
@@ -1620,4 +1620,34 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_official_site">Site officiel</string>
     <string name="missa_result_timeout">Ce titre ne répond pas. Réessayez, ou cherchez-le dans vos autres extensions.</string>
     <string name="missa_my_list">Ma liste</string>
+    <string name="missa_sports_schedule_title">Programme des matchs</string>
+    <string name="missa_sports_schedule_entry">Programme des matchs</string>
+    <string name="missa_sports_schedule_entry_live">Matchs · %d en direct</string>
+    <string name="missa_sports_refresh">Actualiser le programme</string>
+    <string name="missa_sports_featured">À la une</string>
+    <string name="missa_sports_tab_all">Tous les sports</string>
+    <string name="missa_sports_tab_football">Football</string>
+    <string name="missa_sports_tab_basket">Basket</string>
+    <string name="missa_sports_tab_combat">Combat</string>
+    <string name="missa_sports_tab_f1">Formule 1</string>
+    <string name="missa_sports_filter_all">Tous (%d)</string>
+    <string name="missa_sports_filter_live">En direct (%d)</string>
+    <string name="missa_sports_filter_upcoming">À venir (%d)</string>
+    <string name="missa_sports_filter_finished">Terminés (%d)</string>
+    <string name="missa_sports_live">EN DIRECT</string>
+    <string name="missa_sports_live_clock">EN DIRECT · %s</string>
+    <string name="missa_sports_in_hours">Dans %1$d h %2$02d</string>
+    <string name="missa_sports_in_minutes">Dans %d min</string>
+    <string name="missa_sports_soon">Coup d\'envoi imminent</string>
+    <string name="missa_sports_finished">Terminé</string>
+    <string name="missa_sports_today">Aujourd\'hui</string>
+    <string name="missa_sports_tomorrow">Demain</string>
+    <string name="missa_sports_yesterday">Hier</string>
+    <string name="missa_sports_loading">Chargement du programme…</string>
+    <string name="missa_sports_empty">Aucun match pour ce choix.</string>
+    <string name="missa_sports_error">Programme indisponible pour le moment. Vérifiez la connexion, puis actualisez.</string>
+    <string name="missa_sports_no_stream_title">Pas encore de diffusion</string>
+    <string name="missa_sports_no_stream">Aucune extension ne propose « %s » pour le moment. Les liens apparaissent souvent peu avant le début du match.</string>
+    <string name="missa_sports_search">Chercher</string>
+    <string name="missa_sports_choose_stream">Choisir une diffusion</string>
 </resources>

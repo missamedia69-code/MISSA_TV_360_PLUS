@@ -392,6 +392,17 @@
             app:argType="string" />
     </fragment>
 
+    <!-- 4.9.5 : programme des matchs (ouvert depuis l'univers Sports). -->
+    <fragment
+        android:id="@+id/navigation_sports_schedule"
+        android:name="com.lagradost.cloudstream3.ui.universe.SportsScheduleFragment"
+        android:label="@string/missa_sports_schedule_title"
+        app:enterAnim="@anim/enter_anim"
+        app:exitAnim="@anim/exit_anim"
+        app:popEnterAnim="@anim/enter_anim"
+        app:popExitAnim="@anim/exit_anim"
+        tools:layout="@layout/fragment_sports_schedule" />
+
     <fragment
         android:id="@+id/navigation_universe_music"
         android:name="com.lagradost.cloudstream3.ui.universe.MediaUniverseFragment"
