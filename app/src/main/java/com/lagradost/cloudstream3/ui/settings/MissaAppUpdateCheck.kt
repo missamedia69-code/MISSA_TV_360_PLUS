@@ -12,7 +12,8 @@ import com.lagradost.cloudstream3.ui.universe.MissaDataUsage
  * Au démarrage, au plus toutes les 6 h en Wi-Fi et une fois par jour sur données mobiles :
  * une seule petite requête (quelques Ko). Si une version plus récente existe, la fenêtre
  * « Mettre à jour » s'affiche avec ses nouveautés ; « Ignorer » la fait taire jusqu'à la
- * suivante. Jamais par-dessus une vidéo. Désactivable dans Paramètres › Mises à jour.
+ * suivante (4.9.6 : pendant 3 jours seulement, voir [MissaUpdateReminder]). Jamais par-dessus
+ * une vidéo. Désactivable dans Paramètres › Mises à jour.
  */
 object MissaAppUpdateCheck {
     private const val PREFS = "missa_app_update"
@@ -33,6 +34,12 @@ object MissaAppUpdateCheck {
         if (activity.isFinishing || MissaSubscription.isPlayerVisible(activity)) return false
         val p = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        // 4.9.6 : rappel (notification touchée, rappel lancé depuis MISSA Admin, mise à jour
+        // importante) → recherche tout de suite ; « Ignorer » expire au bout de 3 jours.
+        if (MissaUpdateReminder.beforeAutoCheck(activity)) {
+            p.edit { putLong(KEY_LAST, now) }
+            return true
+        }
         if (!isDue(now, p.getLong(KEY_LAST, 0L), MissaDataUsage.isMetered(activity))) return false
         p.edit { putLong(KEY_LAST, now) }
         return true

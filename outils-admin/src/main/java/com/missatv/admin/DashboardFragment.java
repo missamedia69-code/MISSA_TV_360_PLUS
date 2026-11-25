@@ -57,6 +57,12 @@ public class DashboardFragment extends BaseFragment {
         });
     }
 
+    /** Tuile qui ouvre la liste des appareils, déjà filtrée. */
+    private View tap(View tile, String filter) {
+        tile.setOnClickListener(v -> DevicesActivity.open(requireContext(), filter));
+        return tile;
+    }
+
     private long n(String key) {
         return stats == null ? 0 : stats.optLong(key, 0);
     }
@@ -112,20 +118,21 @@ public class DashboardFragment extends BaseFragment {
         content.addView(Ui.section(c, "Appareils"));
         long devices = n("devices");
         content.addView(Ui.grid2(c,
-            Ui.kpi(c, Fmt.n(devices), "Appareils enregistrés", "+" + Fmt.n(n("newDevices7d")) + " en 7 jours", Ui.GREEN),
+            tap(Ui.kpi(c, Fmt.n(devices), "Appareils enregistrés", "+" + Fmt.n(n("newDevices7d")) + " en 7 jours · voir la liste ›", Ui.GREEN), "all"),
             Ui.kpi(c, Fmt.n(n("active7d")), "Actifs sur 7 jours", Fmt.pct(n("active7d"), devices) + " du parc", Ui.GREEN),
             Ui.kpi(c, Fmt.n(n("stillInstalled")), "Encore installée", "signe de vie < 3 jours", Ui.GREEN),
             Ui.kpi(c, Fmt.n(n("silent")), "Sans nouvelles", "3 à 7 jours", Ui.ACCENT),
-            Ui.kpi(c, Fmt.n(n("probablyUninstalled")), "Probablement désinstallée", "plus de 7 jours", Ui.RED),
+            tap(Ui.kpi(c, Fmt.n(n("probablyUninstalled")), "Probablement désinstallée", "plus de 7 jours ›", Ui.RED), "gone"),
             Ui.kpi(c, Fmt.n(n("trackedDaily")), "Suivis chaque jour", "version 4.9.2 et plus", Ui.BLUE)
         ));
+        content.addView(Ui.text(c, "Touchez un chiffre marqué › pour voir la liste des appareils.", 11.5f, Ui.DIM, false));
 
         content.addView(Ui.section(c, "Abonnements"));
         content.addView(Ui.grid2(c,
-            Ui.kpi(c, Fmt.n(n("subscribed")), "Abonnés", null, Ui.GREEN),
-            Ui.kpi(c, Fmt.n(n("inTrial")), "En essai", null, Ui.BLUE),
-            Ui.kpi(c, Fmt.n(n("trialOver")), "Essai terminé", "jamais abonnés", Ui.ACCENT),
-            Ui.kpi(c, Fmt.n(n("subExpired")), "Abonnement expiré", "non renouvelé", Ui.RED),
+            tap(Ui.kpi(c, Fmt.n(n("subscribed")), "Abonnés", "voir la liste ›", Ui.GREEN), "subscribed"),
+            tap(Ui.kpi(c, Fmt.n(n("inTrial")), "En essai", "voir la liste ›", Ui.BLUE), "trial"),
+            tap(Ui.kpi(c, Fmt.n(n("trialOver")), "Essai terminé", "jamais abonnés ›", Ui.ACCENT), "blocked"),
+            tap(Ui.kpi(c, Fmt.n(n("subExpired")), "Abonnement expiré", "non renouvelé ›", Ui.RED), "blocked"),
             Ui.kpi(c, Fmt.n(n("payments")), "Paiements", null, Ui.PURPLE),
             Ui.kpi(c, Fmt.fcfa(n("revenue")), "Revenus", "paiements réussis", Ui.PURPLE)
         ));

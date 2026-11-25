@@ -77,6 +77,13 @@ public abstract class BaseFragment extends Fragment {
     }
 
     protected void setSubtitle(String s) {
-        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setSubtitle(s);
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setSubtitle(s);
+        } else if (getActivity() != null) {
+            android.view.View t = getActivity().findViewById(R.id.toolbar);
+            if (t instanceof com.google.android.material.appbar.MaterialToolbar) {
+                ((com.google.android.material.appbar.MaterialToolbar) t).setSubtitle(s);
+            }
+        }
     }
 }

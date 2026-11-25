@@ -82,6 +82,9 @@ export async function onRequest(context) {
     if (path === "/admin/announcements" && request.method === "POST") return await adminAnnouncementSave(request, env);
     if (path === "/devices" && request.method === "POST") return cors(await myDevices(request, env));
     if (path === "/devices/detach" && request.method === "POST") return cors(await detachDevice(request, env));
+    if (path === "/admin/devices" && request.method === "GET") return await adminDevices(request, env);
+    if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
+    if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
     return json({ error: "not_found" }, 404);
   } catch (e) {
     console.error(e && e.stack ? e.stack : e);
@@ -106,10 +109,13 @@ async function licence(request, env) {
     await env.DB.prepare("UPDATE devices SET last_seen = ?, model = ? WHERE id = ?")
       .bind(now, model || device.model, deviceId).run();
   }
+  await saveDeviceInfo(env, deviceId, body, request, now);
   // Notification KPay perdue ? On demande l'état des paiements récents directement à KPay.
   await reconcilePending(env, deviceId, now);
   const st = await deviceState(env, deviceId, now, request);
   // Formules proposées sur l'écran de blocage de l'appli (prix fixés ici, jamais par l'appli).
+  // Dernière version et rappel de mise à jour éventuel (fenêtre « Mise à jour » de l'appli).
+  st.update = await updateHint(env);
   st.plans = ["m1", "m3", "m6", "year"].map((id) => ({
     id, amount: PLANS[id].amount, currency: PLANS[id].currency, days: PLANS[id].days, label: PLANS[id].label,
   }));
@@ -142,7 +148,152 @@ async function ping(request, env) {
     "INSERT INTO device_pings (id, last_ping, version) VALUES (?, ?, ?) " +
     "ON CONFLICT(id) DO UPDATE SET last_ping = excluded.last_ping, version = excluded.version"
   ).bind(deviceId, Date.now(), version).run();
-  return json({ ok: true });
+  // Dernière version et rappel éventuel : l'appli prévient l'utilisateur (notification) même
+  // quand elle n'est pas ouverte.
+  return json({ ok: true, update: await updateHint(env) });
+}
+
+/**
+ * Version de l'appli, d'Android et pays de l'appareil (liste de l'administration). Le pays
+ * vient de Cloudflare (request.cf.country) ; l'adresse IP n'est pas enregistrée.
+ */
+async function saveDeviceInfo(env, deviceId, body, request, now) {
+  try {
+    const version = String(body.version || "").slice(0, 20);
+    const android = String(body.android || "").slice(0, 12);
+    const country = (request.cf && /^[A-Z]{2}$/.test(String(request.cf.country || ""))) ? request.cf.country : null;
+    await env.DB.prepare(
+      "INSERT INTO device_info (id, version, android, country, updated_at) VALUES (?, ?, ?, ?, ?) " +
+      "ON CONFLICT(id) DO UPDATE SET " +
+      "version = COALESCE(NULLIF(excluded.version, ''), device_info.version), " +
+      "android = COALESCE(NULLIF(excluded.android, ''), device_info.android), " +
+      "country = COALESCE(excluded.country, device_info.country), updated_at = excluded.updated_at"
+    ).bind(deviceId, version, android, country, now).run();
+  } catch (e) {
+    console.error("device_info", e);
+  }
+}
+
+// ------------------------------------------------------------------ Rappels de mise à jour
+
+/** Rappel lancé depuis l'administration : { at, important } ou null. */
+async function updateReminder(env) {
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'update_reminder'").first();
+    if (!row) return null;
+    const r = JSON.parse(row.value);
+    return r && Number(r.at) > 0 ? { at: Number(r.at), important: !!r.important } : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Ce que l'appli doit savoir pour rappeler la mise à jour (null si pas de version publiée). */
+async function updateHint(env) {
+  const v = await versionInfo(env);
+  if (!v) return null;
+  const r = await updateReminder(env);
+  return {
+    version: String(v.version),
+    versionCode: Number(v.versionCode) || 0,
+    reminderAt: r ? r.at : 0,
+    important: r ? r.important : false,
+  };
+}
+
+async function adminUpdateReminder(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const now = Date.now();
+  const v = await versionInfo(env);
+  const latest = v ? String(v.version) : null;
+  const versions = await appVersions(env, now, 30);
+  const total = versions.reduce((a, r) => a + r.n, 0);
+  const upToDate = latest ? versions.filter((r) => r.version === latest).reduce((a, r) => a + r.n, 0) : 0;
+  return json({
+    latest, latestCode: v ? Number(v.versionCode) || 0 : 0, publishedAt: v ? String(v.publishedAt || "") : "",
+    reminder: await updateReminder(env), versions, total, upToDate, serverTime: now,
+  });
+}
+
+async function adminUpdateReminderSave(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request);
+  if (body.action === "stop") {
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'update_reminder'").run();
+    return json({ ok: true, reminder: null });
+  }
+  const value = { at: Date.now(), important: !!body.important };
+  await env.DB.prepare(
+    "INSERT INTO settings (key, value) VALUES ('update_reminder', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).bind(JSON.stringify(value)).run();
+  return json({ ok: true, reminder: value });
+}
+
+// ------------------------------------------------------------------ Liste des appareils
+
+/**
+ * Liste des appareils pour l'administration, 50 par page, du plus récent au plus ancien.
+ * filter : all, subscribed, trial, blocked, gone (pas de nouvelles depuis 7 jours), outdated
+ * (pas sur la dernière version). q : début du code appareil ou partie du modèle.
+ */
+async function adminDevices(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const url = new URL(request.url);
+  const filter = url.searchParams.get("filter") || "all";
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 40);
+  const offset = Math.max(0, Math.min(100000, Number(url.searchParams.get("offset")) || 0));
+  const now = Date.now();
+  const trial = trialMs(env);
+  const last = "MAX(d.last_seen, COALESCE(p.last_ping, 0))";
+  // Version la plus récente connue : à l'ouverture (device_info) ou au signe de vie (device_pings).
+  const ver = "(CASE WHEN i.version IS NOT NULL AND i.version <> '' AND (p.last_ping IS NULL OR i.updated_at >= p.last_ping) THEN i.version ELSE p.version END)";
+  const where = [];
+  const args = [];
+  if (filter === "subscribed") { where.push("s.expires_at > ?"); args.push(now); }
+  else if (filter === "trial") { where.push("s.id IS NULL AND d.first_seen + ? > ?"); args.push(trial, now); }
+  else if (filter === "blocked") {
+    where.push("((s.id IS NULL AND d.first_seen + ? <= ?) OR (s.id IS NOT NULL AND s.expires_at + ? <= ?))");
+    args.push(trial, now, GRACE_MS, now);
+  } else if (filter === "gone") { where.push(`${last} <= ?`); args.push(now - 7 * DAY); }
+  else if (filter === "outdated") {
+    const v = await versionInfo(env);
+    if (v) { where.push(`COALESCE(${ver}, '') <> ?`); args.push(String(v.version)); }
+  }
+  if (q) {
+    where.push("(d.code LIKE ? OR d.model LIKE ?)");
+    const code = q.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+    args.push((code.startsWith("MISSA-") ? code : "%" + code) + "%", "%" + q + "%");
+  }
+  const sqlWhere = where.length ? " WHERE " + where.join(" AND ") : "";
+  const from = " FROM devices d LEFT JOIN subscriptions s ON s.id = d.subscription_id " +
+    "LEFT JOIN device_pings p ON p.id = d.id LEFT JOIN device_info i ON i.id = d.id";
+  try {
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n" + from + sqlWhere).bind(...args).first();
+    const { results } = await env.DB.prepare(
+      "SELECT d.code, d.model, d.first_seen, d.last_seen, d.subscription_id, s.expires_at, s.owner_code, " +
+      `p.last_ping, ${ver} AS version, i.android, i.country, ` +
+      "(SELECT COUNT(*) FROM devices d2 WHERE d.subscription_id IS NOT NULL AND d2.subscription_id = d.subscription_id) AS linked" +
+      from + sqlWhere + " ORDER BY d.first_seen DESC LIMIT 50 OFFSET ?"
+    ).bind(...args, offset).all();
+    const items = (results || []).map((r) => {
+      let state;
+      if (r.expires_at && r.expires_at > now) state = "subscribed";
+      else if (r.expires_at && r.expires_at + GRACE_MS > now) state = "grace";
+      else if (!r.expires_at && r.first_seen + trial > now) state = "trial";
+      else state = "blocked";
+      return {
+        code: r.code, model: r.model || "", version: r.version || "", android: r.android || "",
+        country: r.country || "", firstSeen: r.first_seen, lastSeen: Math.max(r.last_seen || 0, r.last_ping || 0),
+        lastOpen: r.last_seen, state, expiresAt: r.expires_at || 0,
+        ownerCode: r.owner_code && r.owner_code !== r.code ? r.owner_code : "",
+        linked: r.linked || 0,
+      };
+    });
+    return json({ total: count ? count.n : 0, offset, items, serverTime: now });
+  } catch (e) {
+    console.error("admin devices", e);
+    return json({ error: "server" }, 500);
+  }
 }
 
 async function createDevice(env, deviceId, model, now) {
@@ -583,10 +734,18 @@ async function latestVersion(env) {
     // prend celui de son processeur, sinon l'APK complet ci-dessus. Le site, lui, propose
     // toujours l'APK complet (il s'installe sur tous les appareils).
     abis: abiFiles(v),
+    // Rappel lancé depuis l'administration (0 si aucun) : l'appli réaffiche la fenêtre de
+    // mise à jour même si l'utilisateur avait choisi « Plus tard ».
+    ...(await updateReminderFields(env)),
   };
   return new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" },
   });
+}
+
+async function updateReminderFields(env) {
+  const r = await updateReminder(env);
+  return { reminderAt: r ? r.at : 0, important: r ? r.important : false };
 }
 
 const KNOWN_ABIS = ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"];
@@ -907,12 +1066,12 @@ async function contentAccess(env, now) {
 }
 
 /** Versions de l'appli des appareils vus ces 7 derniers jours (signe de vie, 4.9.2 et plus). */
-async function appVersions(env, now) {
+async function appVersions(env, now, limit = 10) {
   try {
     const rows = (await env.DB.prepare(
       "SELECT COALESCE(version, '?') AS version, COUNT(*) AS n FROM device_pings WHERE last_ping > ? " +
-      "GROUP BY version ORDER BY n DESC LIMIT 10"
-    ).bind(now - 7 * DAY).all()).results || [];
+      "GROUP BY version ORDER BY n DESC LIMIT ?"
+    ).bind(now - 7 * DAY, limit).all()).results || [];
     return rows.map((r) => ({ version: String(r.version), n: r.n }));
   } catch (e) {
     return [];

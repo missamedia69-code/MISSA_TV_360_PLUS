@@ -1415,6 +1415,11 @@ Source : %6$s</string>
         <item quantity="many">%d sources</item>
         <item quantity="other">%d sources</item>
     </plurals>
+    <string name="missa_update_channel">Mises à jour de l\'application</string>
+    <string name="missa_update_channel_desc">Prévient quand une nouvelle version de MISSA TV 360 PLUS est disponible</string>
+    <string name="missa_update_notif_title">Nouvelle version %1$s disponible</string>
+    <string name="missa_update_notif_title_important">Mise à jour importante %1$s</string>
+    <string name="missa_update_notif_text">Touchez pour mettre à jour MISSA TV 360 PLUS</string>
     <string name="live_source_switch">Source %1$d sur %2$d…</string>
     <string name="live_channel_unavailable">Chaîne indisponible pour le moment</string>
     <plurals name="live_tv_channel_count">

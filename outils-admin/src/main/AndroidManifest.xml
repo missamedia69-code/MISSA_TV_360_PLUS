@@ -19,6 +19,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".DevicesActivity"
+            android:exported="false" />
+        <activity
             android:name=".LoginActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

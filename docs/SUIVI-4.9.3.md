@@ -234,6 +234,22 @@ Puis, à la demande (captures d'une autre application de sport) :
   marges du logo calculées avec la taille finale de la carte (et non celle de la carte
   recyclée), cadrage de l'image recalculé, logo décodé à la taille du cadre. Nom affiché sous
   la carte (téléphone) : logo centré.
+- **Rappels de mise à jour** : notification « Nouvelle version X disponible » envoyée par le
+  signe de vie quotidien, même appli fermée (au plus tous les 3 jours) ; « Ignorer » ne dure
+  plus que 3 jours ; rappel lancé depuis MISSA Admin (Outils › Rappel de mise à jour) :
+  notification sous 24 h et fenêtre réaffichée même après « Ignorer » ; « Rappel important » :
+  fenêtre à chaque ouverture (au plus toutes les 2 h) jusqu'à la mise à jour.
+- **Appareils** : l'appli envoie aussi la version d'Android ; le serveur garde le pays de
+  connexion (Cloudflare, sans l'adresse IP). Politique de confidentialité mise à jour.
+
+### MISSA Admin 2.2
+- **Liste des appareils** (Outils › Voir la liste, ou toucher un chiffre du tableau de bord) :
+  code, modèle, Android, pays, version, installée / vue, état (abonné, essai, bloqué), fin
+  d'abonnement, nombre d'appareils et payeur. Filtres : tous, abonnés, en essai, bloqués,
+  sans nouvelles, pas à jour ; recherche par code ou modèle ; « Offrir des jours » au toucher.
+- **Rappel de mise à jour** : part des appareils à jour, « Relancer le rappel », « Rappel
+  important », « Arrêter ». Nouvelles adresses serveur : `/api/admin/devices`,
+  `/api/admin/update-reminder` (actives après publication du site depuis `main`).
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
