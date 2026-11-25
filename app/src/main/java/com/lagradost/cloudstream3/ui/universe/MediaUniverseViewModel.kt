@@ -2111,13 +2111,27 @@ class MediaUniverseViewModel : ViewModel() {
                         )
                     }
                     else -> {
-                        val count = snapshot.entries.count { it.universes.contains(uni.id) }
+                        val pluginCount = snapshot.entries.count { it.universes.contains(uni.id) }
+                        // 4.9.5 : Docs & Live, Jeunesse et Podcasts viennent surtout de YouTube et
+                        // des flux RSS : leur carte n'avait jamais de nombre (tuile plus basse).
+                        val ownCount = when (uni.id) {
+                            "documentaries" -> runCatching { DirectDocsPlayerManager.allPresetVideos().size }.getOrDefault(0)
+                            "kids" -> runCatching { DirectKidsPlayerManager.allPresetVideos().size }.getOrDefault(0)
+                            "podcasts" -> runCatching { DirectPodcastPlayerManager.allPresetShows().size }.getOrDefault(0)
+                            else -> 0
+                        }
+                        val count = pluginCount + ownCount
+                        val unitPlural = when (uni.id) {
+                            "documentaries", "kids" -> R.plurals.missa_videos_count
+                            "podcasts" -> R.plurals.missa_shows_count
+                            else -> R.plurals.missa_titles_count
+                        }
                         // AUDIT H10 : même règle que la carte Radio, voir plus haut (« 1 992+ titres »).
                         val badge = when {
                             count <= 0 -> null
-                            snapshot.isLoading ->
+                            snapshot.isLoading && unitPlural == R.plurals.missa_titles_count ->
                                 ctx?.resources?.getQuantityString(R.plurals.missa_titles_count_partial, count, count)
-                            else -> ctx?.resources?.getQuantityString(R.plurals.missa_titles_count, count, count)
+                            else -> ctx?.resources?.getQuantityString(unitPlural, count, count)
                         }
                         UniverseHubCardItem(
                             definition = uni,

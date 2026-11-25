@@ -1692,4 +1692,12 @@ Engine: %5$s (%6$s)</string>
     <string name="missa_sports_no_stream">No extension offers “%s” yet. Links often appear shortly before kick-off.</string>
     <string name="missa_sports_search">Search</string>
     <string name="missa_sports_choose_stream">Choose a stream</string>
+    <plurals name="missa_videos_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <plurals name="missa_shows_count">
+        <item quantity="one">%d show</item>
+        <item quantity="other">%d shows</item>
+    </plurals>
 </resources>

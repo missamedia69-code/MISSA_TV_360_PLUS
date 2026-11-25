@@ -1650,4 +1650,12 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_sports_no_stream">Aucune extension ne propose « %s » pour le moment. Les liens apparaissent souvent peu avant le début du match.</string>
     <string name="missa_sports_search">Chercher</string>
     <string name="missa_sports_choose_stream">Choisir une diffusion</string>
+    <plurals name="missa_videos_count">
+        <item quantity="one">%d vidéo</item>
+        <item quantity="other">%d vidéos</item>
+    </plurals>
+    <plurals name="missa_shows_count">
+        <item quantity="one">%d émission</item>
+        <item quantity="other">%d émissions</item>
+    </plurals>
 </resources>

@@ -213,7 +213,9 @@ internal class UniverseHubCardAdapter(
             fitLongestWord(title, cardTitle)
             subtitle.text = subText
             liveDot.isVisible = item.hasLiveNow
-            count.isVisible = !item.countBadge.isNullOrBlank()
+            // 4.9.5 : ligne du nombre toujours réservée (invisible s'il n'y en a pas) : toutes
+            // les tuiles ont la même hauteur et leurs titres sont alignés.
+            count.visibility = if (item.countBadge.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
             count.text = item.countBadge.orEmpty()
 
             itemView.contentDescription = listOfNotNull(

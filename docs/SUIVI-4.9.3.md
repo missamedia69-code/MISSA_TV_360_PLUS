@@ -185,6 +185,10 @@ Puis, à la demande (captures d'une autre application de sport) :
 - **Affiches de films en paysage à l'accueil** : un seul titre « direct » dans une rangée la
   faisait passer entièrement en paysage. Le format suit maintenant la majorité des titres.
 
+- **Tuiles « Explorer les univers »** : nombres en vert, même hauteur pour toutes les tuiles
+  (titres alignés), icône dans une pastille ; Docs & Live et Jeunesse affichent leurs vidéos,
+  Podcasts ses émissions (avant : aucune valeur, tuile plus basse).
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

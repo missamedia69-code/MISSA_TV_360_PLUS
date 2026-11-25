@@ -23,9 +23,11 @@
 
         <ImageView
             android:id="@+id/universe_card_icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/missa_hub_icon_bg"
             android:importantForAccessibility="no"
+            android:padding="7dp"
             app:tint="?attr/missaAccentOnSurface"
             tools:src="@drawable/baseline_theaters_24" />
 
@@ -75,8 +77,11 @@
             android:includeFontPadding="true"
             android:maxLines="1"
             android:textAppearance="@style/TextAppearance.Missa.CardCount"
-            android:visibility="gone"
-            tools:text="302 titres" />
+            android:textColor="?attr/missaAccentSuccess"
+            android:textStyle="bold"
+            android:visibility="invisible"
+            tools:text="302 titres"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <TextView
