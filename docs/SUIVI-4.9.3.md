@@ -7,8 +7,8 @@ travail du 21 au 24 novembre 2026. Il sert de point de départ pour la prochaine
 
 | Élément | État |
 |---|---|
-| Version en ligne (site et mise à jour intégrée) | **4.9.5** (code 87), publiée le 25/11/2026 |
-| Contenu | 4.9.3 (jeton d'accès), 4.9.4, 4.9.5 (rapports box, téléphone, audit TV, accueil, Sports, écran pivoté) |
+| Version en ligne (site et mise à jour intégrée) | **4.9.6** (code 88), publiée le 25/11/2026 |
+| Contenu | 4.9.3 (jeton d'accès), 4.9.4, 4.9.5 (rapports box, téléphone, audit TV, accueil, Sports, écran pivoté), 4.9.6 (chargement par univers, chaînes fusionnées, rappels de mise à jour) ; MISSA Admin 2.2 |
 | Dépôt « AMSC French » | retiré de la configuration publiée |
 | Application administrateur | **MISSA Admin 2.1** (dossier `outils-admin/`, workflow « Application MISSA Admin (APK) ») |
 | Dépôt GitHub | privé depuis le 21/11/2026 |
@@ -210,7 +210,7 @@ Puis, à la demande (captures d'une autre application de sport) :
   Programme des matchs : à l'horizontale, sports, filtres et boutons sur une seule ligne ; matchs
   sur 2 colonnes à partir de 600 dp de large (3 à partir de 1 100 dp).
 
-### Version 4.9.6 (en test)
+### Version 4.9.6 (publiée le 25/11/2026)
 - **Chargement** : à l'ouverture, le catalogue gardé sur l'appareil s'affiche et n'est plus
   retraité tant qu'il est récent (6 h en Wi-Fi, 12 h en données mobiles) et que les extensions
   n'ont pas changé. Un rechargement ne retélécharge que les extensions de l'univers affiché ;
