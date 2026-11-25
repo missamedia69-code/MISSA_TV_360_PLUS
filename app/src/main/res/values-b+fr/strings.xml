@@ -65,6 +65,7 @@
     <string name="app_language">Language de l\'application</string>
     <string name="no_chromecast_support_toast">Ce fournisseur ne supporte pas le Chromecast</string>
     <string name="no_links_found_toast">Aucun lien trouvé</string>
+    <string name="missa_playback_failed">Lecture impossible : la source ne répond pas correctement. Réessayez plus tard ou choisissez une autre source.</string>
     <string name="copy_link_toast">Lien copié dans le presse-papier</string>
     <string name="play_episode_toast">Lecture de l\'episode</string>
     <string name="subs_default_reset_toast">Réinitialiser aux valeurs par défault</string>
@@ -238,7 +239,7 @@
     <string name="vpn_torrent">Ce fournisseur est un torrent, un VPN est recommandé</string>
     <string name="provider_info_meta">Les métadonnées ne sont pas fournies par le site, le chargement de la vidéo échouera si elles n\'existent pas sur le site.</string>
     <string name="torrent_plot">Description</string>
-    <string name="normal_no_plot">Aucune trace trouvée</string>
+    <string name="normal_no_plot">Pas de résumé disponible</string>
     <string name="torrent_no_plot">Aucune description trouvée</string>
     <string name="show_log_cat">Afficher le Logcat 🐈</string>
     <string name="picture_in_picture">Picture-in-picture</string>
@@ -1120,8 +1121,8 @@
     <string name="missa_chip_sports_basket">Basket</string>
     <string name="missa_cat_sports_combat">Sports de combat</string>
     <string name="missa_chip_sports_combat">Combat</string>
-    <string name="missa_cat_sports_motors">Tennis, Rugby &amp; Sports mécaniques</string>
-    <string name="missa_chip_sports_motors">Moteurs</string>
+    <string name="missa_cat_sports_motors">Tennis, Rugby, F1 &amp; autres sports</string>
+    <string name="missa_chip_sports_motors">Autres sports</string>
     <string name="missa_cat_sports_all">Chaînes &amp; Événements Sportifs</string>
     <string name="missa_chip_sports_all">Événements</string>
 
@@ -1445,6 +1446,7 @@ Source : %6$s</string>
     <string name="neogeo_load_error">Le jeu n’a pas pu démarrer. Vérifiez que le BIOS Neo Geo (%1$s) et le fichier du jeu sont complets, puis réessayez.</string>
     <string name="neogeo_gl_error">La puce graphique de cet appareil n’est pas compatible avec le moteur Neo Geo.</string>
     <string name="neogeo_generic_error">Le jeu s’est arrêté de façon inattendue (code %1$d).</string>
+    <string name="neogeo_launch_timeout">Le jeu ne démarre pas sur cet appareil. Fermez puis relancez le jeu ; si le problème continue, redémarrez l’appareil.</string>
     <string name="neogeo_resume">Reprendre</string>
     <string name="neogeo_restart">Recommencer la partie</string>
     <string name="neogeo_controls">Commandes</string>
@@ -1616,4 +1618,51 @@ Moteur : %5$s (%6$s)</string>
         <item quantity="other">%d jeux · Neo Geo</item>
     </plurals>
     <string name="missa_official_site">Site officiel</string>
+    <string name="missa_result_timeout">Ce titre ne répond pas. Réessayez, ou cherchez-le dans vos autres extensions.</string>
+    <string name="missa_my_list">Ma liste</string>
+    <string name="missa_sports_schedule_title">Programme des matchs</string>
+    <string name="missa_sports_schedule_entry">Programme des matchs</string>
+    <string name="missa_sports_schedule_entry_live">Matchs · %d en direct</string>
+    <string name="missa_sports_refresh">Actualiser le programme</string>
+    <string name="missa_sports_featured">À la une</string>
+    <string name="missa_sports_tab_all">Tous les sports</string>
+    <string name="missa_sports_tab_football">Football</string>
+    <string name="missa_sports_tab_basket">Basket</string>
+    <string name="missa_sports_tab_combat">Combat</string>
+    <string name="missa_sports_tab_f1">Formule 1</string>
+    <string name="missa_sports_filter_all">Tous (%d)</string>
+    <string name="missa_sports_filter_live">En direct (%d)</string>
+    <string name="missa_sports_filter_upcoming">À venir (%d)</string>
+    <string name="missa_sports_filter_finished">Terminés (%d)</string>
+    <string name="missa_sports_live">EN DIRECT</string>
+    <string name="missa_sports_live_clock">EN DIRECT · %s</string>
+    <string name="missa_sports_in_hours">Dans %1$d h %2$02d</string>
+    <string name="missa_sports_in_minutes">Dans %d min</string>
+    <string name="missa_sports_soon">Coup d\'envoi imminent</string>
+    <string name="missa_sports_finished">Terminé</string>
+    <string name="missa_sports_today">Aujourd\'hui</string>
+    <string name="missa_sports_tomorrow">Demain</string>
+    <string name="missa_sports_yesterday">Hier</string>
+    <string name="missa_sports_loading">Chargement du programme…</string>
+    <string name="missa_sports_empty">Aucun match pour ce choix.</string>
+    <string name="missa_sports_error">Programme indisponible pour le moment. Vérifiez la connexion, puis actualisez.</string>
+    <string name="missa_sports_no_stream_title">Pas encore de diffusion</string>
+    <string name="missa_sports_no_stream">Aucune extension ne propose « %s » pour le moment. Les liens apparaissent souvent peu avant le début du match.</string>
+    <string name="missa_sports_search">Chercher</string>
+    <string name="missa_sports_choose_stream">Choisir une diffusion</string>
+    <plurals name="missa_videos_count">
+        <item quantity="one">%d vidéo</item>
+        <item quantity="other">%d vidéos</item>
+    </plurals>
+    <plurals name="missa_shows_count">
+        <item quantity="one">%d émission</item>
+        <item quantity="other">%d émissions</item>
+    </plurals>
+    <string name="missa_sports_all_streams">Toutes les diffusions</string>
+    <string name="missa_sports_watch">▶ Regarder</string>
+    <string name="missa_sports_watch_n">▶ Regarder · %d liens</string>
+    <string name="missa_sports_no_link">Lien bientôt</string>
+    <string name="missa_sports_filter_streams">Avec lien (%d)</string>
+    <string name="missa_sports_possible_streams">Diffusions possibles</string>
+    <string name="missa_sports_hold_hint">Appui long : choisir un autre lien</string>
 </resources>

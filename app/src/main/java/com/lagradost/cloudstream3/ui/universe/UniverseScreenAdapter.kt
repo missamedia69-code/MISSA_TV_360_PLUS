@@ -213,7 +213,9 @@ internal class UniverseHubCardAdapter(
             fitLongestWord(title, cardTitle)
             subtitle.text = subText
             liveDot.isVisible = item.hasLiveNow
-            count.isVisible = !item.countBadge.isNullOrBlank()
+            // 4.9.5 : ligne du nombre toujours réservée (invisible s'il n'y en a pas) : toutes
+            // les tuiles ont la même hauteur et leurs titres sont alignés.
+            count.visibility = if (item.countBadge.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
             count.text = item.countBadge.orEmpty()
 
             itemView.contentDescription = listOfNotNull(
@@ -1336,6 +1338,9 @@ internal class UniverseScreenAdapter(
                 if (state.isPlaying) R.drawable.ic_baseline_pause_24
                 else R.drawable.ic_baseline_play_arrow_24
             )
+            // 4.9.5 (audit TV) : le bouton disait « Écouter » avec l'icône pause pendant la
+            // lecture. Le texte suit maintenant l'action réelle.
+            playBtn.setText(if (state.isPlaying) R.string.pause else R.string.universe_hero_listen)
             shuffleBtn.iconTint = ColorStateList.valueOf(if (state.shuffleEnabled) accentColor else mutedColor)
             repeatBtn.setIconResource(
                 if (state.repeatMode == MusicRepeatMode.ONE) R.drawable.ic_missa_repeat_one

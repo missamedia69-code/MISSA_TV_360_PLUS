@@ -179,6 +179,8 @@ class MediaUniverseViewModel : ViewModel() {
         private const val PREF_FAVORITE_LIVE_URLS = "missa_fav_live_urls_v1"
         private const val PREF_LAST_LIVE_URL = "missa_last_live_url_v1"
         const val MAX_COLLAPSED_ROWS = 12
+        /** Univers dont les rangées sont rangées par popularité (4.9.5). */
+        private val POPULARITY_SORTED_UNIVERSES = setOf("home", "films", "series")
         private val titleYearRegex = Regex("""\(((?:19|20)\d{2})\)""")
 
         internal fun extractEpisodeCountHint(response: SearchResponse): Int? = when (response) {
@@ -476,6 +478,10 @@ class MediaUniverseViewModel : ViewModel() {
     private fun clearCachesForReload() {
         categoryMemo.clear()
         trimDetailsCache()
+        // 4.9.5 : cette table n'était jamais vidée et grossissait à chaque récolte (mémoire de
+        // l'application qui ne redescendait jamais). La récolte qui commence la remplit à
+        // nouveau ; au-delà de 4 000 titres, on repart de zéro.
+        if (sourcesByItemUrl.size > 4_000) sourcesByItemUrl.clear()
     }
     private val frozenHeroKeysByUniverse = ConcurrentHashMap<String, List<String>>()
 
@@ -483,6 +489,107 @@ class MediaUniverseViewModel : ViewModel() {
     val catalogSnapshot: LiveData<UnifiedCatalogSnapshot> = _catalogSnapshot
 
     private var catalogJob: Job? = null
+
+    /** Extensions changées pendant une récolte : une seule récolte de plus, à la fin. */
+    @Volatile
+    private var pendingReload = false
+
+    /**
+     * Dernière mise en page affichée de chaque univers (vue par défaut, sans recherche ni
+     * filtre). Réaffichée immédiatement au retour sur l'univers (4.9.5, écran noir sur TV).
+     */
+    private val projectionCache = ConcurrentHashMap<String, UniverseScreenProjection>()
+
+    fun cachedProjection(universeId: String): UniverseScreenProjection? = projectionCache[universeId]
+
+    fun rememberProjection(universeId: String, projection: UniverseScreenProjection) {
+        projectionCache[universeId] = projection
+    }
+
+    /** Titre normalisé d'une diffusion (Sports / TV Direct) et sa vignette. */
+    class SportsStream(val text: String, val card: SearchResponse)
+
+    /** Diffusions trouvées pour un match : [bothTeams] = les deux équipes sont citées. */
+    class SportsStreamMatch(val streams: List<SearchResponse>, val bothTeams: Boolean)
+
+    /**
+     * 4.9.5 : index des diffusions des univers Sports et TV Direct (titres normalisés une seule
+     * fois). À appeler hors du fil d'affichage.
+     */
+    fun sportsStreamIndex(): List<SportsStream> =
+        _catalogSnapshot.value?.entries.orEmpty()
+            .filter { it.universes.contains("sports") || it.universes.contains("live_tv") }
+            .map { e ->
+                SportsStream(
+                    " " + MissaTrending.normalize(e.primary.name + " " + e.sectionHints.joinToString(" ")) + " ",
+                    e.primary
+                )
+            }
+
+    private val sportsStopWords = setOf(
+        "fc", "cf", "sc", "ac", "afc", "club", "de", "la", "le", "real", "city", "united", "sporting", "the", "vs"
+    )
+
+    private fun sportsTokens(name: String?): List<String> =
+        MissaTrending.normalize(name ?: "").split(' ').filter { it.length >= 3 && it !in sportsStopWords }
+
+    /**
+     * Diffusions d'un match, de la meilleure à la moins bonne : les deux équipes citées passent
+     * avant une seule ; pour un match en cours, un titre « live » passe avant un titre « upcoming ».
+     */
+    fun matchSportsStreams(match: MissaSportsSchedule.Match, index: List<SportsStream>): SportsStreamMatch {
+        if (index.isEmpty()) return SportsStreamMatch(emptyList(), false)
+        val groups: List<List<String>> = if (match.isTeamMatch) {
+            listOf(
+                (sportsTokens(match.home?.name) + sportsTokens(match.home?.shortName)).distinct(),
+                (sportsTokens(match.away?.name) + sportsTokens(match.away?.shortName)).distinct()
+            ).filter { it.isNotEmpty() }
+        } else {
+            listOf(sportsTokens(match.title).take(3))
+        }.filter { it.isNotEmpty() }
+        if (groups.isEmpty()) return SportsStreamMatch(emptyList(), false)
+        val live = match.state == MissaSportsSchedule.State.LIVE
+        data class Scored(val hits: Int, val bonus: Int, val card: SearchResponse)
+        val scored = index.mapNotNull { st ->
+            val hits = groups.count { g -> g.any { t -> st.text.contains(" $t ") } }
+            if (hits == 0) return@mapNotNull null
+            var bonus = 0
+            if (st.text.contains(" live ")) bonus += if (live) 2 else 1
+            if (st.text.contains(" upcoming ")) bonus -= if (live) 2 else 0
+            Scored(hits, bonus, st.card)
+        }
+        val best = scored.maxOfOrNull { it.hits } ?: return SportsStreamMatch(emptyList(), false)
+        val both = match.isTeamMatch && best >= 2
+        // Une seule équipe citée : on ne garde que si c'est tout ce qu'on a (diffusions possibles).
+        val kept = scored.filter { it.hits == best }
+            .sortedByDescending { it.bonus }
+            .map { it.card }
+            .distinctBy { it.url }
+            .take(8)
+        return SportsStreamMatch(kept, both || !match.isTeamMatch)
+    }
+
+    /** Liste des titres de l'heure (TMDB), relue toutes les 12 h au plus (4.9.5). */
+    private var trendingJob: Job? = null
+
+    private fun refreshTrendingInBackground() {
+        if (trendingJob?.isActive == true) return
+        if (!MissaAppState.hasUsableNetwork(context)) return
+        trendingJob = viewModelScope.launch {
+            val changed = runCatching { MissaTrending.refreshIfNeeded() }.getOrDefault(false)
+            if (!changed) return@launch
+            // Nouvelle liste : le bandeau et les rangées sont recalculés dans le nouvel ordre.
+            frozenHeroKeysByUniverse.remove("home")
+            frozenHeroKeysByUniverse.remove("films")
+            frozenHeroKeysByUniverse.remove("series")
+            _catalogSnapshot.value?.let { snap ->
+                if (snap.entries.isNotEmpty()) _catalogSnapshot.value = snap.copy(entries = ArrayList(snap.entries))
+            }
+        }
+    }
+
+    /** Attente des extensions au démarrage (une seule à la fois). */
+    private var pluginWaitJob: Job? = null
     private var lastLoadedProviderSignature: String = ""
 
     /** Launch seed already used to re-roll the Musiques rows (FRESH-01). */
@@ -717,14 +824,16 @@ class MediaUniverseViewModel : ViewModel() {
             // Force the next projection to re-roll the promoted YouTube cards (FRESH-01).
             musicRotationLaunchSeed = Long.MIN_VALUE
         }
+        refreshTrendingInBackground()
         val current = _catalogSnapshot.value ?: UnifiedCatalogSnapshot()
         val now = System.currentTimeMillis()
         val providerSignature = computeProviderSignature()
 
-        if (!forceReload &&
-            catalogJob?.isActive == true &&
-            providerSignature == lastLoadedProviderSignature
-        ) {
+        if (!forceReload && catalogJob?.isActive == true) {
+            // Une récolte est en cours : on la laisse finir au lieu de l'annuler et de tout
+            // recommencer. Si les extensions ont changé entre-temps, une seule nouvelle récolte
+            // suivra (voir la fin de la tâche).
+            if (providerSignature != lastLoadedProviderSignature) pendingReload = true
             return
         }
 
@@ -732,7 +841,11 @@ class MediaUniverseViewModel : ViewModel() {
             current.entries.isNotEmpty() &&
             !current.isFromDiskCache &&
             providerSignature == lastLoadedProviderSignature &&
-            now - current.updatedAtMs < SNAPSHOT_TTL_MS
+            // 4.9.5 : le catalogue n'est plus retraité à chaque retour à l'accueil après 5 min.
+            // Les copies des extensions restent valables [MissaDataUsage.CATALOGUE] (3 h en
+            // Wi-Fi) : retraiter avant ne faisait que relire les mêmes copies, avec 1 à 4 s de
+            // gel et le processeur saturé sur les petites box.
+            now - current.updatedAtMs < maxOf(SNAPSHOT_TTL_MS, MissaDataUsage.CATALOGUE.maxAgeMs(context))
         ) {
             refreshResumeWatching()
             return
@@ -749,7 +862,20 @@ class MediaUniverseViewModel : ViewModel() {
             var progressivePublisher: Job? = null
             try {
                 clearCachesForReload()
-                val selectedProviders = selectProvidersForCatalog(requireMainPage = true)
+                // 4.9.5 : extensions en échec à chaque fois mises de côté un temps (voir
+                // MissaMainPageHealth). « Tirer pour actualiser » (refetchOnline) les réessaie.
+                val allSelected = selectProvidersForCatalog(requireMainPage = true)
+                val selectedProviders = if (refetchOnline) allSelected else {
+                    val now0 = System.currentTimeMillis()
+                    allSelected.filterNot { MissaMainPageHealth.shouldSkip(it.first.name, now0) }
+                }
+                if (selectedProviders.size < allSelected.size) {
+                    Log.i(
+                        TAG,
+                        "Providers set aside after repeated failures: " +
+                            (allSelected - selectedProviders.toSet()).joinToString { it.first.name }
+                    )
+                }
                 val activeCount = countActiveProviders()
                 val totalSelected = selectedProviders.size
                 Log.i(
@@ -791,6 +917,20 @@ class MediaUniverseViewModel : ViewModel() {
                     )
                     // Signature vide : le prochain chargement d'extensions relance la récolte.
                     lastLoadedProviderSignature = ""
+                    // Et si l'événement « extensions chargées » arrive avant cet écran (ou se
+                    // perd), on vérifie nous-mêmes toutes les 3 s pendant 2 min au plus : avant,
+                    // l'accueil pouvait attendre près d'une minute (rapport 4.9.5, téléphone).
+                    if (pluginsStillLoading && pluginWaitJob?.isActive != true) {
+                        pluginWaitJob = viewModelScope.launch {
+                            repeat(40) {
+                                delay(3_000)
+                                if (countActiveProviders() > 0) {
+                                    ensureCatalogLoaded(forceReload = false)
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
                     return@launch
                 }
 
@@ -824,11 +964,19 @@ class MediaUniverseViewModel : ViewModel() {
                 val onItems: (List<RawHarvestedItem>) -> Unit = { items -> liveItems.addAll(items) }
                 var publishedRaw = 0
                 progressivePublisher = launch {
+                    var publishCount = 0
                     while (true) {
-                        delay(PROGRESSIVE_PUBLISH_MS)
+                        // 4.9.5 : chaque affichage intermédiaire retrie TOUT ce qui a été reçu.
+                        // Les 3 premiers vont vite (écran rempli tout de suite), ensuite toutes
+                        // les 5 s seulement : sur téléphone, 40 extensions retriées toutes les
+                        // 2 s faisaient monter le processeur à 500 % et la mémoire de 200 Mo.
+                        delay(if (publishCount < 3) PROGRESSIVE_PUBLISH_MS else 5_000L)
+                        // Rien à afficher application cachée (écran éteint) : on attend.
+                        if (!MissaAppState.isForeground) continue
                         val copy = synchronized(liveItems) { ArrayList(liveItems) }
                         if (copy.size == publishedRaw) continue
                         publishedRaw = copy.size
+                        publishCount++
                         val partial = withContext(Dispatchers.Default) { normalizeAndDeduplicate(copy) }
                         // Un catalogue déjà affiché (cache) n'est remplacé que par plus riche.
                         if (partial.isEmpty() || partial.size < existingEntries.size) continue
@@ -1010,6 +1158,11 @@ class MediaUniverseViewModel : ViewModel() {
             } finally {
                 // Jamais de publication partielle après la fin (ou l'échec) de la récolte.
                 progressivePublisher?.cancel()
+                if (pendingReload) {
+                    pendingReload = false
+                    // Après la fin de cette tâche (le finally s'exécute encore à l'intérieur).
+                    viewModelScope.launch { ensureCatalogLoaded(forceReload = false) }
+                }
             }
         }
     }
@@ -1253,7 +1406,9 @@ class MediaUniverseViewModel : ViewModel() {
             val chipLabel: String,
             val rank: Int,
             val items: MutableList<SearchResponse> = ArrayList(),
-            var isHorizontal: Boolean = definition.isHorizontalCards
+            var isHorizontal: Boolean = definition.isHorizontalCards,
+            /** 4.9.5 : nombre de vignettes « direct » (paysage) dans la rangée. */
+            var liveItems: Int = 0
         )
 
         val buckets = LinkedHashMap<String, BucketData>()
@@ -1651,7 +1806,18 @@ class MediaUniverseViewModel : ViewModel() {
             }
         }
 
-        for (entry in sourceFilteredEntries) {
+        // 4.9.5 : accueil, Films et Séries rangés par popularité (titres « de l'heure » d'abord,
+        // puis les plus récents) au lieu de l'ordre d'arrivée des extensions. Chaque rangée est
+        // remplie dans cet ordre, donc ses premières vignettes sont les plus en vogue.
+        val popularityOrdered = universeId in POPULARITY_SORTED_UNIVERSES && searchQuery.isBlank()
+        val orderedEntries = if (popularityOrdered) {
+            MissaTrending.sortByPopularity(sourceFilteredEntries) { it.primary }
+        } else {
+            sourceFilteredEntries
+        }
+
+        val seenTitlesByBucket = HashMap<String, HashSet<String>>()
+        for (entry in orderedEntries) {
             val entryUrl = entry.primary.url
             // DOC-LIVE-01: live channels & streams detected in plugin feeds (url, section, tags)
             // even when the plugin never stamped TvType.Live on the item.
@@ -1691,17 +1857,76 @@ class MediaUniverseViewModel : ViewModel() {
                         rank = cat.editorialRank
                     )
                 }
-                if (bucket.items.size < 40 && bucket.items.none { it.url == entry.primary.url }) {
+                // 4.9.5 (audit TV) : une même série n'apparaît qu'une fois par rangée (avant,
+                // « Billions » 6 fois de suite, un épisode par vignette).
+                val dupKey = if (popularityOrdered) MissaTrending.duplicateKey(entry.primary.name) else ""
+                val seen = if (dupKey.isNotEmpty()) seenTitlesByBucket.getOrPut(cat.id) { HashSet() } else null
+                var added = false
+                if (bucket.items.size < 40 && bucket.items.none { it.url == entry.primary.url } &&
+                    (seen == null || seen.add(dupKey))
+                ) {
                     bucket.items.add(entry.primary)
+                    added = true
                 }
                 if (definition.isHorizontalCards ||
                     cat == MissaCategory.HOME_LIVE ||
-                    cat == MissaCategory.DOCS_LIVE ||
-                    entryIsLive ||
-                    entry.effectiveType == TvType.Live
+                    cat == MissaCategory.DOCS_LIVE
                 ) {
                     bucket.isHorizontal = true
+                } else if (added && (entryIsLive || entry.effectiveType == TvType.Live)) {
+                    // 4.9.5 : avant, UN seul titre « direct » (mot « live » dans un titre, rubrique
+                    // « En direct », lien YouTube…) faisait passer TOUTE la rangée en paysage, et
+                    // les affiches de films y étaient recadrées. Décision à la majorité (plus bas).
+                    bucket.liveItems++
                 }
+            }
+        }
+
+        // 4.9.5 : une rangée ne passe en paysage que si la majorité de ses vignettes sont des
+        // directs (chaînes, flux) ; sinon les affiches restent en portrait.
+        for (bucket in buckets.values) {
+            if (!bucket.isHorizontal && bucket.items.isNotEmpty() && bucket.liveItems * 2 > bucket.items.size) {
+                bucket.isHorizontal = true
+            }
+        }
+
+        // 4.9.5 : « Tendances & Nouveautés » de l'accueil = vrais titres de l'heure (TMDB), du
+        // plus au moins populaire, complétés par les sorties de cette année et de l'an dernier.
+        // Avant : tout titre dont la rubrique contenait « top », « 2025 »… (un accueil en vrac).
+        if (universeId == "home" && searchQuery.isBlank()) {
+            val trendCat = MissaCategory.HOME_TRENDING
+            val picked = LinkedHashMap<String, SearchResponse>()
+            val videoEntries = orderedEntries.filter { e ->
+                e.effectiveType != TvType.Live && (e.universes.contains("films") || e.universes.contains("series"))
+            }
+            for (e in videoEntries) {
+                val rank = MissaTrending.rankOf(e.primary.name) ?: continue
+                if (rank < MissaTrending.TRENDING_RANK_LIMIT) {
+                    picked.putIfAbsent(MissaTrending.duplicateKey(e.primary.name).ifEmpty { e.primary.url }, e.primary)
+                }
+                if (picked.size >= 40) break
+            }
+            if (picked.size < 12) {
+                for (e in videoEntries) {
+                    if (picked.size >= 24) break
+                    if (MissaTrending.isRecent(e.primary) && !MissaTrending.isMostlyNonLatin(e.primary.name)) {
+                        picked.putIfAbsent(MissaTrending.duplicateKey(e.primary.name).ifEmpty { e.primary.url }, e.primary)
+                    }
+                }
+            }
+            if (picked.isEmpty()) {
+                buckets.remove(trendCat.id)
+            } else {
+                val bucket = buckets.getOrPut(trendCat.id) {
+                    BucketData(
+                        key = trendCat.id,
+                        rowTitle = resolveStr(ctx, trendCat.rowTitleRes, trendCat.id),
+                        chipLabel = resolveStr(ctx, trendCat.chipLabelRes, trendCat.id),
+                        rank = trendCat.editorialRank
+                    )
+                }
+                bucket.items.clear()
+                bucket.items.addAll(picked.values)
             }
         }
 
@@ -1921,13 +2146,27 @@ class MediaUniverseViewModel : ViewModel() {
                         )
                     }
                     else -> {
-                        val count = snapshot.entries.count { it.universes.contains(uni.id) }
+                        val pluginCount = snapshot.entries.count { it.universes.contains(uni.id) }
+                        // 4.9.5 : Docs & Live, Jeunesse et Podcasts viennent surtout de YouTube et
+                        // des flux RSS : leur carte n'avait jamais de nombre (tuile plus basse).
+                        val ownCount = when (uni.id) {
+                            "documentaries" -> runCatching { DirectDocsPlayerManager.allPresetVideos().size }.getOrDefault(0)
+                            "kids" -> runCatching { DirectKidsPlayerManager.allPresetVideos().size }.getOrDefault(0)
+                            "podcasts" -> runCatching { DirectPodcastPlayerManager.allPresetShows().size }.getOrDefault(0)
+                            else -> 0
+                        }
+                        val count = pluginCount + ownCount
+                        val unitPlural = when (uni.id) {
+                            "documentaries", "kids" -> R.plurals.missa_videos_count
+                            "podcasts" -> R.plurals.missa_shows_count
+                            else -> R.plurals.missa_titles_count
+                        }
                         // AUDIT H10 : même règle que la carte Radio, voir plus haut (« 1 992+ titres »).
                         val badge = when {
                             count <= 0 -> null
-                            snapshot.isLoading ->
+                            snapshot.isLoading && unitPlural == R.plurals.missa_titles_count ->
                                 ctx?.resources?.getQuantityString(R.plurals.missa_titles_count_partial, count, count)
-                            else -> ctx?.resources?.getQuantityString(R.plurals.missa_titles_count, count, count)
+                            else -> ctx?.resources?.getQuantityString(unitPlural, count, count)
                         }
                         UniverseHubCardItem(
                             definition = uni,
@@ -2167,8 +2406,15 @@ class MediaUniverseViewModel : ViewModel() {
         ) {
             frozenKeys.mapNotNull { byKey[it] }
         } else {
+            // 4.9.5 : le grand bandeau présente d'abord les titres de l'heure (TMDB).
+            val heroRank = eligible.associate { e ->
+                e.dedupKey to (MissaTrending.rankOf(e.primary.name) ?: Int.MAX_VALUE)
+            }
             val ranked = eligible.sortedWith(
-                compareByDescending<UnifiedCatalogEntry> { !it.primary.posterUrl.isNullOrBlank() }
+                compareBy<UnifiedCatalogEntry> { heroRank[it.dedupKey] ?: Int.MAX_VALUE }
+                    // Audit TV : pas de titre en arabe/chinois/coréen en tête du bandeau.
+                    .thenBy { MissaTrending.isMostlyNonLatin(it.primary.name) }
+                    .thenByDescending { !it.primary.posterUrl.isNullOrBlank() }
                     .thenByDescending { it.details != null }
                     .thenByDescending { !it.details?.backgroundPosterUrl.isNullOrBlank() }
                     .thenByDescending { it.sources.size }
@@ -2195,7 +2441,7 @@ class MediaUniverseViewModel : ViewModel() {
                 details = details,
                 allSources = entry.sources,
                 eyebrow = eyebrowText,
-                plot = details?.plot?.takeIf { it.isNotBlank() }
+                plot = MissaTrending.cleanPlot(details?.plot)?.takeIf { it.isNotBlank() }
                     ?: entry.sectionHints.take(2).joinToString(" • ").ifBlank { null },
                 yearText = details?.year?.toString(),
                 durationText = durationFormatted,
@@ -2250,9 +2496,14 @@ class MediaUniverseViewModel : ViewModel() {
     }
 
     private fun computeProviderSignature(): String {
+        // Triée : les extensions se chargent par lots, dans un ordre qui varie. Sans tri, la même
+        // liste donnait une signature différente et relançait toute la récolte (rapport 4.9.5 :
+        // catalogue rechargé à chaque retour à l'accueil, chargements qui se chevauchent).
         val base = apis.withLock {
             apis.filter { !it.supportedTypes.all { t -> t == TvType.NSFW } }
-                .joinToString("|") { "${it.name}:${it.lang}:${it.hasMainPage}" }
+                .map { "${it.name}:${it.lang}:${it.hasMainPage}" }
+                .sorted()
+                .joinToString("|")
         }
         // EXT-GROUPS : un changement de groupe doit relancer la moisson
         return "$base#${MissaExtensionGroups.signature()}"
@@ -2347,7 +2598,7 @@ class MediaUniverseViewModel : ViewModel() {
                 }
                 // The permit block must evaluate to the item list: a trailing statement here
                 // silently turns the whole block into Unit and breaks awaitAll().flatten().
-                val items: List<RawHarvestedItem> = semaphore.withPermit {
+                suspend fun fetch(): List<RawHarvestedItem> = semaphore.withPermit {
                     withTimeoutOrNull(PROVIDER_MAINPAGE_TIMEOUT_MS) {
                         try {
                             val repository = APIRepository(api)
@@ -2385,6 +2636,32 @@ class MediaUniverseViewModel : ViewModel() {
                         }
                     }.orEmpty()
                 }
+
+                // 4.9.5 : jamais de requête écran éteint (Android coupe alors le réseau de
+                // l'application et toutes les extensions échouaient). On attend le retour à
+                // l'écran ; une extension qui a échoué pendant une mise en veille ou sans réseau
+                // est réessayée une fois. Seuls les échecs « propres » la mettent de côté.
+                MissaAppState.awaitForegroundAndNetwork(ctx)
+                var items: List<RawHarvestedItem> = emptyList()
+                for (attempt in 0..1) {
+                    val epoch = MissaAppState.backgroundEpoch
+                    items = fetch()
+                    if (items.isNotEmpty()) {
+                        MissaMainPageHealth.recordSuccess(api.name)
+                        break
+                    }
+                    val disturbed = epoch != MissaAppState.backgroundEpoch ||
+                        !MissaAppState.isForeground ||
+                        !MissaAppState.hasUsableNetwork(ctx)
+                    if (!disturbed) {
+                        MissaMainPageHealth.recordFailure(api.name)
+                        break
+                    }
+                    if (attempt == 0) {
+                        Log.i(TAG, "Provider '${api.name}' failed while hidden or offline: retry when back")
+                        MissaAppState.awaitForegroundAndNetwork(ctx)
+                    }
+                }
                 // A provider that resolves but returns nothing is the most common silent
                 // failure: site moved, selector broke, geo-block, or the 14s timeout hit.
                 if (items.isEmpty()) {
@@ -2421,7 +2698,11 @@ class MediaUniverseViewModel : ViewModel() {
         entries: List<UnifiedCatalogEntry>,
         maxHero: Int = MAX_HERO_ENRICH,
         maxClassifier: Int = MAX_CLASSIFIER_ENRICH
-    ): List<UnifiedCatalogEntry> = coroutineScope {
+    ): List<UnifiedCatalogEntry> = withContext(Dispatchers.Default) {
+        // ANR 4.9.5 (box S96 Mini) : ce travail tournait sur le fil de l'interface (la tâche du
+        // catalogue est lancée dans viewModelScope, donc sur le fil principal). Le tri ci-dessous
+        // y prenait plusieurs secondes : « l'application ne répond pas ». Il tourne maintenant
+        // sur un fil de calcul.
         val apisByName = apis.withLock { apis.associateBy { it.name } }
         val ctx = context
         // DATA-01 : fiche déjà lue lors d'une ouverture précédente (version légère gardée).
@@ -2432,36 +2713,41 @@ class MediaUniverseViewModel : ViewModel() {
             .filter { it.details == null && !it.primary.posterUrl.isNullOrBlank() }
             .take(maxHero)
 
+        val heroKeys = heroTargets.mapTo(HashSet()) { it.dedupKey }
         val classifierTargets = entries
             .filter { entry ->
                 val sec = entry.sectionHints.joinToString(" ")
                 val curType = entry.effectiveType ?: entry.primary.type
                 val url = entry.primary.url
                 entry.details == null &&
-                    entry !in heroTargets &&
+                    entry.dedupKey !in heroKeys &&
                     memoFor(entry) == null &&
                     (MediaUniverseClassifier.shouldLoadDetails("shorts", curType, entry.primary.name, sec, url) ||
                         MediaUniverseClassifier.shouldLoadDetails("kids", curType, entry.primary.name, sec, url) ||
                         MediaUniverseClassifier.shouldLoadDetails("documentaries", curType, entry.primary.name, sec, url) ||
                         MediaUniverseClassifier.shouldLoadDetails("disambiguate", curType, entry.primary.name, sec, url))
             }
-            .sortedByDescending { entry ->
+            // Priorité calculée UNE fois par titre (sortedByDescending la recalculait à chaque
+            // comparaison du tri : des milliers de recherches par expressions régulières).
+            .map { entry ->
                 val sec = entry.sectionHints.joinToString(" ")
                 val url = entry.primary.url
-                maxOf(
+                entry to maxOf(
                     MediaUniverseClassifier.detailPriority("shorts", entry.primary.name, sec, url),
                     MediaUniverseClassifier.detailPriority("kids", entry.primary.name, sec, url),
                     MediaUniverseClassifier.detailPriority("documentaries", entry.primary.name, sec, url),
                     MediaUniverseClassifier.detailPriority("disambiguate", entry.primary.name, sec, url)
                 )
             }
+            .sortedByDescending { it.second }
             .take(maxClassifier)
+            .map { it.first }
 
         val toFetch = (heroTargets + classifierTargets).distinctBy { it.dedupKey }
         val hasMemo = entries.any { it.details == null && memoFor(it) != null }
         if (toFetch.isEmpty() && !hasMemo) {
             Log.d(TAG, "Enrichment skipped: nothing needs details (${entries.size} entries)")
-            return@coroutineScope entries
+            return@withContext entries
         }
         val enrichOk = AtomicInteger(0)
         val enrichFail = AtomicInteger(0)

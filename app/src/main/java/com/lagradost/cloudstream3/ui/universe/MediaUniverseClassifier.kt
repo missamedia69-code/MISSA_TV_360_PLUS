@@ -1126,7 +1126,13 @@ internal object MediaUniverseClassifier {
             }
 
             "sports" -> {
-                if (containsAny(text, "foot", "soccer", "ligue", "champions", "ucl", "uefa", "fifa", "caf", "afcon", "premier league", "laliga", "la liga", "serie a", "bundesliga", "eredivisie", "botola", "coupe", "world cup", "euro 20", "can ")) {
+                // 4.9.5 : « Football » des sites américains = football américain (NFL, NCAA,
+                // Michigan vs Ohio State…), pas du foot. Il va avec les autres sports.
+                val americanFootball = containsAny(
+                    text, "nfl", "ncaa", "college football", "american football", "football américain",
+                    "football americain", "cfb", "super bowl", "wolverines", "buckeyes", "crimson tide"
+                )
+                if (!americanFootball && containsAny(text, "foot", "soccer", "ligue", "champions", "ucl", "uefa", "fifa", "caf", "afcon", "premier league", "laliga", "la liga", "serie a", "bundesliga", "eredivisie", "botola", "coupe", "world cup", "euro 20", "can ")) {
                     categories.add(MissaCategory.SPORTS_FOOTBALL)
                 }
                 if (containsAny(text, "basket", "nba", "wnba", "euroleague", "euroligue", "fiba")) {
@@ -1135,7 +1141,7 @@ internal object MediaUniverseClassifier {
                 if (containsAny(text, "ufc", "mma", "bellator", "pfl", "boxe", "boxing", "kickboxing", "wwe", "aew", "catch", "judo", "combat")) {
                     categories.add(MissaCategory.SPORTS_COMBAT)
                 }
-                if (containsAny(text, "f1", "formula", "formule", "grand prix", "motogp", "wrc", "rally", "auto", "tennis", "atp", "wta", "roland", "wimbledon", "rugby", "top 14", "six nations", "cyclisme", "tour de france", "nfl", "nhl", "golf")) {
+                if (americanFootball || containsAny(text, "f1", "formula", "formule", "grand prix", "motogp", "wrc", "rally", "auto", "tennis", "atp", "wta", "roland", "wimbledon", "rugby", "top 14", "six nations", "cyclisme", "tour de france", "nfl", "nhl", "golf")) {
                     categories.add(MissaCategory.SPORTS_MOTORS)
                 }
                 categories.add(MissaCategory.SPORTS_ALL)

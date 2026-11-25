@@ -26,6 +26,11 @@ on:
         description: 'Nouveautés affichées dans la fenêtre de mise à jour (séparez les points par ; )'
         required: false
         default: ''
+      test:
+        description: 'APK de test seulement : construit et signé, mis à une adresse privée, sans changer le site ni les mises à jour'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -167,10 +172,30 @@ jobs:
           } > notes.md
           cat notes.md
 
+      # Mode test : l'APK complet est mis à une adresse privée (nom aléatoire) pour être essayé
+      # avant publication. Le site, la fiche version.json et GitHub Releases ne changent pas.
+      - name: APK de test (adresse privée)
+        if: github.event.inputs.test == 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          RAND=$(openssl rand -hex 8)
+          FILE="app/test/MISSA-TV-360-PLUS-$VERSION-test-$RAND.apk"
+          npx --yes wrangler@3 r2 object put "missatv-jeux/$FILE" --file "$APK_NAME" \
+            --content-type application/vnd.android.package-archive
+          echo "APK de test : https://missatv.pages.dev/jeux/$FILE"
+          echo "### APK de test (non publié) : https://missatv.pages.dev/jeux/$FILE" >> "$GITHUB_STEP_SUMMARY"
+
       # Le site sert l'APK (bouton « Télécharger », /api/dl) et la mise à jour intégrée
       # (/api/version) depuis le stockage Cloudflare R2 : rien ne dépend du dépôt GitHub, qui
       # peut être privé. Adresse propre à chaque version (pas de vieux fichier en cache).
       - name: Mettre l'APK sur le site (Cloudflare R2)
+        if: github.event.inputs.test != 'true'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -241,6 +266,7 @@ jobs:
           echo "### APK en ligne sur le site : https://missatv.pages.dev/jeux/$FILE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publier la version
+        if: github.event.inputs.test != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -252,6 +278,7 @@ jobs:
           body_path: notes.md
 
       - name: Retirer les anciennes versions de l'application
+        if: github.event.inputs.test != 'true'
         # Une seule version de l'application en ligne : la nouvelle. Les autres publications
         # (ROMs des jeux, étiquettes qui ne commencent pas par « v » + chiffre) ne sont pas touchées.
         shell: bash

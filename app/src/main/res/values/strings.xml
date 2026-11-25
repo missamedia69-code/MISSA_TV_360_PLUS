@@ -220,6 +220,7 @@
     <string name="app_language">App Language</string>
     <string name="no_chromecast_support_toast">This provider has no Chromecast support</string>
     <string name="no_links_found_toast">No Links Found</string>
+    <string name="missa_playback_failed">Playback failed: the source is not responding correctly. Try again later or pick another source.</string>
     <string name="copy_link_toast">Link copied to clipboard</string>
     <string name="play_episode_toast">Play Episode</string>
     <string name="subs_default_reset_toast">Reset to default value</string>
@@ -1487,6 +1488,7 @@ Source: %6$s</string>
     <string name="neogeo_load_error">The game could not start. Check that the Neo Geo BIOS (%1$s) and the game file are complete, then try again.</string>
     <string name="neogeo_gl_error">This device\'s graphics chip is not compatible with the Neo Geo engine.</string>
     <string name="neogeo_generic_error">The game stopped unexpectedly (code %1$d).</string>
+    <string name="neogeo_launch_timeout">The game does not start on this device. Close and launch it again; if the problem persists, restart the device.</string>
     <string name="neogeo_resume">Resume</string>
     <string name="neogeo_restart">Restart the game</string>
     <string name="neogeo_controls">Controls</string>
@@ -1658,4 +1660,51 @@ Engine: %5$s (%6$s)</string>
         <item quantity="other">%d games · Neo Geo</item>
     </plurals>
     <string name="missa_official_site">Official website</string>
+    <string name="missa_result_timeout">This title is not responding. Try again, or search for it in your other extensions.</string>
+    <string name="missa_my_list">My list</string>
+    <string name="missa_sports_schedule_title">Match schedule</string>
+    <string name="missa_sports_schedule_entry">Match schedule</string>
+    <string name="missa_sports_schedule_entry_live">Matches · %d live</string>
+    <string name="missa_sports_refresh">Refresh schedule</string>
+    <string name="missa_sports_featured">Featured</string>
+    <string name="missa_sports_tab_all">All sports</string>
+    <string name="missa_sports_tab_football">Football</string>
+    <string name="missa_sports_tab_basket">Basketball</string>
+    <string name="missa_sports_tab_combat">Combat</string>
+    <string name="missa_sports_tab_f1">Formula 1</string>
+    <string name="missa_sports_filter_all">All (%d)</string>
+    <string name="missa_sports_filter_live">Live (%d)</string>
+    <string name="missa_sports_filter_upcoming">Upcoming (%d)</string>
+    <string name="missa_sports_filter_finished">Finished (%d)</string>
+    <string name="missa_sports_live">LIVE</string>
+    <string name="missa_sports_live_clock">LIVE · %s</string>
+    <string name="missa_sports_in_hours">In %1$d h %2$02d</string>
+    <string name="missa_sports_in_minutes">In %d min</string>
+    <string name="missa_sports_soon">Starting soon</string>
+    <string name="missa_sports_finished">Finished</string>
+    <string name="missa_sports_today">Today</string>
+    <string name="missa_sports_tomorrow">Tomorrow</string>
+    <string name="missa_sports_yesterday">Yesterday</string>
+    <string name="missa_sports_loading">Loading the schedule…</string>
+    <string name="missa_sports_empty">No match for this selection.</string>
+    <string name="missa_sports_error">Schedule unavailable right now. Check your connection, then refresh.</string>
+    <string name="missa_sports_no_stream_title">No stream yet</string>
+    <string name="missa_sports_no_stream">No extension offers “%s” yet. Links often appear shortly before kick-off.</string>
+    <string name="missa_sports_search">Search</string>
+    <string name="missa_sports_choose_stream">Choose a stream</string>
+    <plurals name="missa_videos_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <plurals name="missa_shows_count">
+        <item quantity="one">%d show</item>
+        <item quantity="other">%d shows</item>
+    </plurals>
+    <string name="missa_sports_all_streams">All streams</string>
+    <string name="missa_sports_watch">▶ Watch</string>
+    <string name="missa_sports_watch_n">▶ Watch · %d links</string>
+    <string name="missa_sports_no_link">Link soon</string>
+    <string name="missa_sports_filter_streams">With link (%d)</string>
+    <string name="missa_sports_possible_streams">Possible streams</string>
+    <string name="missa_sports_hold_hint">Long press: choose another link</string>
 </resources>

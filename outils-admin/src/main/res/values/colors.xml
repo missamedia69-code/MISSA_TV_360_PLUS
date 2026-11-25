@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="admin_bg">#111111</color>
+    <color name="admin_surface">#191B22</color>
+    <color name="admin_surface_high">#22252E</color>
+    <color name="admin_stroke">#24FFFFFF</color>
+    <color name="admin_text">#E9EAEE</color>
+    <color name="admin_text_dim">#9BA0A4</color>
+    <color name="admin_accent">#F5BB00</color>
+    <color name="admin_green">#48E484</color>
+    <color name="admin_blue">#4EA8F5</color>
+    <color name="admin_red">#F25C5C</color>
+    <color name="admin_purple">#B48CF2</color>
+</resources>

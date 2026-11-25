@@ -28,6 +28,7 @@ import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.Contract
 import java.util.concurrent.ConcurrentHashMap
 
@@ -180,6 +181,9 @@ data class VideoLive<T>(
 class PlayerGeneratorViewModel : ViewModel() {
     companion object {
         const val TAG = "PlayViewGen"
+
+        /** Délai maximal de la recherche des liens d'une vidéo. */
+        private const val LINK_SEARCH_TIMEOUT_MS = 45_000L
     }
 
     @Volatile
@@ -415,23 +419,32 @@ class PlayerGeneratorViewModel : ViewModel() {
         currentJob = viewModelScope.launchSafe {
             // Load more data
             val loadingState = safeApiCall {
-                generator?.generateLinks(
-                    sourceTypes = sourceTypes,
-                    clearCache = forceClearCache,
-                    callback = { link ->
-                        if (isActive)
-                            modifyState {
-                                add(link)
-                            }
-                    },
-                    isCasting = false,
-                    offset = index,
-                    subtitleCallback = { link ->
-                        if (isActive && isValidSubtitle(link))
-                            modifyState {
-                                add(link)
-                            }
-                    })
+                // Recherche des liens limitée dans le temps : une source qui ne répond jamais
+                // laissait le lecteur charger sans fin, sans message (rapport 4.9.5). Passé le
+                // délai, on garde les liens déjà trouvés ; s'il n'y en a aucun, échec affiché.
+                val finished = withTimeoutOrNull(LINK_SEARCH_TIMEOUT_MS) {
+                    generator?.generateLinks(
+                        sourceTypes = sourceTypes,
+                        clearCache = forceClearCache,
+                        callback = { link ->
+                            if (isActive)
+                                modifyState {
+                                    add(link)
+                                }
+                        },
+                        isCasting = false,
+                        offset = index,
+                        subtitleCallback = { link ->
+                            if (isActive && isValidSubtitle(link))
+                                modifyState {
+                                    add(link)
+                                }
+                        })
+                    true
+                }
+                if (finished == null && state.links.isEmpty()) {
+                    throw java.util.concurrent.TimeoutException("Aucun lien trouvé à temps")
+                }
                 Unit
             }
 

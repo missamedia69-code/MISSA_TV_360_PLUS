@@ -627,8 +627,10 @@ class PlayerView @JvmOverloads constructor(
                 showToast(message, Toast.LENGTH_SHORT)
                 callbacks?.nextMirror()
             } else {
+                // Un lien a bien été trouvé, c'est sa lecture qui échoue : « Aucun lien trouvé »
+                // était faux (rapport 4.9.5, chaînes en direct).
                 showToast(
-                    context.getString(R.string.no_links_found_toast) + "\n" + message,
+                    context.getString(R.string.missa_playback_failed) + "\n" + message,
                     Toast.LENGTH_LONG
                 )
                 (context as? FragmentActivity)?.popCurrentPage()

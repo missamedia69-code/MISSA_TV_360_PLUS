@@ -740,12 +740,14 @@ constructor(
 
     @JsonIgnore
     fun getAllHeaders(): Map<String, String> {
-        if (referer.isBlank()) {
-            return headers
+        val all = if (referer.isBlank()) {
+            headers
         } else if (headers.keys.none { it.equals("referer", ignoreCase = true) }) {
-            return headers + mapOf("referer" to referer)
+            headers + mapOf("referer" to referer)
+        } else {
+            headers
         }
-        return headers
+        return cleanHttpHeaders(all)
     }
 
     @Suppress("DEPRECATION")
@@ -1469,4 +1471,17 @@ abstract class ExtractorApi {
     open fun getExtractorUrl(id: String): String {
         return id
     }
+}
+
+/**
+ * MISSA 4.9.5 : retire des en-têtes HTTP les caractères que la bibliothèque réseau refuse
+ * (caractères invisibles U+2060, U+200D, U+3164… glissés par certaines extensions dans le
+ * « Referer »). Avant, la requête entière était rejetée : « Unexpected char 0x2060 ».
+ */
+fun cleanHttpHeaderValue(value: String): String =
+    value.filter { it == '\t' || it in '\u0020'..'\u007e' }.trim()
+
+fun cleanHttpHeaders(headers: Map<String, String>): Map<String, String> {
+    if (headers.values.all { v -> v.all { it == '\t' || it in '\u0020'..'\u007e' } }) return headers
+    return headers.mapValues { (_, v) -> cleanHttpHeaderValue(v) }
 }

@@ -67,3 +67,13 @@ sont gardées : elles peuvent n'être accessibles que depuis leur pays.
 Le 24/11/2026, le bloc FR « pjoejspro.top » (278 chaînes) a été retiré : chaînes payantes
 rediffusées sans autorisation, depuis un compte IPTV personnel dont l'identifiant figurait
 dans chaque adresse.
+
+## Ajout du 24/11/2026 (2) : chaînes africaines
+
+168 flux africains absents de la liste (base publique iptv-org, toute l'Afrique et Haïti) ont
+été testés ; 25 répondaient. 22 ont été ajoutés, notamment TVC Bénin, Speedline TV (Bénin),
+Le Monde en 24h (RDC), QTV (Gambie), TVM (Mozambique), Rwanda TV, SABC News (Afrique du Sud),
+Bukedde TV 2 et KTV (Ouganda). Écartés : les flux qui exigent de se faire passer pour le site
+de la chaîne, ceux servis depuis une simple adresse IP ou un hébergeur intermédiaire, et les
+chaînes payantes. Les sites de Vox Africa, Africable, Canal 2, Équinoxe et Vision 4 ne
+publient pas d'adresse de flux utilisable.

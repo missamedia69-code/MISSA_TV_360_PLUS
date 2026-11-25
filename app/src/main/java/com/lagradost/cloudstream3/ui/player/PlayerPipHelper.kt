@@ -17,7 +17,6 @@ import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
-import com.lagradost.cloudstream3.mvvm.safe
 import kotlin.math.roundToInt
 
 object PlayerPipHelper {
@@ -122,6 +121,19 @@ object PlayerPipHelper {
         }
 
         if(activity == null) return
+        // Box TV sans image dans l'image : setPictureInPictureParams lève une exception à chaque
+        // lecture / pause (19 fois en 25 min sur une S96 Mini, avec un gel de 1,3 s à
+        // l'ouverture du lecteur). Rien à régler sur ces appareils.
+        val pipFeature = runCatching {
+            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        }.getOrDefault(false)
+        // 4.9.5 (audit TV) : certains téléviseurs annoncent l'image dans l'image sans la gérer
+        // (exception à chaque ouverture et fermeture du lecteur). Après un premier refus, on
+        // n'essaie plus jusqu'au prochain démarrage de l'application.
+        if (!pipFeature || pipRefusedByDevice) {
+            CommonActivity.isPipDesired = false
+            return
+        }
 
         val actions: ArrayList<RemoteAction> = ArrayList()
         actions.add(
@@ -182,7 +194,7 @@ object PlayerPipHelper {
                 Rational((it * ratioAccuracy).roundToInt(), ratioAccuracy)
             }
 
-        safe {
+        try {
             activity.setPictureInPictureParams(
                 PictureInPictureParams.Builder()
                     .apply {
@@ -199,7 +211,15 @@ object PlayerPipHelper {
                     .setActions(actions)
                     .build()
             )
+        } catch (e: IllegalStateException) {
+            // « Device doesn't support picture-in-picture mode » : on retient le refus.
+            pipRefusedByDevice = true
+            CommonActivity.isPipDesired = false
+        } catch (t: Throwable) {
+            logError(t)
         }
     }
 
+    @Volatile
+    private var pipRefusedByDevice = false
 }

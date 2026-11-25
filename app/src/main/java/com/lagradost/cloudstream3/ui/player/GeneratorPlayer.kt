@@ -656,7 +656,10 @@ class GeneratorPlayer : FullScreenPlayer() {
                 (if (sameEpisode) currentSelectedSubtitles else null) ?: getAutoSelectSubtitle(
                     subtitles, settings = true, downloads = true
                 ),
-                preview = true
+                // 4.9.5 : pas d'aperçus de navigation sur une chaîne en direct. Le générateur
+                // interrogeait le même flux en même temps que le lecteur (DamiTV, Indo IPTV) et
+                // échouait à chaque fois (setDataSource failed, index hors limites).
+                preview = !isLiveContent()
             )
         }
 
@@ -1968,6 +1971,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         val hiddenLinks = viewModel.state.sortLinks(currentQualityProfile).count { !it.shouldUseLink }
 
         context?.let { ctx ->
+            if (viewModel.state.erroredLinks.isNotEmpty()) {
+                // Des liens existaient mais aucun n'a pu être lu : pas « Aucun lien trouvé ».
+                showToast(R.string.missa_playback_failed, Toast.LENGTH_LONG)
+            } else
             // Display that there are hidden links to the user.
             if (hiddenLinks > 0) {
                 val noLinksString = ctx.getString(R.string.no_links_found_toast)
@@ -2122,6 +2129,12 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     var maxEpisodeSet: Int? = null
     var hasRequestedStamps: Boolean = false
+
+    /** Chaîne TV ou autre flux en direct (pas de durée, pas d'aperçus, pas de reprise). */
+    private fun isLiveContent(): Boolean =
+        (currentMeta as? ResultEpisode)?.tvType?.isLiveStream() == true ||
+            viewModel.generator is com.lagradost.cloudstream3.ui.universe.LiveChannelGenerator
+
     override fun playerPositionChanged(position: Long, duration: Long) {
         // MISSA : la vidéo avance, l'extension a fourni un lien lisible.
         if (!successRecorded && position > 0L) {

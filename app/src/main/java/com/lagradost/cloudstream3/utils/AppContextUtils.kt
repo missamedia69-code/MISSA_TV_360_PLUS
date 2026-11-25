@@ -321,6 +321,10 @@ object AppContextUtils {
     @WorkerThread
     suspend fun Context.addProgramsToContinueWatching(data: List<DataStoreHelper.ResumeWatchingResult>) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        // 4.9.5 : la rangée « À suivre » d'Android TV n'existe que sur les téléviseurs et box.
+        // Sur téléphone, la requête échouait à chaque démarrage (« Failed to find provider
+        // info for android.media.tv »).
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) return
         val context = this
         continueWatchingLock.withLock {
             // A way to get all last watched timestamps
@@ -827,10 +831,21 @@ object AppContextUtils {
         return currentAudioFocusChangeListener
     }
 
+    /** Résultat mémorisé pour la session : la vérification est coûteuse (4.9.5). */
+    @Volatile
+    private var castApiAvailableCache: Boolean? = null
+
     fun Context.isCastApiAvailable(): Boolean {
+        castApiAvailableCache?.let { return it }
         val isCastApiAvailable =
             GoogleApiAvailability.getInstance()
                 .isGooglePlayServicesAvailable(applicationContext) == ConnectionResult.SUCCESS
+        // 4.9.5 (audit TV) : sans services Google (beaucoup de téléviseurs), Chromecast était
+        // quand même initialisé à chaque ouverture du lecteur (exception à chaque fois).
+        if (!isCastApiAvailable) {
+            castApiAvailableCache = false
+            return false
+        }
 
         try {
             applicationContext?.let {
@@ -839,11 +854,12 @@ object AppContextUtils {
             }
         } catch (e: Exception) {
             println(e)
-            // Track non-fatal
+            // Track non-fatal (pas mémorisé : l'initialisation peut simplement ne pas être finie)
             return false
         }
 
-        return isCastApiAvailable
+        castApiAvailableCache = true
+        return true
     }
 
     fun Context.isConnectedToChromecast(): Boolean {

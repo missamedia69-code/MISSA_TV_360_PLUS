@@ -580,6 +580,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
     private val universeButtonByDestId = LinkedHashMap<Int, MaterialButton>()
     private var activeTopUniverseButton: MaterialButton? = null
+    private var topBarEntryGuardInstalled = false
     private var mobileBrandCollapsed = false
 
     fun navigateToUniverseWithParentalGuard(definition: UniverseDefinition) {
@@ -588,8 +589,20 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     /** Keeps mobile brand header height stable during vertical scroll so Hero banner never jumps or stalls (NAV-05). */
+    /**
+     * 4.9.5 : menu principal en colonne à gauche au lieu de la barre du bas — téléphone à
+     * l'horizontale (moins de 480 dp de haut) ou écran très large (grande tablette).
+     */
+    fun useSideRail(): Boolean {
+        if (isLayout(TV or EMULATOR)) return false
+        val cfg = resources.configuration
+        val landscapeCompact = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenHeightDp in 1 until 480
+        return landscapeCompact || cfg.screenWidthDp >= 840
+    }
+
     fun onMissaContentScrolled(dy: Int, atTop: Boolean) {
         if (isLayout(TV or EMULATOR)) return
+        if (useSideRail()) return
         val brandRow = binding?.missaMobileBrandRow ?: return
         if (mobileBrandCollapsed) {
             mobileBrandCollapsed = false
@@ -620,7 +633,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         if (navController.currentDestination?.id == destinationId) return
         mobileBrandCollapsed = false
         if (!isLayout(TV or EMULATOR)) {
-            binding?.missaMobileBrandRow?.isVisible =
+            binding?.missaMobileBrandRow?.isVisible = !useSideRail() &&
                 universeNavigationEntries.any { it.destinationId == destinationId }
         }
         val isHomeReset = destinationId == R.id.navigation_home
@@ -981,6 +994,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 isFocusableInTouchMode = false
                 if (isTvMode) {
                     setOnFocusChangeListener { v, hasFocus ->
+                        // 4.9.5 (audit TV) : style recalculé à chaque entrée ET sortie du
+                        // curseur (sinon un onglet restait surligné après son passage).
+                        (v as? MaterialButton)?.let { MissaUiFactory.stylePillSelection(it, it.isSelected, hasFocus) }
                         if (hasFocus) centerPillInStrip(topScroll, v)
                     }
                     setOnKeyListener { v, keyCode, event ->
@@ -1035,6 +1051,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     setPadding(0, 0, 0, 0)
                     isFocusable = true
                     isFocusableInTouchMode = false
+                    setOnFocusChangeListener { v, hasFocus ->
+                        (v as? MaterialButton)?.let { MissaUiFactory.stylePillSelection(it, it.isSelected, hasFocus) }
+                    }
                     setOnKeyListener { v, keyCode, event ->
                         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
                             focusCurrentDestinationContent(v)
@@ -1046,6 +1065,24 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 utilityContainer.addView(utilBtn)
                 allTopButtons.add(utilBtn)
             }
+        }
+
+        // 4.9.5 (audit TV) : en remontant du contenu vers la barre, le curseur tombait sur
+        // l'onglet le plus proche (et l'onglet actif sortait de l'écran). Il arrive maintenant
+        // toujours sur l'onglet actif ; ensuite Gauche/Droite parcourent les onglets.
+        if (isTvMode && !topBarEntryGuardInstalled) {
+            val shell = binding?.missaTopShell
+            binding?.root?.viewTreeObserver?.addOnGlobalFocusChangeListener { oldFocus, newFocus ->
+                if (shell == null || newFocus == null || oldFocus == null) return@addOnGlobalFocusChangeListener
+                if (newFocus.tag != "missa_pill") return@addOnGlobalFocusChangeListener
+                if (isViewDescendantOf(oldFocus, shell)) return@addOnGlobalFocusChangeListener
+                if (!isViewDescendantOf(newFocus, shell)) return@addOnGlobalFocusChangeListener
+                val active = activeTopUniverseButton ?: return@addOnGlobalFocusChangeListener
+                if (active !== newFocus && active.isShown && active.tag == "missa_pill") {
+                    newFocus.post { active.requestFocus() }
+                }
+            }
+            topBarEntryGuardInstalled = true
         }
 
         if (isTvMode) {
@@ -1225,6 +1262,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             R.id.navigation_settings_extensions,
             R.id.navigation_settings_plugins,
             R.id.navigation_test_providers -> R.id.navigation_settings
+            R.id.navigation_sports_streams -> R.id.navigation_universe_sports
             else -> R.id.navigation_home
         }
     }
@@ -1297,7 +1335,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 R.id.navigation_player
             ).contains(destination.id)
 
-        val isUniverseDestination = universeNavigationEntries.any { it.destinationId == destination.id }
+        // 4.9.5 : « Toutes les diffusions » de Sports garde la barre des univers.
+        val isUniverseDestination = universeNavigationEntries.any { it.destinationId == destination.id } ||
+            destination.id == R.id.navigation_sports_streams
 
         val isNavVisible = isUniverseDestination || listOf(
             R.id.navigation_search,
@@ -1328,19 +1368,42 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 navView.isVisible = false
                 missaTopShell.isVisible = isNavVisible
                 tvTopNavigation.isVisible = isNavVisible
+            } else if (useSideRail()) {
+                // 4.9.5 : téléphone à l'horizontale (peu de hauteur) ou grande tablette : le menu
+                // principal passe en colonne à gauche et le logo est masqué, pour laisser la
+                // hauteur au contenu (avant : barre du bas + logo + univers = presque tout l'écran).
+                navView.isVisible = false
+                navRailView.isVisible = isNavVisible
+                missaTopShell.isVisible = isUniverseDestination
+                tvTopNavigation.isVisible = isUniverseDestination
+                missaMobileBrandRow.isVisible = false
+                if (isUniverseDestination) {
+                    navRailView.menu.findItem(R.id.navigation_home)?.isChecked = true
+                }
             } else {
                 // Mobile: native bottom bar for main sections + top universe strip on universe pages
                 navView.isVisible = isNavVisible
+                if (!mobileBrandCollapsed) missaMobileBrandRow.isVisible = true
                 missaTopShell.isVisible = isUniverseDestination
                 tvTopNavigation.isVisible = isUniverseDestination
                 if (isUniverseDestination) {
                     navView.menu.findItem(R.id.navigation_home)?.isChecked = true
                 }
             }
+            // Contenu, barre des univers et mini-lecteur décalés de la largeur de la colonne.
+            val railOffset = if (navRailView.isVisible) resources.getDimensionPixelSize(R.dimen.nav_rail_view_width) else 0
+            for (v in listOf(missaTopShell, missaRadioMiniPlayer, castMiniControllerHolder)) {
+                (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    if (lp.marginStart != railOffset) {
+                        lp.marginStart = railOffset
+                        v.layoutParams = lp
+                    }
+                }
+            }
             navHostFragment.apply {
                 layoutParams =
                     (navHostFragment.layoutParams as ViewGroup.MarginLayoutParams).apply {
-                        marginStart = 0
+                        marginStart = railOffset
                         marginEnd = 0
                     }
             }
@@ -1535,6 +1598,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             val currentFragment = navHost?.childFragmentManager?.primaryNavigationFragment
             if (currentFragment is MediaUniverseFragment && currentFragment.triggerVoiceOrTextSearch()) {
                 return true
+            }
+            // 4.9.5 (audit TV) : ailleurs, la touche Recherche ne faisait rien. Elle ouvre
+            // maintenant l'écran de recherche.
+            val navController = navHost?.navController
+            if (navController != null && navController.currentDestination?.id != R.id.navigation_search &&
+                navController.currentDestination?.id != R.id.navigation_player
+            ) {
+                val opened = runCatching { navigateTopLevelDestination(navController, R.id.navigation_search) }.isSuccess
+                if (opened) return true
             }
         }
         return CommonActivity.onKeyDown(this, keyCode, event) ?: super.onKeyDown(keyCode, event)
@@ -2001,6 +2073,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 !isInsideComposeView(newFocus) &&
                 !isNonLeafFocusContainer(newFocus)
             focusOutline.isVisible = visible
+            // 4.9.5 (audit TV) : le focus est parti sur un élément sans contour (champ de
+            // recherche…). On oublie l'ancien élément : sinon le moindre défilement redessinait
+            // le contour vert sur lui (« Accueil » encadré alors que le curseur est ailleurs).
+            if (!visible && !same && !exactlyTheSame && newFocus != null) {
+                lastFocus = WeakReference(null)
+            }
 
             if (visible && newFocus != null) {
                 // Prevent duplicate foreground/background focus rings (e.g. @drawable/outline_drawable) inside MainActivity.
@@ -3145,7 +3223,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
 
-        main {
+        // 4.9.5 : chaîne de la page d'accueil Android TV seulement sur téléviseur et box, et
+        // hors du fil d'affichage (requête au fournisseur de chaînes TV au démarrage).
+        if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) ioSafe {
             val channelId =
                 TvChannelUtils.getChannelId(this@MainActivity, getString(R.string.app_name))
             if (channelId == null) {

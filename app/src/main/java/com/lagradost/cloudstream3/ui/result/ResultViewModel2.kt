@@ -300,7 +300,8 @@ fun LoadResponse.toResultData(repo: APIRepository): ResultData {
             actors?.joinToString { it.actor.name }),
         plotText =
             if (plot.isNullOrBlank()) txt(if (this is TorrentLoadResponse) R.string.torrent_no_plot else R.string.normal_no_plot) else txt(
-                plot!!
+                // 4.9.5 : accroche publicitaire du site retirée du résumé.
+                com.lagradost.cloudstream3.ui.universe.MissaTrending.cleanPlot(plot) ?: plot!!
             ),
         backgroundPosterUrl = backgroundPosterUrl,
         logoUrl = logoUrl,
@@ -487,6 +488,12 @@ class ResultViewModel2 : ViewModel() {
     //private val currentIsMovie get() = currentResponse?.isEpisodeBased() == false
     //private val currentHeaderName get() = currentResponse?.name
 
+
+    /** Numéro du chargement de fiche en cours (garde-fou des 25 s, 4.9.5). */
+    @Volatile
+    private var pageLoadCounter = 0
+
+    private val PAGE_LOAD_TIMEOUT_MS = 25_000L
 
     private val _page: MutableLiveData<Resource<ResultData>?> =
         MutableLiveData(null)
@@ -2621,6 +2628,19 @@ class ResultViewModel2 : ViewModel() {
         ioSafe {
             _page.postValue(Resource.Loading(url))
             _episodes.postValue(Resource.Loading())
+            // 4.9.5 (audit TV) : une extension qui ne répond jamais laissait la fiche sur son
+            // squelette sans fin (plus de 90 s). Au bout de 25 s, la fiche passe en erreur avec
+            // le bouton « Réessayer » ; si la réponse arrive après, elle s'affiche quand même.
+            val loadStamp = ++pageLoadCounter
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(PAGE_LOAD_TIMEOUT_MS)
+                if (pageLoadCounter == loadStamp && _page.value is Resource.Loading) {
+                    val msg = com.lagradost.cloudstream3.CloudStreamApp.context
+                        ?.getString(R.string.missa_result_timeout)
+                        ?: "Ce titre ne répond pas."
+                    _page.postValue(Resource.Failure(false, msg))
+                }
+            }
 
             preferDubStatus = dubStatus
             currentShowFillers = showFillers

@@ -27,6 +27,18 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- 4.9.5 : univers Sports, accès au programme des matchs. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/universe_sports_schedule_btn"
+                style="@style/Widget.Missa.Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:text="@string/missa_sports_schedule_entry"
+                android:visibility="gone"
+                app:icon="@drawable/ic_missa_sports"
+                tools:visibility="visible" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/universe_category_pills_recycler"
                 android:layout_width="0dp"

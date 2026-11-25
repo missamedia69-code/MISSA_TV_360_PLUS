@@ -373,7 +373,11 @@ private class M3u8PreviewGenerator(override var params: ImageParams) : IPreviewG
                 for (l in 1..maxLod) {
                     val items = (1 shl (l - 1))
                     for (i in 0 until items) {
-                        val index = (count.div(1 shl l) + (i * count) / items).coerceIn(0, hsl.size)
+                        // 4.9.5 : index borné à la taille réelle du tableau (avant : jusqu'à
+                        // hsl.size inclus, d'où « length=0; index=3 » sur un flux en direct).
+                        val lastIndex = minOf(count, synchronized(images) { images.size }) - 1
+                        if (lastIndex < 0) return@withContext
+                        val index = (count.div(1 shl l) + (i * count) / items).coerceIn(0, lastIndex)
                         if (synchronized(images) { images[index] } != null) {
                             continue
                         }

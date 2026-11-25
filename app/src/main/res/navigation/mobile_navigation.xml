@@ -377,8 +377,25 @@
         app:popExitAnim="@anim/exit_anim"
         tools:layout="@layout/fragment_radio" />
 
+    <!-- 4.9.5 : Sports s'ouvre sur le programme des matchs ; les rangées de vidéos des
+         extensions sont dans « Toutes les diffusions » (navigation_sports_streams). -->
     <fragment
         android:id="@+id/navigation_universe_sports"
+        android:name="com.lagradost.cloudstream3.ui.universe.SportsScheduleFragment"
+        android:label="@string/universe_sports_title"
+        app:enterAnim="@anim/enter_anim"
+        app:exitAnim="@anim/exit_anim"
+        app:popEnterAnim="@anim/enter_anim"
+        app:popExitAnim="@anim/exit_anim"
+        tools:layout="@layout/fragment_media_universe">
+        <argument
+            android:name="universe_id"
+            android:defaultValue="sports"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/navigation_sports_streams"
         android:name="com.lagradost.cloudstream3.ui.universe.MediaUniverseFragment"
         android:label="@string/universe_sports_title"
         app:enterAnim="@anim/enter_anim"

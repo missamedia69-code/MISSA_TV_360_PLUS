@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AdminTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/admin_accent</item>
+        <item name="colorOnPrimary">#1A1400</item>
+        <item name="colorSecondary">@color/admin_green</item>
+        <item name="colorSurface">@color/admin_surface</item>
+        <item name="colorOnSurface">@color/admin_text</item>
+        <item name="android:colorBackground">@color/admin_bg</item>
+        <item name="android:windowBackground">@color/admin_bg</item>
+        <item name="android:statusBarColor">@color/admin_bg</item>
+        <item name="android:navigationBarColor">@color/admin_surface</item>
+    </style>
+    <style name="AdminNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">#33F5BB00</item>
+    </style>
+</resources>

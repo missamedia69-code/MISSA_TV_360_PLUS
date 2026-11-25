@@ -569,6 +569,7 @@ object MissaMusicProviders {
 
     private val googleThumbSizeSuffixRegex = Regex("=(?:w\\d+-h\\d+|s\\d+)[^/]*$")
     private val ytFourByThreeBlackBarRegex = Regex("/(?:hqdefault|sddefault|0)\\.(jpg|webp)$", RegexOption.IGNORE_CASE)
+    private val ytCustomThumbRegex = Regex("/[a-z0-9]+_custom_\\d+\\.(jpg|webp)", RegexOption.IGNORE_CASE)
 
     /**
      * Returns true when [url] points to a genuine 1:1 studio album/single cover
@@ -617,6 +618,11 @@ object MissaMusicProviders {
 
         if (lower.contains("ytimg.com") || lower.contains("img.youtube.com")) {
             val withoutCropQuery = httpsUrl.substringBefore("?sqp=").substringBefore("&sqp=")
+            // 4.9.5 : les variantes « *_custom_N.jpg » n'existent qu'avec leur signature (?sqp=),
+            // retirée juste au-dessus : sans elle, YouTube répond 404 (miniature vide).
+            if (ytCustomThumbRegex.containsMatchIn(withoutCropQuery)) {
+                return withoutCropQuery.replace(ytCustomThumbRegex, "/mqdefault.jpg")
+            }
             if (ytFourByThreeBlackBarRegex.containsMatchIn(withoutCropQuery)) {
                 return withoutCropQuery.replace(ytFourByThreeBlackBarRegex, "/mqdefault.jpg")
             }
