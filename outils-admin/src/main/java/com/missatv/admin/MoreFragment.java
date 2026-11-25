@@ -205,8 +205,8 @@ public class MoreFragment extends BaseFragment {
         LinearLayout export = Ui.inner(exportCard);
         export.addView(Ui.text(c, "Liste de tous les appareils (code, modèle, dates, état d'abonnement), "
             + "enregistrée dans « Téléchargements ». S'ouvre avec Excel ou Google Sheets.", 13, Ui.DIM, false));
-        MaterialButton list = button(c, export, "Voir la liste des appareils", false);
-        list.setOnClickListener(v -> DevicesActivity.open(c, "all"));
+        MaterialButton seeList = button(c, export, "Voir la liste des appareils", false);
+        seeList.setOnClickListener(v -> DevicesActivity.open(c, "all"));
         MaterialButton csv = button(c, export, "Exporter la liste (CSV)", true);
         csv.setOnClickListener(v -> exportCsv(csv));
         content.addView(exportCard);
