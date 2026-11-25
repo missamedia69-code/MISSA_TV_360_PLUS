@@ -210,6 +210,19 @@ Puis, à la demande (captures d'une autre application de sport) :
   Programme des matchs : à l'horizontale, sports, filtres et boutons sur une seule ligne ; matchs
   sur 2 colonnes à partir de 600 dp de large (3 à partir de 1 100 dp).
 
+### Version 4.9.6 (en test)
+- **Chargement** : à l'ouverture, le catalogue gardé sur l'appareil s'affiche et n'est plus
+  retraité tant qu'il est récent (6 h en Wi-Fi, 12 h en données mobiles) et que les extensions
+  n'ont pas changé. Un rechargement ne retélécharge que les extensions de l'univers affiché ;
+  les autres reprennent leur copie (ou attendent qu'on ouvre leur univers). Changer d'univers
+  interrompt le chargement en cours (ce qui a été lu reste gardé). Sports et TV Direct : copies
+  de 30 min ; « Actualiser » du programme des matchs relit aussi les extensions de sport.
+  Tirer pour actualiser recharge l'univers affiché. Non fait : rechargement de nuit en
+  arrière-plan (il faudrait charger les extensions application fermée).
+- **Logos du programme des matchs** : club sans logo chez ESPN (CR Belouizdad, AS Douanes…) →
+  écusson aux initiales (« CRB », « DOU ») au lieu du logo d'une autre équipe resté sur la
+  carte recyclée (Galatasaray, Aston Villa). Logo de compétition absent : rien.
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

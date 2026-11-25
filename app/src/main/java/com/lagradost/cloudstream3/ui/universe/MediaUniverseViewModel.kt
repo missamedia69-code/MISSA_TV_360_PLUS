@@ -569,6 +569,85 @@ class MediaUniverseViewModel : ViewModel() {
         return SportsStreamMatch(kept, both || !match.isTeamMatch)
     }
 
+    // --- 4.9.5 : chargement univers par univers -------------------------------------------
+    //
+    // Avant, à chaque ouverture de l'application (Android l'ayant souvent fermée entre-temps),
+    // tout le catalogue était retraité : 39 extensions relues, milliers de titres retriés,
+    // fiches détaillées retéléchargées. L'application ramait à chaque retour.
+    // Maintenant :
+    //  1. ce qui est gardé sur l'appareil s'affiche et reste tant que c'est récent
+    //     ([catalogFreshnessMs] : 6 h en Wi-Fi, 12 h en données mobiles) ;
+    //  2. un rechargement ne retélécharge que les extensions de l'univers affiché ; les
+    //     autres sont reprises telles quelles depuis leur copie (ou attendent qu'on ouvre
+    //     leur univers) ; changer d'univers interrompt le chargement en cours ;
+    //  4. Sports et TV Direct : copies de 30 min (liens des matchs du jour) ; tirer pour
+    //     actualiser recharge tout de suite l'univers affiché.
+
+    /** Univers affiché (celui dont les extensions sont rechargées en priorité). */
+    @Volatile
+    private var focusUniverse: String = "home"
+
+    /** Univers de la récolte en cours. */
+    @Volatile
+    private var jobFocus: String = "home"
+
+    private val liveUniverses = setOf("sports", "live_tv")
+
+    private fun catalogFreshnessMs(): Long =
+        if (MissaDataUsage.isMetered(context)) 12L * 3_600_000L else 6L * 3_600_000L
+
+    private val liveFreshnessMs = 30L * 60_000L
+
+    /** Univers d'une extension : choix de l'utilisateur ou de la configuration, sinon ses types. */
+    private fun providerUniverses(api: MainAPI): Set<String> {
+        MissaExtensionGroups.resolveForApi(api)?.takeIf { it.isNotEmpty() }?.let { return it }
+        val t = api.supportedTypes
+        val out = HashSet<String>()
+        if (t.any { it == TvType.Movie || it == TvType.AnimeMovie || it == TvType.Torrent }) out.add("films")
+        if (t.any { it == TvType.TvSeries || it == TvType.Anime || it == TvType.AsianDrama || it == TvType.Cartoon || it == TvType.OVA }) out.add("series")
+        if (TvType.Live in t) {
+            out.add("live_tv")
+            out.add("sports")
+        }
+        if (TvType.Documentary in t) out.add("documentaries")
+        if (out.isEmpty()) out.add("films")
+        return out
+    }
+
+    /** L'extension nourrit-elle l'univers [focus] ? L'accueil les montre toutes. */
+    private fun isInFocus(api: MainAPI, focus: String): Boolean {
+        if (focus == "home") return true
+        val u = providerUniverses(api)
+        return focus in u || (focus in liveUniverses && u.any { it in liveUniverses })
+    }
+
+    /** Âge maximal accepté de la copie d'une extension pour cette récolte. */
+    private fun maxAgeFor(api: MainAPI, focus: String, refetchOnline: Boolean): Long = when {
+        !isInFocus(api, focus) -> Long.MAX_VALUE / 4 // hors de l'univers affiché : sa copie, quel que soit son âge
+        refetchOnline -> 0L
+        focus in liveUniverses && providerUniverses(api).any { it in liveUniverses } -> liveFreshnessMs
+        else -> catalogFreshnessMs()
+    }
+
+    private val catalogSignatureKey = "missa_catalog_signature_v1"
+
+    private fun savedCatalogSignature(): String? = runCatching { getKey<String>(catalogSignatureKey) }.getOrNull()
+
+    /**
+     * L'écran d'un univers vient de s'afficher. Si une récolte tourne pour un autre univers,
+     * elle est interrompue (ce qui a déjà été lu reste gardé) ; puis l'univers affiché n'est
+     * rechargé que si ses copies ont dépassé leur âge.
+     */
+    fun onUniverseVisible(universeId: String) {
+        val previous = focusUniverse
+        focusUniverse = universeId
+        if (catalogJob?.isActive == true && jobFocus != "home" && jobFocus != universeId && previous != universeId) {
+            Log.i(TAG, "Leaving $jobFocus for $universeId: harvest paused")
+            catalogJob?.cancel()
+        }
+        ensureCatalogLoaded(forceReload = false)
+    }
+
     /** Liste des titres de l'heure (TMDB), relue toutes les 12 h au plus (4.9.5). */
     private var trendingJob: Job? = null
 
@@ -841,11 +920,11 @@ class MediaUniverseViewModel : ViewModel() {
             current.entries.isNotEmpty() &&
             !current.isFromDiskCache &&
             providerSignature == lastLoadedProviderSignature &&
-            // 4.9.5 : le catalogue n'est plus retraité à chaque retour à l'accueil après 5 min.
-            // Les copies des extensions restent valables [MissaDataUsage.CATALOGUE] (3 h en
-            // Wi-Fi) : retraiter avant ne faisait que relire les mêmes copies, avec 1 à 4 s de
-            // gel et le processeur saturé sur les petites box.
-            now - current.updatedAtMs < maxOf(SNAPSHOT_TTL_MS, MissaDataUsage.CATALOGUE.maxAgeMs(context))
+            // Sports / TV Direct : on vérifie quand même l'âge (30 min) de leurs copies.
+            focusUniverse !in liveUniverses &&
+            // 4.9.5 : catalogue gardé 6 h (Wi-Fi) ou 12 h (données mobiles) avant d'être
+            // retraité ; avant, il l'était à chaque retour, avec gels et processeur saturé.
+            now - current.updatedAtMs < catalogFreshnessMs()
         ) {
             refreshResumeWatching()
             return
@@ -853,7 +932,8 @@ class MediaUniverseViewModel : ViewModel() {
 
         lastLoadedProviderSignature = providerSignature
         catalogJob?.cancel()
-        val mainPageMaxAgeMs = if (refetchOnline) 0L else MissaDataUsage.CATALOGUE.maxAgeMs(context)
+        val focus = focusUniverse
+        jobFocus = focus
         catalogJob = viewModelScope.launch {
             val existingEntries = _catalogSnapshot.value?.entries.orEmpty()
             val resume = loadResumeListSafe()
@@ -876,11 +956,57 @@ class MediaUniverseViewModel : ViewModel() {
                             (allSelected - selectedProviders.toSet()).joinToString { it.first.name }
                     )
                 }
+                // 4.9.5 : extensions encore en cours de chargement et catalogue déjà affiché
+                // (copie de l'appareil) : on attend qu'elles soient toutes là au lieu de
+                // lancer une récolte partielle, relancée à chaque lot.
+                if (!forceReload && existingEntries.isNotEmpty() && !PluginManager.loadedLocalPlugins &&
+                    selectedProviders.isNotEmpty()
+                ) {
+                    lastLoadedProviderSignature = ""
+                    if (pluginWaitJob?.isActive != true) {
+                        pluginWaitJob = viewModelScope.launch {
+                            repeat(40) {
+                                delay(3_000)
+                                if (PluginManager.loadedLocalPlugins) {
+                                    ensureCatalogLoaded(forceReload = false)
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
+                    return@launch
+                }
+
+                // 4.9.5 : rien à recharger pour l'univers affiché (mêmes extensions que lors de
+                // la dernière récolte, copies encore récentes) : le catalogue gardé reste affiché,
+                // sans retraitement.
+                if (!forceReload && existingEntries.isNotEmpty() && selectedProviders.isNotEmpty() &&
+                    providerSignature == savedCatalogSignature()
+                ) {
+                    val ctx0 = context
+                    val stale = selectedProviders.map { it.first }.filter { api ->
+                        if (!isInFocus(api, focus)) return@filter false
+                        val age = MissaMainPageCache.ageMs(ctx0, api.name)
+                        age == null || age >= maxAgeFor(api, focus, refetchOnline = false)
+                    }
+                    if (stale.isEmpty()) {
+                        Log.i(TAG, "Catalog kept: focus=$focus, every copy still fresh")
+                        val snap = _catalogSnapshot.value ?: current
+                        _catalogSnapshot.value = snap.copy(
+                            isLoading = false,
+                            isFromDiskCache = false,
+                            resumeWatching = resume
+                        )
+                        return@launch
+                    }
+                    Log.i(TAG, "Catalog reload for $focus: ${stale.size} stale (${stale.joinToString { it.name }})")
+                }
+
                 val activeCount = countActiveProviders()
                 val totalSelected = selectedProviders.size
                 Log.i(
                     TAG,
-                    "Catalog load start: activeApis=$activeCount selected=$totalSelected " +
+                    "Catalog load start: focus=$focus activeApis=$activeCount selected=$totalSelected " +
                         "(${selectedProviders.joinToString { it.first.name }}) online=$online"
                 )
 
@@ -996,7 +1122,7 @@ class MediaUniverseViewModel : ViewModel() {
 
                 if (preferredWave.isNotEmpty()) {
                     harvested.addAll(
-                        harvestProvidersMainPages(preferredWave, isPreferred = true, maxAgeMs = mainPageMaxAgeMs, onProviderItems = onItems) {
+                        harvestProvidersMainPages(preferredWave, isPreferred = true, maxAgeFor = { maxAgeFor(it, focus, refetchOnline) }, deferIfNoCopy = { !isInFocus(it, focus) }, onProviderItems = onItems) {
                             val done = completedCounter.incrementAndGet()
                             val prev = _catalogSnapshot.value ?: return@harvestProvidersMainPages
                             _catalogSnapshot.postValue(
@@ -1036,7 +1162,7 @@ class MediaUniverseViewModel : ViewModel() {
                 }
                 if (secondaryWave.isNotEmpty()) {
                     harvested.addAll(
-                        harvestProvidersMainPages(secondaryWave, isPreferred = false, maxAgeMs = mainPageMaxAgeMs, onProviderItems = onItems) {
+                        harvestProvidersMainPages(secondaryWave, isPreferred = false, maxAgeFor = { maxAgeFor(it, focus, refetchOnline) }, deferIfNoCopy = { !isInFocus(it, focus) }, onProviderItems = onItems) {
                             val done = completedCounter.incrementAndGet()
                             val prev = _catalogSnapshot.value ?: return@harvestProvidersMainPages
                             _catalogSnapshot.postValue(
@@ -2567,7 +2693,8 @@ class MediaUniverseViewModel : ViewModel() {
     private suspend fun harvestProvidersMainPages(
         providers: List<MainAPI>,
         isPreferred: Boolean,
-        maxAgeMs: Long,
+        maxAgeFor: (MainAPI) -> Long,
+        deferIfNoCopy: (MainAPI) -> Boolean = { false },
         onProviderItems: (List<RawHarvestedItem>) -> Unit = {},
         onProviderFinished: () -> Unit
     ): List<RawHarvestedItem> = coroutineScope {
@@ -2577,7 +2704,13 @@ class MediaUniverseViewModel : ViewModel() {
         val result = providers.map { api ->
             async(Dispatchers.IO) {
                 // DATA-01 : copie récente de cette extension = aucune page téléchargée.
-                val cached = MissaMainPageCache.get(ctx, api.name, maxAgeMs)
+                val cached = MissaMainPageCache.get(ctx, api.name, maxAgeFor(api))
+                // 4.9.5 : extension d'un autre univers, jamais lue : elle attend qu'on ouvre
+                // son univers (rien n'est téléchargé pour un univers qu'on ne regarde pas).
+                if (cached == null && deferIfNoCopy(api)) {
+                    onProviderFinished()
+                    return@async emptyList<RawHarvestedItem>()
+                }
                 if (cached != null) {
                     val supportedTypes = api.supportedTypes.toSet()
                     val forcedUniverses = MissaExtensionGroups.resolveForApi(api)
@@ -2910,6 +3043,9 @@ class MediaUniverseViewModel : ViewModel() {
     // --- Lightweight Disk Cache for Instant Cold Start (HOME-13) ---
 
     private suspend fun saveCatalogToDiskCache(entries: List<UnifiedCatalogEntry>, updatedAtMs: Long) {
+        // 4.9.5 : extensions de cette récolte, pour savoir à la prochaine ouverture si le
+        // catalogue gardé correspond encore aux extensions installées.
+        runCatching { setKey(catalogSignatureKey, lastLoadedProviderSignature) }
         withContext(Dispatchers.IO) {
             runCatching {
                 val dir = context?.cacheDir ?: return@withContext

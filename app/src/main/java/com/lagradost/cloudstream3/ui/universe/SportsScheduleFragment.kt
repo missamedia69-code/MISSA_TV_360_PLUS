@@ -123,15 +123,16 @@ class SportsScheduleFragment : Fragment() {
         recycler.adapter = adapter
 
         swipe.isEnabled = !tvMode
-        swipe.setOnRefreshListener { load(force = true) }
-        view.findViewById<View>(R.id.sports_refresh_btn).setOnClickListener { load(force = true) }
+        // Actualiser : programme ET liens (extensions de sport et de TV relues tout de suite).
+        swipe.setOnRefreshListener { refreshAll() }
+        view.findViewById<View>(R.id.sports_refresh_btn).setOnClickListener { refreshAll() }
         view.findViewById<View>(R.id.sports_streams_btn).setOnClickListener {
             runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
         }
 
         // Les diffusions viennent du catalogue des extensions : on le charge s'il ne l'est pas,
         // et on refait le lien match ↔ diffusion à chaque nouvelle version du catalogue.
-        viewModel.ensureCatalogLoaded(forceReload = false)
+        viewModel.onUniverseVisible("sports")
         viewModel.catalogSnapshot.observe(viewLifecycleOwner) { snap ->
             if (snap.entries !== lastIndexedEntries) {
                 lastIndexedEntries = snap.entries
@@ -187,6 +188,12 @@ class SportsScheduleFragment : Fragment() {
         recycler.adapter = adapter
         buildChips()
         render()
+    }
+
+    private fun refreshAll() {
+        load(force = true)
+        viewModel.onUniverseVisible("sports")
+        viewModel.ensureCatalogLoaded(forceReload = true)
     }
 
     private fun load(force: Boolean) {
@@ -323,7 +330,7 @@ class SportsScheduleFragment : Fragment() {
             tabs.addView(chip(getString(R.string.missa_sports_all_streams), false) {
                 runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
             })
-            tabs.addView(chip("⟳", false) { load(force = true) }.apply {
+            tabs.addView(chip("⟳", false) { refreshAll() }.apply {
                 contentDescription = getString(R.string.missa_sports_refresh)
             })
         }
@@ -566,14 +573,14 @@ class SportsScheduleFragment : Fragment() {
         private val watch: TextView = view.findViewById(R.id.sports_match_watch)
 
         fun bind(m: Match) {
-            compLogo.loadImage(m.competitionLogo)
+            MissaTeamBadge.bindCompetition(compLogo, m.competitionLogo)
             comp.text = if (selectedSport == null) "${sportLabel(m.sport)} · ${m.competition}" else m.competition
             time.text = MissaSportsSchedule.timeText(m)
             teams.isVisible = m.isTeamMatch
             title.isVisible = !m.isTeamMatch
             if (m.isTeamMatch) {
-                homeLogo.loadImage(m.home!!.logo)
-                awayLogo.loadImage(m.away!!.logo)
+                MissaTeamBadge.bind(homeLogo, m.home!!.name, m.home.logo, m.home.color)
+                MissaTeamBadge.bind(awayLogo, m.away!!.name, m.away.logo, m.away.color)
                 home.text = m.home.shortName
                 away.text = m.away.shortName
                 center.text = centerText(m)
@@ -673,13 +680,13 @@ class SportsScheduleFragment : Fragment() {
             val c1 = darken(m.home?.color ?: base)
             val c2 = darken(m.away?.color ?: base)
             bg.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2))
-            compLogo.loadImage(m.competitionLogo)
+            MissaTeamBadge.bindCompetition(compLogo, m.competitionLogo)
             comp.text = m.competition
             teams.isVisible = m.isTeamMatch
             title.isVisible = !m.isTeamMatch
             if (m.isTeamMatch) {
-                homeLogo.loadImage(m.home!!.logo)
-                awayLogo.loadImage(m.away!!.logo)
+                MissaTeamBadge.bind(homeLogo, m.home!!.name, m.home.logo, m.home.color)
+                MissaTeamBadge.bind(awayLogo, m.away!!.name, m.away.logo, m.away.color)
                 home.text = m.home.shortName
                 away.text = m.away.shortName
                 center.text = centerText(m)

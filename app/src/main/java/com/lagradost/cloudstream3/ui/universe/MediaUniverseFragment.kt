@@ -330,7 +330,9 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
     override fun onResume() {
         super.onResume()
         didRestoreUniverseFocus = false
-        viewModel.ensureCatalogLoaded(forceReload = false)
+        // 4.9.5 : ne recharge que si les extensions de cet univers ont des copies trop
+        // anciennes ; interrompt le chargement d'un autre univers.
+        viewModel.onUniverseVisible(universeId)
         viewModel.refreshResumeWatching()
         if (universeId == "music" && !DirectMusicPlayerManager.hasSelectedMusicStyles()) {
             view?.post {

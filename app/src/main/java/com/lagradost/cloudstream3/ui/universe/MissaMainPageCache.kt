@@ -66,6 +66,19 @@ object MissaMainPageCache {
         return if (loaded.savedAtMs <= now && now - loaded.savedAtMs < maxAgeMs) loaded.items else null
     }
 
+    /**
+     * Âge de la copie de [apiName] en millisecondes, sans la relire ; null s'il n'y en a pas.
+     * Sert à décider vite s'il faut recharger un univers (4.9.5).
+     */
+    fun ageMs(context: Context?, apiName: String): Long? {
+        val now = System.currentTimeMillis()
+        memory[apiName]?.let { return (now - it.savedAtMs).coerceAtLeast(0) }
+        val ctx = context ?: return null
+        val file = fileFor(ctx, apiName)
+        if (!file.isFile) return null
+        return (now - file.lastModified()).coerceAtLeast(0)
+    }
+
     /** Garde la réponse de [apiName] (rien n'est gardé si elle est vide : on réessaiera). */
     fun put(context: Context?, apiName: String, items: List<Item>) {
         if (items.isEmpty()) return
