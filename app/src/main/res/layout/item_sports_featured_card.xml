@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Grande carte « À la une » : fond aux couleurs des deux équipes, grands logos. -->
+<!-- Carte « À la une » (moyenne) : fond aux couleurs des deux équipes. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/sports_featured_card"
-    android:layout_width="320dp"
+    android:layout_width="280dp"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="12dp"
+    android:layout_marginEnd="10dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardCornerRadius="20dp"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
     app:strokeWidth="0dp">
 
@@ -17,9 +17,11 @@
         android:id="@+id/sports_featured_bg"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="176dp"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -29,8 +31,8 @@
 
             <ImageView
                 android:id="@+id/sports_featured_comp_logo"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter" />
 
@@ -39,12 +41,12 @@
                 style="@style/TextAppearance.Missa.Caption"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:shadowColor="#99000000"
-                android:shadowRadius="4"
+                android:shadowRadius="3"
                 android:textColor="@color/white"
                 android:textStyle="bold"
                 tools:text="Ligue des champions" />
@@ -54,10 +56,10 @@
                 style="@style/TextAppearance.Missa.Badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="10dp"
-                android:paddingTop="3dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="3dp"
+                android:paddingStart="8dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="2dp"
                 tools:text="EN DIRECT 45'" />
         </LinearLayout>
 
@@ -65,54 +67,46 @@
             android:id="@+id/sports_featured_teams"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <LinearLayout
+            <ImageView
+                android:id="@+id/sports_featured_home_logo"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/sports_featured_home"
+                style="@style/TextAppearance.Missa.Body"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:id="@+id/sports_featured_home_logo"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-
-                <TextView
-                    android:id="@+id/sports_featured_home"
-                    style="@style/TextAppearance.Missa.Body"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="2"
-                    android:shadowColor="#99000000"
-                    android:shadowRadius="4"
-                    android:textColor="@color/white"
-                    android:textStyle="bold"
-                    tools:text="Paris Saint-Germain" />
-            </LinearLayout>
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#99000000"
+                android:shadowRadius="3"
+                android:textColor="@color/white"
+                android:textStyle="bold"
+                tools:text="PSG" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
-                android:minWidth="72dp"
+                android:minWidth="52dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/sports_featured_center"
-                    style="@style/TextAppearance.Missa.ScreenTitle"
+                    style="@style/TextAppearance.Missa.RowTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:shadowColor="#99000000"
-                    android:shadowRadius="4"
+                    android:shadowRadius="3"
                     android:textColor="@color/white"
                     tools:text="VS" />
 
@@ -122,54 +116,61 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:shadowColor="#99000000"
-                    android:shadowRadius="4"
+                    android:shadowRadius="3"
                     android:textColor="@color/white"
                     tools:text="21:00" />
             </LinearLayout>
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/sports_featured_away"
+                style="@style/TextAppearance.Missa.Body"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:shadowColor="#99000000"
+                android:shadowRadius="3"
+                android:textColor="@color/white"
+                android:textStyle="bold"
+                tools:text="Roma" />
 
-                <ImageView
-                    android:id="@+id/sports_featured_away_logo"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-
-                <TextView
-                    android:id="@+id/sports_featured_away"
-                    style="@style/TextAppearance.Missa.Body"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="2"
-                    android:shadowColor="#99000000"
-                    android:shadowRadius="4"
-                    android:textColor="@color/white"
-                    android:textStyle="bold"
-                    tools:text="AS Roma" />
-            </LinearLayout>
+            <ImageView
+                android:id="@+id/sports_featured_away_logo"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/sports_featured_title"
-            style="@style/TextAppearance.Missa.ScreenTitle"
+            style="@style/TextAppearance.Missa.RowTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="10dp"
+            android:ellipsize="end"
             android:gravity="center"
-            android:maxLines="2"
+            android:maxLines="1"
             android:shadowColor="#99000000"
-            android:shadowRadius="4"
+            android:shadowRadius="3"
             android:textColor="@color/white"
             android:visibility="gone"
             tools:text="Grand Prix d'Abu Dhabi" />
+
+        <TextView
+            android:id="@+id/sports_featured_watch"
+            style="@style/TextAppearance.Missa.Badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:paddingStart="10dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
+            tools:text="▶ Regarder" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

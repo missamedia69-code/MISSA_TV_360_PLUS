@@ -873,14 +873,18 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
      */
     private fun setupSportsScheduleEntry(view: View) {
         val btn = view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn) ?: return
+        // 4.9.5 : Sports s'ouvre maintenant sur le programme ; ce bouton y ramène depuis
+        // « Toutes les diffusions ».
         val isSports = universeId == "sports"
         btn.isVisible = isSports
         if (!isSports) return
+        btn.setOnClickListener {
+            if (!findNavController().popBackStack(R.id.navigation_universe_sports, false)) {
+                runCatching { findNavController().navigate(R.id.navigation_universe_sports) }
+            }
+        }
         btn.tag = "missa_pill"
         MissaUiFactory.stylePillSelection(btn, true)
-        btn.setOnClickListener {
-            runCatching { findNavController().navigate(R.id.navigation_sports_schedule) }
-        }
         viewLifecycleOwner.lifecycleScope.launch {
             val matches = runCatching { MissaSportsSchedule.load() }.getOrDefault(emptyList())
             val live = matches.count { it.state == MissaSportsSchedule.State.LIVE }

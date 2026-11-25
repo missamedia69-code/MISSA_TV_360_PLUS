@@ -1250,7 +1250,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             R.id.navigation_settings_extensions,
             R.id.navigation_settings_plugins,
             R.id.navigation_test_providers -> R.id.navigation_settings
-            R.id.navigation_sports_schedule -> R.id.navigation_universe_sports
+            R.id.navigation_sports_streams -> R.id.navigation_universe_sports
             else -> R.id.navigation_home
         }
     }
@@ -1323,7 +1323,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 R.id.navigation_player
             ).contains(destination.id)
 
-        val isUniverseDestination = universeNavigationEntries.any { it.destinationId == destination.id }
+        // 4.9.5 : « Toutes les diffusions » de Sports garde la barre des univers.
+        val isUniverseDestination = universeNavigationEntries.any { it.destinationId == destination.id } ||
+            destination.id == R.id.navigation_sports_streams
 
         val isNavVisible = isUniverseDestination || listOf(
             R.id.navigation_search,

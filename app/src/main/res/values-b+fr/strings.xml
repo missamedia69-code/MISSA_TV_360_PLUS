@@ -1658,4 +1658,11 @@ Moteur : %5$s (%6$s)</string>
         <item quantity="one">%d émission</item>
         <item quantity="other">%d émissions</item>
     </plurals>
+    <string name="missa_sports_all_streams">Toutes les diffusions</string>
+    <string name="missa_sports_watch">▶ Regarder</string>
+    <string name="missa_sports_watch_n">▶ Regarder · %d liens</string>
+    <string name="missa_sports_no_link">Lien bientôt</string>
+    <string name="missa_sports_filter_streams">Avec lien (%d)</string>
+    <string name="missa_sports_possible_streams">Diffusions possibles</string>
+    <string name="missa_sports_hold_hint">Appui long : choisir un autre lien</string>
 </resources>

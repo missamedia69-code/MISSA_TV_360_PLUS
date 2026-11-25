@@ -506,32 +506,67 @@ class MediaUniverseViewModel : ViewModel() {
         projectionCache[universeId] = projection
     }
 
+    /** Titre normalisé d'une diffusion (Sports / TV Direct) et sa vignette. */
+    class SportsStream(val text: String, val card: SearchResponse)
+
+    /** Diffusions trouvées pour un match : [bothTeams] = les deux équipes sont citées. */
+    class SportsStreamMatch(val streams: List<SearchResponse>, val bothTeams: Boolean)
+
     /**
-     * 4.9.5 : diffusions possibles d'un match du programme, parmi ce que les extensions des
-     * univers Sports et TV Direct proposent. Un titre qui cite les deux équipes passe avant un
-     * titre qui n'en cite qu'une ; sans aucune des deux, rien n'est proposé.
+     * 4.9.5 : index des diffusions des univers Sports et TV Direct (titres normalisés une seule
+     * fois). À appeler hors du fil d'affichage.
      */
-    fun findSportsStreams(match: MissaSportsSchedule.Match): List<SearchResponse> {
-        val entries = _catalogSnapshot.value?.entries.orEmpty()
+    fun sportsStreamIndex(): List<SportsStream> =
+        _catalogSnapshot.value?.entries.orEmpty()
             .filter { it.universes.contains("sports") || it.universes.contains("live_tv") }
-        if (entries.isEmpty()) return emptyList()
-        val stop = setOf("fc", "cf", "sc", "ac", "afc", "club", "de", "la", "le", "real", "city", "united", "sporting", "the")
-        fun tokens(name: String?): List<String> =
-            MissaTrending.normalize(name ?: "").split(' ').filter { it.length >= 3 && it !in stop }
+            .map { e ->
+                SportsStream(
+                    " " + MissaTrending.normalize(e.primary.name + " " + e.sectionHints.joinToString(" ")) + " ",
+                    e.primary
+                )
+            }
+
+    private val sportsStopWords = setOf(
+        "fc", "cf", "sc", "ac", "afc", "club", "de", "la", "le", "real", "city", "united", "sporting", "the", "vs"
+    )
+
+    private fun sportsTokens(name: String?): List<String> =
+        MissaTrending.normalize(name ?: "").split(' ').filter { it.length >= 3 && it !in sportsStopWords }
+
+    /**
+     * Diffusions d'un match, de la meilleure à la moins bonne : les deux équipes citées passent
+     * avant une seule ; pour un match en cours, un titre « live » passe avant un titre « upcoming ».
+     */
+    fun matchSportsStreams(match: MissaSportsSchedule.Match, index: List<SportsStream>): SportsStreamMatch {
+        if (index.isEmpty()) return SportsStreamMatch(emptyList(), false)
         val groups: List<List<String>> = if (match.isTeamMatch) {
-            listOf(tokens(match.home?.name), tokens(match.away?.name)).filter { it.isNotEmpty() }
+            listOf(
+                (sportsTokens(match.home?.name) + sportsTokens(match.home?.shortName)).distinct(),
+                (sportsTokens(match.away?.name) + sportsTokens(match.away?.shortName)).distinct()
+            ).filter { it.isNotEmpty() }
         } else {
-            listOf(tokens(match.title).take(3) + tokens(match.competition))
+            listOf(sportsTokens(match.title).take(3))
+        }.filter { it.isNotEmpty() }
+        if (groups.isEmpty()) return SportsStreamMatch(emptyList(), false)
+        val live = match.state == MissaSportsSchedule.State.LIVE
+        data class Scored(val hits: Int, val bonus: Int, val card: SearchResponse)
+        val scored = index.mapNotNull { st ->
+            val hits = groups.count { g -> g.any { t -> st.text.contains(" $t ") } }
+            if (hits == 0) return@mapNotNull null
+            var bonus = 0
+            if (st.text.contains(" live ")) bonus += if (live) 2 else 1
+            if (st.text.contains(" upcoming ")) bonus -= if (live) 2 else 0
+            Scored(hits, bonus, st.card)
         }
-        if (groups.isEmpty()) return emptyList()
-        val scored = entries.mapNotNull { e ->
-            val text = " " + MissaTrending.normalize(e.primary.name + " " + e.sectionHints.joinToString(" ")) + " "
-            val hits = groups.count { g -> g.any { t -> text.contains(" $t ") } }
-            if (hits == 0) null else hits to e.primary
-        }
-        val best = scored.maxOfOrNull { it.first } ?: return emptyList()
-        // Rencontre : il faut les deux équipes si au moins un titre les cite toutes les deux.
-        return scored.filter { it.first == best }.map { it.second }.distinctBy { it.url }.take(8)
+        val best = scored.maxOfOrNull { it.hits } ?: return SportsStreamMatch(emptyList(), false)
+        val both = match.isTeamMatch && best >= 2
+        // Une seule équipe citée : on ne garde que si c'est tout ce qu'on a (diffusions possibles).
+        val kept = scored.filter { it.hits == best }
+            .sortedByDescending { it.bonus }
+            .map { it.card }
+            .distinctBy { it.url }
+            .take(8)
+        return SportsStreamMatch(kept, both || !match.isTeamMatch)
     }
 
     /** Liste des titres de l'heure (TMDB), relue toutes les 12 h au plus (4.9.5). */

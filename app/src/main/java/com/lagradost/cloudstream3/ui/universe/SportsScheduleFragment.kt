@@ -5,6 +5,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -18,13 +20,15 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import com.google.android.material.button.MaterialButton
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
+import com.lagradost.cloudstream3.ui.result.START_ACTION_RESUME_LATEST
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
@@ -34,25 +38,27 @@ import com.lagradost.cloudstream3.ui.universe.MissaSportsSchedule.State
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.UIHelper.colorFromAttribute
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * 4.9.5 : programme des matchs de l'univers Sports.
+ * 4.9.5 : univers Sports = programme des matchs.
  *
- * En haut, un carrousel « À la une » de grandes cartes (matchs en direct, puis les prochains
- * des compétitions les plus suivies) qui défile tout seul. Dessous, le choix du sport et de
- * l'état (tous, en direct, à venir, terminés), puis les matchs jour par jour : compétition,
- * heure locale, équipes avec leurs logos, score, minute de jeu ou temps restant avant le début.
+ * En haut, « Toutes les diffusions » (les rangées de vidéos des extensions) et Actualiser ;
+ * puis le choix du sport et de l'état en petites pastilles ; un carrousel « À la une » de cartes
+ * moyennes qui défile tout seul ; puis les matchs jour par jour.
  *
- * Un appui sur un match cherche sa diffusion dans les extensions (voir
- * [MediaUniverseViewModel.findSportsStreams]).
+ * Chaque match est relié à ses diffusions (extensions Sports et TV Direct, voir
+ * [MediaUniverseViewModel.matchSportsStreams]) : « ▶ Regarder » lance directement la meilleure,
+ * même avant le coup d'envoi (page d'attente de la source) ; un appui long propose les autres.
  */
 class SportsScheduleFragment : Fragment() {
 
-    private enum class Filter { ALL, LIVE, UPCOMING, FINISHED }
+    private enum class Filter { ALL, LIVE, UPCOMING, WITH_LINK, FINISHED }
 
     private sealed class Row {
         data class Featured(val matches: List<Match>) : Row()
@@ -63,10 +69,13 @@ class SportsScheduleFragment : Fragment() {
     private val viewModel: MediaUniverseViewModel by activityViewModels()
 
     private var all: List<Match> = emptyList()
+    private var streams: Map<String, MediaUniverseViewModel.SportsStreamMatch> = emptyMap()
     private var selectedSport: Sport? = null
     private var selectedFilter = Filter.ALL
     private var tvMode = false
     private var loadJob: Job? = null
+    private var linkJob: Job? = null
+    private var lastIndexedEntries: Any? = null
 
     private lateinit var swipe: SwipeRefreshLayout
     private lateinit var statusView: TextView
@@ -78,8 +87,7 @@ class SportsScheduleFragment : Fragment() {
     private val tickHandler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
-            // Temps restant et minute de jeu remis à jour toutes les 30 s.
-            if (adapter.itemCount > 0) adapter.notifyItemRangeChanged(0, adapter.itemCount, PAYLOAD_TICK)
+            if (adapter.itemCount > 0) adapter.notifyItemRangeChanged(0, adapter.itemCount)
             tickHandler.postDelayed(this, 30_000L)
         }
     }
@@ -102,10 +110,23 @@ class SportsScheduleFragment : Fragment() {
 
         swipe.isEnabled = !tvMode
         swipe.setOnRefreshListener { load(force = true) }
-        view.findViewById<MaterialButton>(R.id.sports_refresh_btn).setOnClickListener { load(force = true) }
+        view.findViewById<View>(R.id.sports_refresh_btn).setOnClickListener { load(force = true) }
+        view.findViewById<View>(R.id.sports_streams_btn).setOnClickListener {
+            runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
+        }
+
+        // Les diffusions viennent du catalogue des extensions : on le charge s'il ne l'est pas,
+        // et on refait le lien match ↔ diffusion à chaque nouvelle version du catalogue.
+        viewModel.ensureCatalogLoaded(forceReload = false)
+        viewModel.catalogSnapshot.observe(viewLifecycleOwner) { snap ->
+            if (snap.entries !== lastIndexedEntries) {
+                lastIndexedEntries = snap.entries
+                relink()
+            }
+        }
 
         all = MissaSportsSchedule.cached()
-        buildTabs()
+        buildChips()
         render()
         load(force = false)
     }
@@ -123,6 +144,7 @@ class SportsScheduleFragment : Fragment() {
 
     override fun onDestroyView() {
         loadJob?.cancel()
+        linkJob?.cancel()
         tickHandler.removeCallbacksAndMessages(null)
         super.onDestroyView()
     }
@@ -136,13 +158,27 @@ class SportsScheduleFragment : Fragment() {
                 if (!isAdded) return@launch
                 swipe.isRefreshing = false
                 all = result
-                buildTabs()
-                render()
+                relink()
                 if (all.isEmpty()) showStatus(getString(R.string.missa_sports_error))
-                // Matchs en cours : score et minute de jeu relus toutes les 2 min.
                 if (all.none { it.state == State.LIVE }) break
                 delay(2 * 60_000L)
             }
+        }
+    }
+
+    /** Relie chaque match à ses diffusions, en arrière-plan. */
+    private fun relink() {
+        linkJob?.cancel()
+        val matches = all
+        linkJob = viewLifecycleOwner.lifecycleScope.launch {
+            val links = withContext(Dispatchers.Default) {
+                val index = viewModel.sportsStreamIndex()
+                matches.associate { it.id to viewModel.matchSportsStreams(it, index) }
+            }
+            if (!isAdded) return@launch
+            streams = links
+            buildChips()
+            render()
         }
     }
 
@@ -151,7 +187,9 @@ class SportsScheduleFragment : Fragment() {
         statusView.isVisible = true
     }
 
-    // --- Onglets et filtres ---
+    private fun linksOf(m: Match): List<SearchResponse> = streams[m.id]?.streams.orEmpty()
+
+    // --- Pastilles ---
 
     private fun sportLabel(sport: Sport?): String = getString(
         when (sport) {
@@ -163,47 +201,74 @@ class SportsScheduleFragment : Fragment() {
         }
     )
 
-    private fun pill(label: String, selected: Boolean, onClick: () -> Unit): MaterialButton =
-        MissaUiFactory.createPillButton(requireContext(), label, selected, marginEndDp = 8, onClick = onClick).apply {
-            tag = "missa_pill"
+    /** Petite pastille (34 dp) : jaune si choisie, sinon surface discrète. */
+    private fun chip(label: String, selected: Boolean, onClick: () -> Unit): TextView {
+        val ctx = requireContext()
+        val d = resources.displayMetrics.density
+        return TextView(ctx).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            minHeight = (34 * d).toInt()
+            setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
+            maxLines = 1
             isFocusable = true
+            isClickable = true
+            background = GradientDrawable().apply {
+                cornerRadius = 999f
+                if (selected) {
+                    setColor(ctx.colorFromAttribute(R.attr.missaAccentPrimary))
+                } else {
+                    setColor(ctx.colorFromAttribute(R.attr.missaSurfaceElevated))
+                    setStroke((1 * d).toInt(), ctx.colorFromAttribute(R.attr.missaStrokeSubtle))
+                }
+            }
+            setTextColor(
+                if (selected) ctx.colorFromAttribute(R.attr.missaOnAccentPrimary)
+                else ctx.colorFromAttribute(R.attr.textColor)
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, (34 * d).toInt()
+            ).apply { marginEnd = (8 * d).toInt() }
+            setOnClickListener { onClick() }
         }
+    }
 
-    private fun buildTabs() {
-        val ctx = context ?: return
+    private fun buildChips() {
+        if (!isAdded) return
         tabs.removeAllViews()
         val present = all.map { it.sport }.toSet()
-        val sports = listOf<Sport?>(null) + Sport.entries.filter { it in present }
         if (selectedSport != null && selectedSport !in present) selectedSport = null
-        sports.forEach { sport ->
-            tabs.addView(pill(sportLabel(sport), sport == selectedSport) {
+        (listOf<Sport?>(null) + Sport.entries.filter { it in present }).forEach { sport ->
+            tabs.addView(chip(sportLabel(sport), sport == selectedSport) {
                 selectedSport = sport
-                buildTabs()
+                buildChips()
                 render()
             })
         }
-        buildFilters(ctx)
-    }
-
-    private fun buildFilters(ctx: android.content.Context) {
         filters.removeAllViews()
         val ofSport = all.filter { selectedSport == null || it.sport == selectedSport }
         val counts = mapOf(
             Filter.ALL to ofSport.size,
             Filter.LIVE to ofSport.count { it.state == State.LIVE },
             Filter.UPCOMING to ofSport.count { it.state == State.UPCOMING },
+            Filter.WITH_LINK to ofSport.count { linksOf(it).isNotEmpty() },
             Filter.FINISHED to ofSport.count { it.state == State.FINISHED },
         )
         val labels = mapOf(
             Filter.ALL to R.string.missa_sports_filter_all,
             Filter.LIVE to R.string.missa_sports_filter_live,
             Filter.UPCOMING to R.string.missa_sports_filter_upcoming,
+            Filter.WITH_LINK to R.string.missa_sports_filter_streams,
             Filter.FINISHED to R.string.missa_sports_filter_finished,
         )
         Filter.entries.forEach { f ->
-            filters.addView(pill(ctx.getString(labels.getValue(f), counts.getValue(f)), f == selectedFilter) {
+            // Pas de pastille vide (sauf « Tous »).
+            if (f != Filter.ALL && counts.getValue(f) == 0 && f != selectedFilter) return@forEach
+            filters.addView(chip(getString(labels.getValue(f), counts.getValue(f)), f == selectedFilter) {
                 selectedFilter = f
-                buildFilters(ctx)
+                buildChips()
                 render()
             })
         }
@@ -219,18 +284,24 @@ class SportsScheduleFragment : Fragment() {
                 Filter.ALL -> true
                 Filter.LIVE -> it.state == State.LIVE
                 Filter.UPCOMING -> it.state == State.UPCOMING
+                Filter.WITH_LINK -> linksOf(it).isNotEmpty()
                 Filter.FINISHED -> it.state == State.FINISHED
             }
         }
         val rows = ArrayList<Row>()
-        // À la une : en direct d'abord, puis les prochains des compétitions les plus suivies.
-        val featured = (ofSport.filter { it.state == State.LIVE }.sortedBy { it.competitionRank } +
-            ofSport.filter { it.state == State.UPCOMING && it.competitionRank <= 12 }
-                .sortedWith(compareBy<Match> { it.startMs / 3_600_000L / 12 }.thenBy { it.competitionRank })
-            ).distinctBy { it.id }.take(8)
-        if (featured.isNotEmpty() && selectedFilter != Filter.FINISHED) rows.add(Row.Featured(featured))
+        // À la une : en direct d'abord, puis ceux qui ont un lien, puis les grandes compétitions.
+        if (selectedFilter != Filter.FINISHED) {
+            val featured = ofSport
+                .filter { it.state != State.FINISHED && (it.competitionRank <= 12 || linksOf(it).isNotEmpty()) }
+                .sortedWith(
+                    compareBy<Match> { if (it.state == State.LIVE) 0 else 1 }
+                        .thenBy { if (linksOf(it).isNotEmpty()) 0 else 1 }
+                        .thenBy { it.startMs / 3_600_000L / 12 }
+                        .thenBy { it.competitionRank }
+                ).take(8)
+            if (featured.isNotEmpty()) rows.add(Row.Featured(featured))
+        }
 
-        // Jour par jour ; dans un jour, compétitions les plus suivies d'abord, puis l'heure.
         val today = getString(R.string.missa_sports_today)
         val tomorrow = getString(R.string.missa_sports_tomorrow)
         val yesterday = getString(R.string.missa_sports_yesterday)
@@ -238,6 +309,7 @@ class SportsScheduleFragment : Fragment() {
             compareBy<Match> { if (selectedFilter == Filter.FINISHED) -it.startMs / 86_400_000L else 0L }
                 .thenBy { it.startMs / 86_400_000L }
                 .thenBy { if (it.state == State.LIVE) 0 else 1 }
+                .thenBy { if (linksOf(it).isNotEmpty()) 0 else 1 }
                 .thenBy { it.competitionRank }
                 .thenBy { it.startMs }
         )
@@ -250,41 +322,57 @@ class SportsScheduleFragment : Fragment() {
             }
             rows.add(Row.Item(m))
         }
-        statusView.isVisible = visible.isEmpty() && all.isNotEmpty()
-        if (visible.isEmpty() && all.isNotEmpty()) statusView.text = getString(R.string.missa_sports_empty)
-        if (all.isNotEmpty()) statusView.isVisible = visible.isEmpty()
+        if (all.isNotEmpty()) {
+            statusView.isVisible = visible.isEmpty()
+            if (visible.isEmpty()) statusView.text = getString(R.string.missa_sports_empty)
+        }
         adapter.submit(rows)
     }
 
     // --- Ouvrir un match ---
 
+    /** Lance la meilleure diffusion ; sans lien sûr, propose les possibles ou une recherche. */
     private fun openMatch(match: Match) {
         val act = activity ?: return
-        val streams = viewModel.findSportsStreams(match)
+        val found = streams[match.id]
+        val list = found?.streams.orEmpty()
         when {
-            streams.size == 1 -> act.loadSearchResult(streams.first())
-            streams.size > 1 -> AlertDialog.Builder(act)
-                .setTitle(R.string.missa_sports_choose_stream)
-                .setItems(streams.map { "${it.name}  ·  ${it.apiName}" }.toTypedArray()) { _, which ->
-                    act.loadSearchResult(streams[which])
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
+            list.isNotEmpty() && found?.bothTeams == true -> play(list.first())
+            list.isNotEmpty() -> chooseStream(match, list, getString(R.string.missa_sports_possible_streams))
             else -> AlertDialog.Builder(act)
                 .setTitle(R.string.missa_sports_no_stream_title)
                 .setMessage(getString(R.string.missa_sports_no_stream, matchLabel(match)))
                 .setPositiveButton(R.string.missa_sports_search) { _, _ ->
-                    QuickSearchFragment.pushSearch(act, match.home?.name ?: match.title ?: match.competition)
+                    QuickSearchFragment.pushSearch(act, match.home?.shortName ?: match.title ?: match.competition)
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
     }
 
+    private fun chooseStream(match: Match, list: List<SearchResponse>, title: String = getString(R.string.missa_sports_choose_stream)) {
+        val act = activity ?: return
+        if (list.isEmpty()) {
+            openMatch(match)
+            return
+        }
+        AlertDialog.Builder(act)
+            .setTitle(title)
+            .setItems(list.map { "${it.name}\n${it.apiName}" }.toTypedArray()) { _, which -> play(list[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun play(card: SearchResponse) {
+        val act = activity ?: return
+        viewModel.recordLastLiveChannel(card)
+        act.loadSearchResult(card, START_ACTION_RESUME_LATEST)
+    }
+
     private fun matchLabel(m: Match): String =
         if (m.isTeamMatch) "${m.home!!.name} – ${m.away!!.name}" else (m.title ?: m.competition)
 
-    // --- Textes d'état ---
+    // --- Textes et styles ---
 
     private fun stateText(m: Match): String = when (m.state) {
         State.LIVE -> m.clock?.let { getString(R.string.missa_sports_live_clock, it) } ?: getString(R.string.missa_sports_live)
@@ -303,7 +391,12 @@ class SportsScheduleFragment : Fragment() {
         }
     }
 
-    private fun styleStatePill(view: TextView, m: Match, onDark: Boolean) {
+    private fun pillBg(color: Int) = GradientDrawable().apply {
+        cornerRadius = 999f
+        setColor(color)
+    }
+
+    private fun styleState(view: TextView, m: Match, onDark: Boolean) {
         val ctx = view.context
         val (bg, fg) = when (m.state) {
             State.LIVE -> ctx.colorFromAttribute(R.attr.missaAccentLive) to ctx.colorFromAttribute(R.attr.missaOnAccentLive)
@@ -312,12 +405,31 @@ class SportsScheduleFragment : Fragment() {
             State.FINISHED -> (if (onDark) Color.argb(110, 0, 0, 0) else ctx.colorFromAttribute(R.attr.missaSurfaceFocused)) to
                 (if (onDark) Color.WHITE else ctx.colorFromAttribute(R.attr.grayTextColor))
         }
-        view.background = GradientDrawable().apply {
-            cornerRadius = 999f
-            setColor(bg)
-        }
+        view.background = pillBg(bg)
         view.setTextColor(fg)
         view.text = stateText(m)
+    }
+
+    /** « ▶ Regarder » (vert) si une diffusion est reliée, sinon « Lien bientôt » (discret). */
+    private fun styleWatch(view: TextView, m: Match, onDark: Boolean) {
+        val ctx = view.context
+        val links = linksOf(m)
+        val sure = streams[m.id]?.bothTeams == true
+        if (m.state == State.FINISHED && links.isEmpty()) {
+            view.isVisible = false
+            return
+        }
+        view.isVisible = true
+        if (links.isNotEmpty()) {
+            view.text = if (sure && links.size > 1) getString(R.string.missa_sports_watch_n, links.size)
+            else getString(R.string.missa_sports_watch)
+            view.background = pillBg(ctx.colorFromAttribute(R.attr.missaAccentSuccess))
+            view.setTextColor(Color.BLACK)
+        } else {
+            view.text = getString(R.string.missa_sports_no_link)
+            view.background = pillBg(if (onDark) Color.argb(110, 0, 0, 0) else ctx.colorFromAttribute(R.attr.missaSurfaceFocused))
+            view.setTextColor(if (onDark) Color.WHITE else ctx.colorFromAttribute(R.attr.grayTextColor))
+        }
     }
 
     private fun centerText(m: Match): String =
@@ -325,7 +437,14 @@ class SportsScheduleFragment : Fragment() {
             "${m.home.score} - ${m.away.score}"
         } else "VS"
 
-    private fun competitionLine(m: Match): String = "${sportLabel(m.sport)} | ${m.competition}"
+    private fun bindClicks(view: View, m: Match) {
+        view.setOnClickListener { openMatch(m) }
+        view.setOnLongClickListener {
+            val links = linksOf(m)
+            if (links.isNotEmpty()) chooseStream(m, links) else openMatch(m)
+            true
+        }
+    }
 
     // --- Adaptateurs ---
 
@@ -375,25 +494,27 @@ class SportsScheduleFragment : Fragment() {
         private val awayLogo: ImageView = view.findViewById(R.id.sports_match_away_logo)
         private val title: TextView = view.findViewById(R.id.sports_match_title)
         private val state: TextView = view.findViewById(R.id.sports_match_state)
+        private val watch: TextView = view.findViewById(R.id.sports_match_watch)
 
         fun bind(m: Match) {
             compLogo.loadImage(m.competitionLogo)
-            comp.text = competitionLine(m)
+            comp.text = if (selectedSport == null) "${sportLabel(m.sport)} · ${m.competition}" else m.competition
             time.text = MissaSportsSchedule.timeText(m)
             teams.isVisible = m.isTeamMatch
             title.isVisible = !m.isTeamMatch
             if (m.isTeamMatch) {
                 homeLogo.loadImage(m.home!!.logo)
                 awayLogo.loadImage(m.away!!.logo)
-                home.text = m.home.name
-                away.text = m.away.name
+                home.text = m.home.shortName
+                away.text = m.away.shortName
                 center.text = centerText(m)
             } else {
                 title.text = m.title ?: m.competition
             }
-            styleStatePill(state, m, onDark = false)
-            itemView.contentDescription = "${competitionLine(m)}, ${matchLabel(m)}, ${time.text}, ${state.text}"
-            itemView.setOnClickListener { openMatch(m) }
+            styleState(state, m, onDark = false)
+            styleWatch(watch, m, onDark = false)
+            itemView.contentDescription = "${m.competition}, ${matchLabel(m)}, ${time.text}, ${state.text}, ${watch.text}"
+            bindClicks(itemView, m)
         }
     }
 
@@ -406,12 +527,11 @@ class SportsScheduleFragment : Fragment() {
             override fun run() {
                 val lm = list.layoutManager as? LinearLayoutManager
                 val count = inner.itemCount
-                // Défilement automatique toutes les 6 s, sauf pendant que l'utilisateur s'en sert.
                 if (lm != null && count > 1 && !list.hasFocus() &&
                     System.currentTimeMillis() - lastTouchMs > 8_000L && list.isAttachedToWindow
                 ) {
-                    val next = (lm.findFirstCompletelyVisibleItemPosition().coerceAtLeast(lm.findFirstVisibleItemPosition()) + 1) % count
-                    list.smoothScrollToPosition(next)
+                    val first = lm.findFirstCompletelyVisibleItemPosition().coerceAtLeast(lm.findFirstVisibleItemPosition())
+                    list.smoothScrollToPosition((first + 1) % count)
                 }
                 autoHandler.postDelayed(this, 6_000L)
             }
@@ -454,10 +574,10 @@ class SportsScheduleFragment : Fragment() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FeaturedCardVH {
             val v = LayoutInflater.from(parent.context).inflate(R.layout.item_sports_featured_card, parent, false)
-            // Grande carte : ~85 % de la largeur sur téléphone, 420 dp au plus.
+            // Carte moyenne : ~78 % de la largeur sur téléphone (la suivante dépasse), 300 dp au plus.
             val dm = parent.resources.displayMetrics
-            val width = (parent.width.takeIf { it > 0 } ?: dm.widthPixels) * 0.85f
-            v.layoutParams = v.layoutParams.apply { this.width = minOf(width.toInt(), (420 * dm.density).toInt()) }
+            val width = (parent.width.takeIf { it > 0 } ?: dm.widthPixels) * 0.78f
+            v.layoutParams = v.layoutParams.apply { this.width = minOf(width.toInt(), (300 * dm.density).toInt()) }
             return FeaturedCardVH(v)
         }
 
@@ -477,9 +597,9 @@ class SportsScheduleFragment : Fragment() {
         private val awayLogo: ImageView = view.findViewById(R.id.sports_featured_away_logo)
         private val away: TextView = view.findViewById(R.id.sports_featured_away)
         private val title: TextView = view.findViewById(R.id.sports_featured_title)
+        private val watch: TextView = view.findViewById(R.id.sports_featured_watch)
 
         fun bind(m: Match) {
-            // Fond aux couleurs des deux équipes, assombri pour que le texte blanc reste lisible.
             val base = itemView.context.colorFromAttribute(R.attr.missaSurfaceElevated)
             val c1 = darken(m.home?.color ?: base)
             val c2 = darken(m.away?.color ?: base)
@@ -491,22 +611,19 @@ class SportsScheduleFragment : Fragment() {
             if (m.isTeamMatch) {
                 homeLogo.loadImage(m.home!!.logo)
                 awayLogo.loadImage(m.away!!.logo)
-                home.text = m.home.name
-                away.text = m.away.name
+                home.text = m.home.shortName
+                away.text = m.away.shortName
                 center.text = centerText(m)
                 time.text = MissaSportsSchedule.timeText(m)
             } else {
                 title.text = m.title ?: m.competition
             }
-            styleStatePill(state, m, onDark = true)
-            itemView.contentDescription = "${m.competition}, ${matchLabel(m)}, ${state.text}"
-            itemView.setOnClickListener { openMatch(m) }
+            styleState(state, m, onDark = true)
+            styleWatch(watch, m, onDark = true)
+            itemView.contentDescription = "${m.competition}, ${matchLabel(m)}, ${state.text}, ${watch.text}"
+            bindClicks(itemView, m)
         }
 
-        private fun darken(color: Int): Int = ColorUtils.blendARGB(color, Color.BLACK, 0.45f)
-    }
-
-    companion object {
-        private const val PAYLOAD_TICK = "tick"
+        private fun darken(color: Int): Int = ColorUtils.blendARGB(color, Color.BLACK, 0.5f)
     }
 }

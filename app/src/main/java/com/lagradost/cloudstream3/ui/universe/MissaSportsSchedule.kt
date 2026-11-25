@@ -41,7 +41,8 @@ object MissaSportsSchedule {
 
     enum class State { UPCOMING, LIVE, FINISHED }
 
-    data class Side(val name: String, val logo: String?, val score: String?, val color: Int?)
+    /** [shortName] : nom court pour les cartes (« Celtics », « Barcelona »). */
+    data class Side(val name: String, val shortName: String, val logo: String?, val score: String?, val color: Int?)
 
     data class Match(
         val id: String,
@@ -242,8 +243,12 @@ object MissaSportsSchedule {
             for (k in 0 until competitors.length()) {
                 val c = competitors.optJSONObject(k) ?: continue
                 val team = c.optJSONObject("team") ?: continue
+                val full = frenchTeamName(team.optString("displayName").ifBlank { team.optString("name") })
+                val short = frenchNames[team.optString("displayName")]
+                    ?: team.optString("shortDisplayName").ifBlank { full }
                 val side = Side(
-                    name = frenchTeamName(team.optString("displayName").ifBlank { team.optString("name") }),
+                    name = full,
+                    shortName = short,
                     logo = team.optString("logo").ifBlank { null },
                     score = c.optString("score").ifBlank { null }?.takeIf { state != State.UPCOMING },
                     color = parseColor(team.optString("color"))

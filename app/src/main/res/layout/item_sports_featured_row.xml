@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Carrousel « À la une » : grandes cartes qui défilent toutes seules. -->
+<!-- Carrousel « À la une » : cartes moyennes qui défilent toutes seules. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="8dp">
+    android:paddingTop="6dp">
 
     <TextView
-        style="@style/TextAppearance.Missa.RowTitle"
+        style="@style/TextAppearance.Missa.Caption"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:accessibilityHeading="true"
         android:paddingBottom="6dp"
-        android:text="@string/missa_sports_featured" />
+        android:text="@string/missa_sports_featured"
+        android:textAllCaps="true"
+        android:textStyle="bold" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/sports_featured_recycler"

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4.9.5 : programme des matchs de l'univers Sports (voir SportsScheduleFragment). -->
+<!-- 4.9.5 : univers Sports = programme des matchs (voir SportsScheduleFragment). -->
 <androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -13,36 +13,59 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- En-tête : titre, accès aux diffusions des extensions, actualiser -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="@dimen/missa_section_horizontal_padding"
-            android:paddingTop="8dp"
+            android:paddingTop="10dp"
             android:paddingEnd="@dimen/missa_section_horizontal_padding">
 
             <TextView
                 android:id="@+id/sports_title"
-                style="@style/TextAppearance.Missa.ScreenTitle"
+                style="@style/TextAppearance.Missa.RowTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:accessibilityHeading="true"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/missa_sports_schedule_title" />
 
-            <com.google.android.material.button.MaterialButton
+            <TextView
+                android:id="@+id/sports_streams_btn"
+                style="@style/TextAppearance.Missa.Caption"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/missa_sports_chip_bg"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/missa_sports_all_streams"
+                android:textColor="?attr/textColor"
+                android:textStyle="bold" />
+
+            <ImageView
                 android:id="@+id/sports_refresh_btn"
-                style="@style/Widget.Missa.Button.Icon"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/missa_sports_chip_bg"
                 android:contentDescription="@string/missa_sports_refresh"
-                app:icon="@drawable/ic_refresh" />
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_refresh"
+                app:tint="?attr/textColor" />
         </LinearLayout>
 
-        <!-- Sports : Tous, Football, Basket, Combat, F1 -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="10dp"
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingStart="@dimen/missa_section_horizontal_padding"
@@ -56,11 +79,10 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <!-- État : Tous, En direct, À venir, Terminés -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="8dp"
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingStart="@dimen/missa_section_horizontal_padding"
@@ -93,6 +115,7 @@
             android:clipToPadding="false"
             android:descendantFocusability="afterDescendants"
             android:paddingStart="@dimen/missa_section_horizontal_padding"
+            android:paddingTop="4dp"
             android:paddingEnd="@dimen/missa_section_horizontal_padding"
             android:paddingBottom="24dp" />
     </LinearLayout>

@@ -189,6 +189,14 @@ Puis, à la demande (captures d'une autre application de sport) :
   (titres alignés), icône dans une pastille ; Docs & Live et Jeunesse affichent leurs vidéos,
   Podcasts ses émissions (avant : aucune valeur, tuile plus basse).
 
+- **Sports, après essai** : l'onglet Sports s'ouvre directement sur le programme des matchs
+  (les rangées de vidéos des extensions sont dans « Toutes les diffusions ») ; chaque match est
+  relié à ses diffusions (deux équipes citées, « live » d'abord pour un match en cours) :
+  « ▶ Regarder » lance la meilleure directement, même avant le début (page d'attente de la
+  source), appui long pour en choisir une autre, sinon « Lien bientôt » ; filtre « Avec lien » ;
+  cartes « À la une » et cartes de match plus petites, petites pastilles alignées, noms courts
+  des équipes (« Celtics »).
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur
