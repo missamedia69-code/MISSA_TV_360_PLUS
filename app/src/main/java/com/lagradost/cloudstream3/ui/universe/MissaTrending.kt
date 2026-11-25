@@ -187,9 +187,22 @@ object MissaTrending {
         var other = 0
         for (ch in name) {
             if (!ch.isLetter()) continue
-            if (Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.LATIN) latin++ else other++
+            if (isLatinLetter(ch)) latin++ else other++
         }
         return other > latin
+    }
+
+    /**
+     * Lettre de l'alphabet latin (avec accents). Sans Character.UnicodeScript, qui n'existe
+     * qu'à partir d'Android 7 : sur Android 6 (minimum de l'appli) l'appel faisait échouer le
+     * tri de l'accueil.
+     */
+    private fun isLatinLetter(ch: Char): Boolean {
+        val c = ch.code
+        return c < 0x0250 || // latin de base, Latin-1, Latin étendu A et B
+            c in 0x1E00..0x1EFF || // Latin étendu additionnel (vietnamien…)
+            c in 0x2C60..0x2C7F || c in 0xA720..0xA7FF || // Latin étendu C et D
+            c in 0xFF21..0xFF5A // lettres latines pleine chasse
     }
 
     private val episodeMarker = Regex(
