@@ -31,8 +31,17 @@ object MissaChannelMerge {
         "hd", "fhd", "uhd", "sd", "hq", "lq", "4k", "8k", "hevc", "h264", "h265", "x264", "x265",
         "720p", "1080p", "1080i", "2160p", "576p", "480p", "360p", "50fps", "60fps", "fps",
         "backup", "bkp", "alt", "alternative", "secours", "live", "direct",
-        "officiel", "official", "stream", "multi", "vip", "fr"
+        "officiel", "official", "stream", "multi", "vip"
     )
+
+    /** Langue / pays écrits de plusieurs façons : « FR », « French », « Français » → « france ». */
+    private val aliases = mapOf(
+        "fr" to "france", "fra" to "france", "french" to "france", "francais" to "france",
+        "sport" to "sports",
+    )
+
+    /** Marques dont le mot « Sports » est facultatif : « beIN XTRA 1 » = « beIN SPORTS XTRA 1 ». */
+    private val sportsBrands = setOf("bein")
 
     private val accents = Regex("\\p{Mn}+")
     private val brackets = Regex("\\([^)]*\\)|\\[[^\\]]*\\]|\\{[^}]*\\}")
@@ -41,8 +50,11 @@ object MissaChannelMerge {
     private val separators = Regex("[^a-z0-9]+")
 
     /**
-     * Nom normalisé : « beIN Sports 1 HD », « BEIN SPORT 1 (1080p) », « FR: beIN Sports1 »
-     * donnent tous « beinsports1 ». Le numéro reste : beIN Sports 1 ≠ beIN Sports 2.
+     * Nom normalisé : les mots utiles, sans doublon, dans l'ordre alphabétique.
+     * « beIN Sports 1 HD », « BEIN SPORT 1 (1080p) », « beIN Sports1 » → « 1-bein » ;
+     * « beIN SPORTS 3 France » et « beIN France 3 » → « 3-bein-france » ;
+     * « beIN SPORTS XTRA 1 » et « beIN XTRA 1 » → « 1-bein-xtra ».
+     * Le numéro reste : beIN Sports 1 ≠ beIN Sports 2 ; la version française reste distincte.
      */
     fun key(name: String): String {
         var s = Normalizer.normalize(name, Normalizer.Form.NFD).replace(accents, "")
@@ -56,8 +68,10 @@ object MissaChannelMerge {
         s = s.replace(letterDigit, " ")
         val words = s.split(separators)
             .filter { it.isNotBlank() && it !in noise }
-            .map { if (it == "sport") "sports" else it }
-        return words.joinToString("")
+            .map { aliases[it] ?: it }
+            .toSortedSet()
+        if (words.any { it in sportsBrands } && words.size > 2) words.remove("sports")
+        return words.joinToString("-")
     }
 
     /**

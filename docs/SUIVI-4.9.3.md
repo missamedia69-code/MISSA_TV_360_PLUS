@@ -230,6 +230,8 @@ Puis, à la demande (captures d'une autre application de sport) :
   du dépôt, puis les extensions de la plus fiable à la moins fiable. Erreur ou pas d'image en
   12 s → source suivante (« Source 2 sur 4… ») ; toutes en échec → « Chaîne indisponible pour
   le moment ». Automatique pour toute source ajoutée plus tard dans `extensions/config.json`.
+  Noms comparés mot à mot dans n'importe quel ordre : « beIN SPORTS 3 France » = « beIN France
+  3 », « beIN SPORTS XTRA 1 » = « beIN XTRA 1 » ; FR / French / France = même version.
 - **Logos radio de l'accueil en miniature** (cartes paysage « Musiques, Podcasts & Radio ») :
   marges du logo calculées avec la taille finale de la carte (et non celle de la carte
   recyclée), cadrage de l'image recalculé, logo décodé à la taille du cadre. Nom affiché sous
