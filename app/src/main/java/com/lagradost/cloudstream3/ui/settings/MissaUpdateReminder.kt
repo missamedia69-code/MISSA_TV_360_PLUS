@@ -17,27 +17,19 @@ import com.lagradost.cloudstream4.AppSettings
 import org.json.JSONObject
 
 /**
- * 4.9.6 : rappels de mise à jour.
+ * 4.9.6 : rappels de mise à jour, sans insister.
  *
- * Avant, la fenêtre « Mise à jour » n'apparaissait qu'à l'ouverture de l'appli, et « Ignorer »
- * la faisait taire pour toujours (jusqu'à la version suivante). Beaucoup d'appareils restaient
- * donc sur d'anciennes versions. Maintenant :
- *  - **notification** quand une version plus récente existe, même si l'appli n'est pas ouverte
- *    (signe de vie quotidien, [com.lagradost.cloudstream3.ui.activation.MissaHeartbeatWorker]) :
- *    au plus une fois tous les [NOTIFY_EVERY_MS] ;
- *  - **« Ignorer » ne dure que [SKIP_LASTS_MS]** : la fenêtre revient ensuite ;
- *  - **rappel lancé depuis MISSA Admin** : nouvelle notification tout de suite et fenêtre
- *    réaffichée à la prochaine ouverture, même après « Ignorer ». Rappel « important » : la
- *    fenêtre revient à chaque ouverture (au plus toutes les [IMPORTANT_EVERY_MS]).
+ *  - À l'ouverture, quand une nouvelle version existe, la fenêtre « Mise à jour » s'affiche
+ *    **une seule fois** pour cette version (voir MainActivityScreen) ; ensuite l'appli ne la
+ *    remontre plus d'elle-même.
+ *  - Les rappels suivants viennent de l'administrateur : « Relancer le rappel » dans MISSA
+ *    Admin. L'appareil pas à jour reçoit alors **une notification** (au signe de vie quotidien,
+ *    sous 24 h) et la fenêtre réapparaît **une fois** à la prochaine ouverture.
  */
 object MissaUpdateReminder {
     private const val PREFS = "missa_update_reminder"
     private const val CHANNEL_ID = "missa_updates"
     private const val NOTIFICATION_ID = 4_906
-
-    private const val NOTIFY_EVERY_MS = 3L * 24 * 60 * 60 * 1000
-    private const val SKIP_LASTS_MS = 3L * 24 * 60 * 60 * 1000
-    private const val IMPORTANT_EVERY_MS = 2L * 60 * 60 * 1000
 
     /** Ouverture depuis la notification : chercher la mise à jour tout de suite. */
     const val EXTRA_CHECK_UPDATE = "missa_check_update"
@@ -62,9 +54,8 @@ object MissaUpdateReminder {
         }
         if (!allowNotify || code <= BuildConfig.VERSION_CODE || version.isBlank()) return
         val now = System.currentTimeMillis()
-        val newReminder = reminderAt > p.getLong("notifiedReminderAt", 0L)
-        val due = now - p.getLong("notifiedAt", 0L) >= NOTIFY_EVERY_MS
-        if (!newReminder && !due) return
+        // Seulement quand l'administrateur a lancé un rappel qu'on n'a pas encore montré.
+        if (reminderAt <= 0L || reminderAt <= p.getLong("notifiedReminderAt", 0L)) return
         if (notify(ctx, version, important)) {
             p.edit {
                 putLong("notifiedAt", now)
@@ -109,38 +100,23 @@ object MissaUpdateReminder {
     }.getOrDefault(false)
 
     /**
-     * À l'ouverture, avant la recherche automatique : remet à zéro « Ignorer » s'il date de plus
-     * de [SKIP_LASTS_MS] ou si un rappel a été lancé depuis, et dit si la recherche doit partir
-     * tout de suite (sans attendre le délai de 6 h / 24 h).
+     * À l'ouverture, avant la recherche automatique : si l'administrateur a lancé un rappel
+     * depuis la dernière fois, on efface « déjà proposée » pour que la fenêtre réapparaisse une
+     * fois, et la recherche part tout de suite. Sinon rien : l'appli n'insiste pas.
      */
     fun beforeAutoCheck(ctx: Context): Boolean {
         val p = prefs(ctx)
-        val now = System.currentTimeMillis()
-        val settings = runCatching { AppSettings(ctx) }.getOrNull()
-        val skip = settings?.updates?.skipUpdate?.get().orEmpty()
-        var force = p.getBoolean("checkNext", false)
-
-        // Date à laquelle « Ignorer » a été choisi (vue à la première ouverture qui suit).
-        if (skip != p.getString("skipSeen", "")) {
-            p.edit { putString("skipSeen", skip); putLong("skipSeenAt", now) }
-        }
         val reminderAt = p.getLong("reminderAt", 0L)
-        val newReminder = reminderAt > p.getLong("handledReminderAt", 0L)
         val outdated = p.getLong("latestCode", 0L) > BuildConfig.VERSION_CODE
-        val important = p.getBoolean("important", false) && outdated
-        if (skip.isNotEmpty() && (newReminder || important || now - p.getLong("skipSeenAt", now) >= SKIP_LASTS_MS)) {
-            settings?.updates?.skipUpdate?.set("")
-            p.edit { putString("skipSeen", ""); putLong("skipSeenAt", now) }
+        val newReminder = reminderAt > p.getLong("handledReminderAt", 0L)
+        val fromNotification = p.getBoolean("checkNext", false)
+        if (!newReminder && !fromNotification) return false
+        p.edit {
+            putLong("handledReminderAt", reminderAt)
+            putBoolean("checkNext", false)
         }
-        if (newReminder) {
-            p.edit { putLong("handledReminderAt", reminderAt) }
-            if (outdated) force = true
-        }
-        if (important && now - p.getLong("importantShownAt", 0L) >= IMPORTANT_EVERY_MS) {
-            p.edit { putLong("importantShownAt", now) }
-            force = true
-        }
-        if (force) p.edit { putBoolean("checkNext", false) }
-        return force
+        if (!outdated) return false
+        runCatching { AppSettings(ctx).updates.skipUpdate.set("") }
+        return true
     }
 }

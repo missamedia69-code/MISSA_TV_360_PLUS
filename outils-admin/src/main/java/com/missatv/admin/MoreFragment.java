@@ -275,28 +275,19 @@ public class MoreFragment extends BaseFragment {
         }
         JSONObject r = o.optJSONObject("reminder");
         if (r != null && r.optLong("at") > 0) {
-            box.addView(Ui.text(c, (r.optBoolean("important") ? "Rappel important" : "Rappel") + " envoyé le "
+            box.addView(Ui.text(c, "Dernier rappel envoyé le "
                 + Fmt.dateTime(r.optLong("at")) + ".", 12.5f, Ui.ACCENT, false));
         }
-        box.addView(Ui.text(c, "Les appareils pas à jour reçoivent une notification au plus tous les 3 jours. "
-            + "« Relancer » prévient tout le monde aujourd'hui et réaffiche la fenêtre « Mise à jour », même à "
-            + "ceux qui avaient choisi « Ignorer ». « Important » la réaffiche à chaque ouverture jusqu'à la mise à jour.",
+        box.addView(Ui.text(c, "À l'ouverture, l'appli propose une nouvelle version une seule fois, puis n'insiste plus. "
+            + "« Envoyer un rappel » : chaque appareil pas à jour reçoit une notification (sous 24 h) et la fenêtre "
+            + "« Mise à jour » réapparaît une fois à sa prochaine ouverture. Fonctionne à partir de la version 4.9.6.",
             12, Ui.DIM, false));
         MaterialButton outdated = button(c, box, "Voir les appareils pas à jour", true);
         outdated.setOnClickListener(v -> DevicesActivity.open(c, "outdated"));
-        MaterialButton send = button(c, box, "Relancer le rappel", false);
-        send.setOnClickListener(v -> confirm("Relancer le rappel ?",
+        MaterialButton send = button(c, box, "Envoyer un rappel", false);
+        send.setOnClickListener(v -> confirm("Envoyer un rappel ?",
             "Les appareils pas à jour recevront une notification lors de leur prochain signe de vie (dans les 24 h).",
             () -> post("/admin/update-reminder", "{\"action\":\"send\"}", "Rappel envoyé.")));
-        MaterialButton important = button(c, box, "Rappel important", true);
-        important.setOnClickListener(v -> confirm("Mise à jour importante ?",
-            "La fenêtre « Mise à jour » s'affichera à chaque ouverture de l'appli tant qu'elle n'est pas faite.",
-            () -> post("/admin/update-reminder", "{\"action\":\"send\",\"important\":true}", "Rappel important envoyé.")));
-        if (r != null && r.optLong("at") > 0) {
-            MaterialButton stop = button(c, box, "Arrêter le rappel", true);
-            stop.setOnClickListener(v -> confirm("Arrêter le rappel ?", "Les rappels automatiques (tous les 3 jours) continuent.",
-                () -> post("/admin/update-reminder", "{\"action\":\"stop\"}", "Rappel arrêté.")));
-        }
     }
 
     private static String versionName(Context c) {

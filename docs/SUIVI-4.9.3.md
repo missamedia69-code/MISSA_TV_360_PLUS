@@ -236,11 +236,11 @@ Puis, à la demande (captures d'une autre application de sport) :
   marges du logo calculées avec la taille finale de la carte (et non celle de la carte
   recyclée), cadrage de l'image recalculé, logo décodé à la taille du cadre. Nom affiché sous
   la carte (téléphone) : logo centré.
-- **Rappels de mise à jour** : notification « Nouvelle version X disponible » envoyée par le
-  signe de vie quotidien, même appli fermée (au plus tous les 3 jours) ; « Ignorer » ne dure
-  plus que 3 jours ; rappel lancé depuis MISSA Admin (Outils › Rappel de mise à jour) :
-  notification sous 24 h et fenêtre réaffichée même après « Ignorer » ; « Rappel important » :
-  fenêtre à chaque ouverture (au plus toutes les 2 h) jusqu'à la mise à jour.
+- **Rappels de mise à jour, sans insister** : à l'ouverture, une nouvelle version est proposée
+  **une seule fois** (même si on ferme la fenêtre) ; ensuite l'appli n'insiste plus. Les
+  rappels suivants viennent de l'administrateur : MISSA Admin › Outils › « Envoyer un rappel »
+  → notification sous 24 h (signe de vie quotidien) et fenêtre réaffichée une fois à la
+  prochaine ouverture, même après « Ignorer ». À partir de la 4.9.6.
 - **Appareils** : l'appli envoie aussi la version d'Android ; le serveur garde le pays de
   connexion (Cloudflare, sans l'adresse IP). Politique de confidentialité mise à jour.
 
@@ -249,8 +249,8 @@ Puis, à la demande (captures d'une autre application de sport) :
   code, modèle, Android, pays, version, installée / vue, état (abonné, essai, bloqué), fin
   d'abonnement, nombre d'appareils et payeur. Filtres : tous, abonnés, en essai, bloqués,
   sans nouvelles, pas à jour ; recherche par code ou modèle ; « Offrir des jours » au toucher.
-- **Rappel de mise à jour** : part des appareils à jour, « Relancer le rappel », « Rappel
-  important », « Arrêter ». Nouvelles adresses serveur : `/api/admin/devices`,
+- **Rappel de mise à jour** : part des appareils à jour, « Voir les appareils pas à jour »,
+  « Envoyer un rappel ». Nouvelles adresses serveur : `/api/admin/devices`,
   `/api/admin/update-reminder` (actives après publication du site depuis `main`).
 
 ### Site et administration
