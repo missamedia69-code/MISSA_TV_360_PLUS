@@ -74,12 +74,14 @@
     <ul>
       <li>a <strong>fingerprint</strong> of your device: a code computed from its Android ID,
         which cannot be turned back into that ID;</li>
-      <li>the device <strong>model</strong> and the app version.</li>
+      <li>the device <strong>model</strong>, the Android version and the app version;</li>
+      <li>the <strong>country</strong> of connection, as given by Cloudflare (your IP address is not stored).</li>
     </ul>
     <p>
       Once a day, even when closed, the app also sends a <strong>sign of life</strong> (the same
       fingerprint and the version number, nothing else): it only tells us whether the app is
-      still installed.
+      still installed. In reply, it says whether a new version exists, so the app can show an
+      update notification.
     </p>
     <p>
       If the app stopped abruptly (crash, closed by Android for lack of memory), it sends a
@@ -164,7 +166,7 @@
       date.
     </p>
 
-    <p class="updated">Last updated: November 9, 2026</p>
+    <p class="updated">Last updated: November 25, 2026</p>
     </div>
   </div>
 </main>

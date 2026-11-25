@@ -43,7 +43,9 @@ sealed class LogoGridItem {
         val logos: List<String>,
         val favorite: Boolean = false,
         val playing: Boolean = false,
-        val description: String = title
+        val description: String = title,
+        /** Petite pastille en haut à gauche (ex. « 4 sources »), ou null. */
+        val badge: String? = null
     ) : LogoGridItem()
 
     data class More(override val key: String = "__more__") : LogoGridItem()
@@ -250,6 +252,7 @@ class MissaLogoGridAdapter(
         private val monogram: TextView = view.findViewById(R.id.logo_tile_monogram)
         private val favorite: TextView = view.findViewById(R.id.logo_tile_favorite)
         private val playing: TextView = view.findViewById(R.id.logo_tile_playing)
+        private val badge: TextView = view.findViewById(R.id.logo_tile_badge)
         private val title: TextView = view.findViewById(R.id.logo_tile_title)
         private var current: LogoGridItem.Logo? = null
 
@@ -279,6 +282,8 @@ class MissaLogoGridAdapter(
             current = item
             favorite.isVisible = item.favorite
             playing.isVisible = item.playing
+            badge.text = item.badge
+            badge.isVisible = item.badge != null
             itemView.isSelected = item.playing
             itemView.contentDescription = item.description
         }

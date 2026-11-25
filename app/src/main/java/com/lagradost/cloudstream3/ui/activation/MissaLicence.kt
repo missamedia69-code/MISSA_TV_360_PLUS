@@ -135,11 +135,16 @@ object MissaLicence {
                     "deviceId" to deviceId(ctx),
                     "model" to "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
                     "version" to BuildConfig.VERSION_NAME,
+                    "android" to (Build.VERSION.RELEASE ?: ""),
                 ),
                 timeout = 15L,
             )
             if (!res.isSuccessful) return@withContext false
             val j = JSONObject(res.text)
+            // Appli ouverte : on garde seulement l'information (la fenêtre de mise à jour s'en sert).
+            runCatching {
+                com.lagradost.cloudstream3.ui.settings.MissaUpdateReminder.onServerHint(ctx, j.optJSONObject("update"), allowNotify = false)
+            }
             val received = System.currentTimeMillis()
             val serverTime = j.optLong("serverTime", received)
             p.edit {

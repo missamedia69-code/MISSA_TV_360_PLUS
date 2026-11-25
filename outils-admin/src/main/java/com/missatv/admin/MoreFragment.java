@@ -28,7 +28,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Outils : annonce dans l'appli, jours offerts, export des appareils, déconnexion. */
+/** Outils : rappel de mise à jour, annonce dans l'appli, jours offerts, appareils, déconnexion. */
 public class MoreFragment extends BaseFragment {
 
     private JSONObject announcements;
@@ -101,6 +101,14 @@ public class MoreFragment extends BaseFragment {
         Context c = requireContext();
         content.removeAllViews();
         setSubtitle("Outils d'administration");
+
+        // --- Rappel de mise à jour (2.2) ---
+        content.addView(Ui.section(c, "Rappel de mise à jour"));
+        MaterialCardView updCard = Ui.card(c);
+        LinearLayout upd = Ui.inner(updCard);
+        upd.addView(Ui.text(c, "Chargement…", 13, Ui.DIM, false));
+        content.addView(updCard);
+        loadUpdateReminder(upd);
 
         // --- Annonce dans l'appli ---
         content.addView(Ui.section(c, "Annonce dans l'appli"));
@@ -197,7 +205,9 @@ public class MoreFragment extends BaseFragment {
         LinearLayout export = Ui.inner(exportCard);
         export.addView(Ui.text(c, "Liste de tous les appareils (code, modèle, dates, état d'abonnement), "
             + "enregistrée dans « Téléchargements ». S'ouvre avec Excel ou Google Sheets.", 13, Ui.DIM, false));
-        MaterialButton csv = button(c, export, "Exporter la liste (CSV)", false);
+        MaterialButton seeList = button(c, export, "Voir la liste des appareils", false);
+        seeList.setOnClickListener(v -> DevicesActivity.open(c, "all"));
+        MaterialButton csv = button(c, export, "Exporter la liste (CSV)", true);
         csv.setOnClickListener(v -> exportCsv(csv));
         content.addView(exportCard);
 
@@ -221,6 +231,63 @@ public class MoreFragment extends BaseFragment {
             }));
         acc.addView(Ui.text(c, "MISSA Admin " + versionName(c), 12, Ui.DIM, false));
         content.addView(accCard);
+    }
+
+    /**
+     * Rappel de mise à jour : part des appareils sur la dernière version et bouton pour relancer
+     * tout le monde (notification + fenêtre « Mise à jour » à la prochaine ouverture).
+     */
+    private void loadUpdateReminder(LinearLayout box) {
+        Api.get(requireContext(), "/admin/update-reminder", new Api.Callback() {
+            @Override
+            public void ok(byte[] body) {
+                if (!isAdded()) return;
+                try {
+                    renderUpdateReminder(box, new JSONObject(Api.text(body)));
+                } catch (Exception e) {
+                    box.removeAllViews();
+                    box.addView(Ui.text(requireContext(), "Réponse illisible du serveur.", 13, Ui.DIM, false));
+                }
+            }
+
+            @Override
+            public void fail(int status, String message) {
+                if (!isAdded()) return;
+                box.removeAllViews();
+                box.addView(Ui.text(requireContext(), status == 404
+                    ? "Le serveur n'a pas encore cette fonction : publiez la mise à jour du site." : message,
+                    13, Ui.DIM, false));
+            }
+        });
+    }
+
+    private void renderUpdateReminder(LinearLayout box, JSONObject o) {
+        Context c = requireContext();
+        box.removeAllViews();
+        String latest = o.optString("latest");
+        long total = o.optLong("total"), upToDate = o.optLong("upToDate");
+        box.addView(Ui.text(c, latest.isEmpty() ? "Aucune version publiée." : "Dernière version : " + latest,
+            15, Ui.TEXT, true));
+        if (total > 0) {
+            box.addView(Ui.barRow(c, "À jour (appareils actifs sur 7 jours)", upToDate, total, Ui.GREEN));
+            box.addView(Ui.text(c, Fmt.n(total - upToDate) + " appareil(s) sur une ancienne version ("
+                + Fmt.pct(total - upToDate, total) + ").", 12.5f, Ui.DIM, false));
+        }
+        JSONObject r = o.optJSONObject("reminder");
+        if (r != null && r.optLong("at") > 0) {
+            box.addView(Ui.text(c, "Dernier rappel envoyé le "
+                + Fmt.dateTime(r.optLong("at")) + ".", 12.5f, Ui.ACCENT, false));
+        }
+        box.addView(Ui.text(c, "À l'ouverture, l'appli propose une nouvelle version une seule fois, puis n'insiste plus. "
+            + "« Envoyer un rappel » : chaque appareil pas à jour reçoit une notification (sous 24 h) et la fenêtre "
+            + "« Mise à jour » réapparaît une fois à sa prochaine ouverture. Fonctionne à partir de la version 4.9.6.",
+            12, Ui.DIM, false));
+        MaterialButton outdated = button(c, box, "Voir les appareils pas à jour", true);
+        outdated.setOnClickListener(v -> DevicesActivity.open(c, "outdated"));
+        MaterialButton send = button(c, box, "Envoyer un rappel", false);
+        send.setOnClickListener(v -> confirm("Envoyer un rappel ?",
+            "Les appareils pas à jour recevront une notification lors de leur prochain signe de vie (dans les 24 h).",
+            () -> post("/admin/update-reminder", "{\"action\":\"send\"}", "Rappel envoyé.")));
     }
 
     private static String versionName(Context c) {

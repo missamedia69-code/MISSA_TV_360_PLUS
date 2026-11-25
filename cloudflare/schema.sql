@@ -131,3 +131,13 @@ CREATE TABLE IF NOT EXISTS crashes (
   trace    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS crashes_at ON crashes(at);
+
+-- Détails des appareils pour la liste de l'administration (4.9.6) : version de l'appli et
+-- d'Android, pays (donné par Cloudflare d'après la connexion ; l'adresse IP n'est pas gardée).
+CREATE TABLE IF NOT EXISTS device_info (
+  id          TEXT PRIMARY KEY,          -- même empreinte que devices.id
+  version     TEXT,
+  android     TEXT,
+  country     TEXT,
+  updated_at  INTEGER NOT NULL
+);

@@ -76,12 +76,14 @@
     <ul>
       <li>une <strong>empreinte</strong> de votre appareil : un code calculé à partir de son
         identifiant Android, qui ne permet pas de retrouver cet identifiant ;</li>
-      <li>le <strong>modèle</strong> de l'appareil et la version de l'application.</li>
+      <li>le <strong>modèle</strong> de l'appareil, la version d'Android et celle de l'application ;</li>
+      <li>le <strong>pays</strong> de connexion, déduit par Cloudflare (votre adresse IP n'est pas enregistrée).</li>
     </ul>
     <p>
       Une fois par jour, même fermée, l'application envoie aussi un <strong>signe de vie</strong>
       (la même empreinte et le numéro de version, rien d'autre) : il nous indique seulement si
-      l'application est encore installée.
+      l'application est encore installée. En réponse, il indique si une nouvelle version existe :
+      l'application peut alors afficher une notification de mise à jour.
     </p>
     <p>
       Si l'application s'est arrêtée brutalement (plantage, fermeture par Android faute de mémoire),
@@ -168,7 +170,7 @@
       de mise à jour.
     </p>
 
-    <p class="updated">Dernière mise à jour : 9 novembre 2026</p>
+    <p class="updated">Dernière mise à jour : 25 novembre 2026</p>
     </div>
   </div>
 </main>

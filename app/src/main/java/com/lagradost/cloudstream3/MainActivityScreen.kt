@@ -159,6 +159,14 @@ object MainActivityScreen : Screen {
             }
 
             is GithubUpdateDialogState.UpdateFound -> {
+                // 4.9.6 : rappel automatique une seule fois par version. Dès que la fenêtre
+                // s'affiche d'elle-même, la version est marquée : elle ne revient plus seule
+                // (seul un rappel lancé depuis MISSA Admin la réaffiche, voir MissaUpdateReminder).
+                if (!dialog.isFromUser) {
+                    LaunchedEffect(state.file.nodeId) {
+                        onAction(GithubAction.SkipThisUpdate(state.file))
+                    }
+                }
                 cancelable = true
                 title = stringResource(
                     R.string.new_update_format,

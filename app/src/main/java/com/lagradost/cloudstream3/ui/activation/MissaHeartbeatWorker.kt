@@ -42,7 +42,15 @@ class MissaHeartbeatWorker(context: Context, params: WorkerParameters) : Corouti
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.outputStream.use { it.write(body) }
-                conn.responseCode in 200..299
+                val ok = conn.responseCode in 200..299
+                // 4.9.6 : la réponse dit s'il existe une version plus récente → notification.
+                if (ok) runCatching {
+                    val text = conn.inputStream.bufferedReader().use { it.readText() }
+                    com.lagradost.cloudstream3.ui.settings.MissaUpdateReminder.onServerHint(
+                        applicationContext, JSONObject(text).optJSONObject("update")
+                    )
+                }
+                ok
             } finally {
                 conn.disconnect()
             }

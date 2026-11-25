@@ -7,8 +7,8 @@ travail du 21 au 24 novembre 2026. Il sert de point de départ pour la prochaine
 
 | Élément | État |
 |---|---|
-| Version en ligne (site et mise à jour intégrée) | **4.9.5** (code 87), publiée le 25/11/2026 |
-| Contenu | 4.9.3 (jeton d'accès), 4.9.4, 4.9.5 (rapports box, téléphone, audit TV, accueil, Sports, écran pivoté) |
+| Version en ligne (site et mise à jour intégrée) | **4.9.6** (code 88), publiée le 25/11/2026 |
+| Contenu | 4.9.3 (jeton d'accès), 4.9.4, 4.9.5 (rapports box, téléphone, audit TV, accueil, Sports, écran pivoté), 4.9.6 (chargement par univers, chaînes fusionnées, rappels de mise à jour) ; MISSA Admin 2.2 |
 | Dépôt « AMSC French » | retiré de la configuration publiée |
 | Application administrateur | **MISSA Admin 2.1** (dossier `outils-admin/`, workflow « Application MISSA Admin (APK) ») |
 | Dépôt GitHub | privé depuis le 21/11/2026 |
@@ -209,6 +209,49 @@ Puis, à la demande (captures d'une autre application de sport) :
   du bas, logo « MISSA TV » masqué ; contenu, barre des univers et mini-lecteur décalés.
   Programme des matchs : à l'horizontale, sports, filtres et boutons sur une seule ligne ; matchs
   sur 2 colonnes à partir de 600 dp de large (3 à partir de 1 100 dp).
+
+### Version 4.9.6 (publiée le 25/11/2026)
+- **Chargement** : à l'ouverture, le catalogue gardé sur l'appareil s'affiche et n'est plus
+  retraité tant qu'il est récent (6 h en Wi-Fi, 12 h en données mobiles) et que les extensions
+  n'ont pas changé. Un rechargement ne retélécharge que les extensions de l'univers affiché ;
+  les autres reprennent leur copie (ou attendent qu'on ouvre leur univers). Changer d'univers
+  interrompt le chargement en cours (ce qui a été lu reste gardé). Sports et TV Direct : copies
+  de 30 min ; « Actualiser » du programme des matchs relit aussi les extensions de sport.
+  Tirer pour actualiser recharge l'univers affiché. Non fait : rechargement de nuit en
+  arrière-plan (il faudrait charger les extensions application fermée).
+- **Logos du programme des matchs** : club sans logo chez ESPN (CR Belouizdad, AS Douanes…) →
+  écusson aux initiales (« CRB », « DOU ») au lieu du logo d'une autre équipe resté sur la
+  carte recyclée (Galatasaray, Aston Villa). Logo de compétition absent : rien.
+- **TV Direct : une seule tuile par chaîne** : les doublons (liste du dépôt + extensions, ou
+  plusieurs extensions : « beIN Sports 1 » ×3-4) sont fusionnés d'après le nom normalisé
+  (sans HD/FHD/1080p/FR/[Geo-blocked]…, le numéro reste : beIN Sports 1 ≠ 2 ; mêmes noms de
+  pays différents dans la liste du dépôt restent séparés). Pastille « N sources ». Au clic, le
+  lecteur essaie les sources dans l'ordre : celle qui a marché la dernière fois, puis la liste
+  du dépôt, puis les extensions de la plus fiable à la moins fiable. Erreur ou pas d'image en
+  12 s → source suivante (« Source 2 sur 4… ») ; toutes en échec → « Chaîne indisponible pour
+  le moment ». Automatique pour toute source ajoutée plus tard dans `extensions/config.json`.
+  Noms comparés mot à mot dans n'importe quel ordre : « beIN SPORTS 3 France » = « beIN France
+  3 », « beIN SPORTS XTRA 1 » = « beIN XTRA 1 » ; FR / French / France = même version.
+- **Logos radio de l'accueil en miniature** (cartes paysage « Musiques, Podcasts & Radio ») :
+  marges du logo calculées avec la taille finale de la carte (et non celle de la carte
+  recyclée), cadrage de l'image recalculé, logo décodé à la taille du cadre. Nom affiché sous
+  la carte (téléphone) : logo centré.
+- **Rappels de mise à jour, sans insister** : à l'ouverture, une nouvelle version est proposée
+  **une seule fois** (même si on ferme la fenêtre) ; ensuite l'appli n'insiste plus. Les
+  rappels suivants viennent de l'administrateur : MISSA Admin › Outils › « Envoyer un rappel »
+  → notification sous 24 h (signe de vie quotidien) et fenêtre réaffichée une fois à la
+  prochaine ouverture, même après « Ignorer ». À partir de la 4.9.6.
+- **Appareils** : l'appli envoie aussi la version d'Android ; le serveur garde le pays de
+  connexion (Cloudflare, sans l'adresse IP). Politique de confidentialité mise à jour.
+
+### MISSA Admin 2.2
+- **Liste des appareils** (Outils › Voir la liste, ou toucher un chiffre du tableau de bord) :
+  code, modèle, Android, pays, version, installée / vue, état (abonné, essai, bloqué), fin
+  d'abonnement, nombre d'appareils et payeur. Filtres : tous, abonnés, en essai, bloqués,
+  sans nouvelles, pas à jour ; recherche par code ou modèle ; « Offrir des jours » au toucher.
+- **Rappel de mise à jour** : part des appareils à jour, « Voir les appareils pas à jour »,
+  « Envoyer un rappel ». Nouvelles adresses serveur : `/api/admin/devices`,
+  `/api/admin/update-reminder` (actives après publication du site depuis `main`).
 
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
