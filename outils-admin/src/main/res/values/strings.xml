@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MISSA Admin</string>
+    <string name="nav_dashboard">Accueil</string>
+    <string name="nav_stats">Statistiques</string>
+    <string name="nav_tickets">Tickets</string>
+    <string name="nav_crashes">Plantages</string>
+    <string name="nav_more">Plus</string>
 </resources>
