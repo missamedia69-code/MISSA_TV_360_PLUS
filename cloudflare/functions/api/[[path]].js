@@ -608,22 +608,25 @@ async function saspayCheck(env, payment) {
     await applyCompleted(env, payment.external_id, payment.amount, data.transaction_reference || data.transaction_id);
     return "COMPLETED";
   }
-  if (["FAILED", "CANCELLED", "EXPIRED"].includes(session) || ["FAILED", "CANCELLED"].includes(tx)) {
-    const status = session === "EXPIRED" ? "CANCELLED" : (tx || session);
+  // Seule la session décide de l'échec définitif. Un essai refusé (transaction FAILED) laisse
+  // la page de paiement ouverte : le client peut réessayer, avec un autre numéro ou un autre
+  // opérateur, et réussir. Avant, le paiement était marqué « échoué » dès le premier refus et
+  // n'était plus relu : un client qui réussissait au 2e essai payait sans être activé.
+  if (["FAILED", "CANCELLED", "EXPIRED"].includes(session)) {
     await env.DB.prepare("UPDATE payments SET status = ? WHERE external_id = ? AND status = 'PENDING'")
-      .bind(status === "FAILED" ? "FAILED" : "CANCELLED", payment.external_id).run();
-    return status;
+      .bind(session === "FAILED" ? "FAILED" : "CANCELLED", payment.external_id).run();
+    return session === "FAILED" ? "FAILED" : "CANCELLED";
   }
-  return "PENDING";
+  return tx === "FAILED" ? "RETRY" : "PENDING";
 }
 
 /** Paiements SasPay en attente d'un appareil (au plus toutes les 15 s, pendant 2 h). */
 async function saspayReconcile(env, deviceId, now) {
   const { results } = await env.DB.prepare(
     `SELECT external_id, kpay_ref, amount FROM payments
-     WHERE device_id = ? AND status = 'PENDING' AND created_at > ? AND last_check < ?
+     WHERE device_id = ? AND status IN ('PENDING', 'FAILED') AND created_at > ? AND last_check < ?
        AND kpay_ref IS NOT NULL AND external_id LIKE 'MTS-%'
-     LIMIT 3`
+     ORDER BY created_at DESC LIMIT 3`
   ).bind(deviceId, now - 2 * 60 * 60 * 1000, now - 15000).all();
   for (const p of results || []) {
     await env.DB.prepare("UPDATE payments SET last_check = ? WHERE external_id = ?").bind(now, p.external_id).run();
@@ -655,7 +658,7 @@ async function saspayWebhook(request, env) {
   const now = Date.now();
   const { results } = await env.DB.prepare(
     `SELECT external_id, kpay_ref, amount FROM payments
-     WHERE status = 'PENDING' AND external_id LIKE 'MTS-%' AND kpay_ref IS NOT NULL AND created_at > ?
+     WHERE status IN ('PENDING', 'FAILED') AND external_id LIKE 'MTS-%' AND kpay_ref IS NOT NULL AND created_at > ?
      ORDER BY created_at DESC LIMIT 10`
   ).bind(now - 2 * 60 * 60 * 1000).all();
   for (const p of results || []) {
