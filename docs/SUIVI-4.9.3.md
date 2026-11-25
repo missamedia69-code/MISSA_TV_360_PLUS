@@ -182,6 +182,9 @@ Puis, à la demande (captures d'une autre application de sport) :
   équipes citées) ; sinon, proposition de recherche.
 - **« Football en direct » sans football américain** (NFL, NCAA) : rangé avec les autres sports.
 
+- **Affiches de films en paysage à l'accueil** : un seul titre « direct » dans une rangée la
+  faisait passer entièrement en paysage. Le format suit maintenant la majorité des titres.
+
 ### Site et administration
 - Dépôt passé en **privé** ; mentions légales : code source (GPL-3.0) fourni sur demande.
 - **Pixel Meta** (identifiant 1949482769368544) avec bandeau d'accord ; événement Lead sur

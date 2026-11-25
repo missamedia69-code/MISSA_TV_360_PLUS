@@ -1371,7 +1371,9 @@ class MediaUniverseViewModel : ViewModel() {
             val chipLabel: String,
             val rank: Int,
             val items: MutableList<SearchResponse> = ArrayList(),
-            var isHorizontal: Boolean = definition.isHorizontalCards
+            var isHorizontal: Boolean = definition.isHorizontalCards,
+            /** 4.9.5 : nombre de vignettes « direct » (paysage) dans la rangée. */
+            var liveItems: Int = 0
         )
 
         val buckets = LinkedHashMap<String, BucketData>()
@@ -1824,19 +1826,32 @@ class MediaUniverseViewModel : ViewModel() {
                 // « Billions » 6 fois de suite, un épisode par vignette).
                 val dupKey = if (popularityOrdered) MissaTrending.duplicateKey(entry.primary.name) else ""
                 val seen = if (dupKey.isNotEmpty()) seenTitlesByBucket.getOrPut(cat.id) { HashSet() } else null
+                var added = false
                 if (bucket.items.size < 40 && bucket.items.none { it.url == entry.primary.url } &&
                     (seen == null || seen.add(dupKey))
                 ) {
                     bucket.items.add(entry.primary)
+                    added = true
                 }
                 if (definition.isHorizontalCards ||
                     cat == MissaCategory.HOME_LIVE ||
-                    cat == MissaCategory.DOCS_LIVE ||
-                    entryIsLive ||
-                    entry.effectiveType == TvType.Live
+                    cat == MissaCategory.DOCS_LIVE
                 ) {
                     bucket.isHorizontal = true
+                } else if (added && (entryIsLive || entry.effectiveType == TvType.Live)) {
+                    // 4.9.5 : avant, UN seul titre « direct » (mot « live » dans un titre, rubrique
+                    // « En direct », lien YouTube…) faisait passer TOUTE la rangée en paysage, et
+                    // les affiches de films y étaient recadrées. Décision à la majorité (plus bas).
+                    bucket.liveItems++
                 }
+            }
+        }
+
+        // 4.9.5 : une rangée ne passe en paysage que si la majorité de ses vignettes sont des
+        // directs (chaînes, flux) ; sinon les affiches restent en portrait.
+        for (bucket in buckets.values) {
+            if (!bucket.isHorizontal && bucket.items.isNotEmpty() && bucket.liveItems * 2 > bucket.items.size) {
+                bucket.isHorizontal = true
             }
         }
 
