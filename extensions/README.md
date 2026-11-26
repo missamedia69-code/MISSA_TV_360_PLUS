@@ -21,17 +21,36 @@ ultérieurement. Une installation neuve a besoin du réseau pour télécharger l
 Tant que ce fichier n'existe pas (ou s'il ne contient aucune extension valide), rien n'est
 modifié sur les appareils.
 
-## Créer le fichier depuis l'application
+## Publier la configuration depuis l'application (recommandé)
 
-1. Sur votre appareil, installez les extensions et réglez leurs univers.
-2. **Paramètres → Extensions** (code administrateur), menu **⋮** →
-   **Exporter la configuration (MISSA TV)**.
-3. Le fichier `missa_extensions_config_<date>.json` est enregistré dans le dossier de
-   sauvegarde (**Téléchargements** par défaut, réglable dans *Mises à jour et Sauvegarde*).
-4. Déposez-le ici sous le nom **`extensions/config.json`**, sur `main`.
+1. Sur l'appareil administrateur, installez les extensions et réglez leurs univers.
+2. Ouvrez **Paramètres → Extensions** avec le code administrateur, puis le menu **⋮**.
+3. Choisissez **Publier la configuration (MISSA TV)** et confirmez le récapitulatif.
+4. Saisissez le jeton administrateur du serveur. Le serveur valide le JSON et met à jour
+   `extensions/config.json` sur la branche `main`. Le workflow Cloudflare publie ensuite
+   automatiquement le fichier pour les appareils clients.
+5. Les appareils récupèrent la configuration à leur prochaine synchronisation (au démarrage,
+   avec une vérification au plus toutes les 15 minutes).
 
-Pour essayer de nouvelles extensions sur votre appareil sans qu'elles soient retirées au
-démarrage suivant : menu **⋮** → **Ne plus synchroniser les extensions sur cet appareil**.
+### Configuration du droit de publication (une seule fois)
+
+Dans **GitHub → Settings → Secrets and variables → Actions → New repository secret**, ajoutez
+`MISSA_GITHUB_CONFIG_TOKEN`. Utilisez un jeton GitHub *fine-grained* limité à ce dépôt privé,
+avec uniquement **Contents: Read and write**. Le workflow le dépose comme secret Cloudflare
+`GITHUB_CONFIG_TOKEN` ; il reste côté serveur et n'est jamais intégré à l'APK.
+
+Le jeton administrateur demandé par l'application est le secret `MISSA_ADMIN_TOKEN` déjà
+utilisé par la page d'administration du serveur. Il doit être configuré sur Cloudflare par le
+workflow existant.
+
+### Export JSON manuel
+
+Le menu **Exporter la configuration (MISSA TV)** reste disponible pour enregistrer une copie
+locale `missa_extensions_config_<date>.json` dans le dossier de sauvegarde. Cette copie peut
+toujours être déposée manuellement sous le nom `extensions/config.json` sur `main`.
+
+Pour essayer de nouvelles extensions sur l'appareil administrateur sans qu'elles soient retirées
+au démarrage suivant : menu **⋮** → **Ne plus synchroniser les extensions sur cet appareil**.
 
 ## Format
 
