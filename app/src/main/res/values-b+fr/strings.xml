@@ -1511,7 +1511,7 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_ext_config_export_empty">Aucune extension installée à exporter</string>
     <string name="missa_ext_config_publish">Publier la configuration</string>
     <string name="missa_ext_config_publish_confirm_title">Publier la configuration des extensions ?</string>
-    <string name="missa_ext_config_publish_confirm_message">Cette configuration est complète et exclusive. Les extensions absentes de cette liste pourront être supprimées des appareils utilisateurs lors de leur prochaine synchronisation. Vérifie la liste avant de continuer. Le jeton administrateur du serveur sera demandé ensuite.</string>
+    <string name="missa_ext_config_publish_confirm_message">Cette publication enverra %1$d extensions depuis %2$d dépôts. La configuration est complète et exclusive : les extensions absentes de cette liste pourront être supprimées des appareils utilisateurs lors de leur prochaine synchronisation. Vérifie la liste avant de continuer. Le jeton administrateur du serveur sera demandé ensuite.</string>
     <string name="missa_ext_config_publish_continue">Continuer</string>
     <string name="missa_ext_config_publish_token_title">Jeton administrateur du serveur</string>
     <string name="missa_ext_config_publish_token_hint">Jeton administrateur</string>
