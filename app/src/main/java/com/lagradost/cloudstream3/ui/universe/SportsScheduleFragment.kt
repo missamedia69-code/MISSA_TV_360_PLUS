@@ -83,6 +83,7 @@ class SportsScheduleFragment : Fragment() {
     private lateinit var statusView: TextView
     private lateinit var recycler: RecyclerView
     private lateinit var tabs: LinearLayout
+    private lateinit var universeTabs: LinearLayout
     private lateinit var filters: LinearLayout
     private lateinit var headerRow: View
     private lateinit var filtersScroll: View
@@ -107,7 +108,9 @@ class SportsScheduleFragment : Fragment() {
         statusView = view.findViewById(R.id.sports_status)
         recycler = view.findViewById(R.id.sports_recycler)
         tabs = view.findViewById(R.id.sports_tabs)
+        universeTabs = view.findViewById(R.id.sports_universe_tabs)
         filters = view.findViewById(R.id.sports_filters)
+        buildUniverseTabs()
         headerRow = view.findViewById(R.id.sports_header_row)
         filtersScroll = view.findViewById(R.id.sports_filters_scroll)
 
@@ -126,10 +129,6 @@ class SportsScheduleFragment : Fragment() {
         // Actualiser : programme ET liens (extensions de sport et de TV relues tout de suite).
         swipe.setOnRefreshListener { refreshAll() }
         view.findViewById<View>(R.id.sports_refresh_btn).setOnClickListener { refreshAll() }
-        view.findViewById<View>(R.id.sports_streams_btn).setOnClickListener {
-            runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
-        }
-
         // Les diffusions viennent du catalogue des extensions : on le charge s'il ne l'est pas,
         // et on refait le lien match ↔ diffusion à chaque nouvelle version du catalogue.
         viewModel.onUniverseVisible("sports")
@@ -162,6 +161,22 @@ class SportsScheduleFragment : Fragment() {
         linkJob?.cancel()
         tickHandler.removeCallbacksAndMessages(null)
         super.onDestroyView()
+    }
+
+    /** Les deux onglets principaux restent immédiatement accessibles dans l'univers Sports. */
+    private fun buildUniverseTabs() {
+        if (!isAdded) return
+        universeTabs.removeAllViews()
+        universeTabs.addView(
+            chip(getString(R.string.missa_sports_tab_live_matches), true) {
+                // Onglet déjà actif : le clic ne déclenche aucun changement d'écran.
+            }
+        )
+        universeTabs.addView(
+            chip(getString(R.string.missa_sports_all_streams), false) {
+                runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
+            }
+        )
     }
 
     /** Peu de hauteur (téléphone à l'horizontale) : toutes les pastilles sur une seule ligne. */
