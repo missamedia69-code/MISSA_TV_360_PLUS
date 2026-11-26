@@ -1552,7 +1552,7 @@ Engine: %5$s (%6$s)</string>
     <string name="missa_ext_config_export_empty">No installed extension to export</string>
     <string name="missa_ext_config_publish">Publish configuration</string>
     <string name="missa_ext_config_publish_confirm_title">Publish the extension configuration?</string>
-    <string name="missa_ext_config_publish_confirm_message">This is a complete, exclusive configuration. Extensions missing from this list may be removed from users' devices at their next sync. Check the list first. The server administrator token will be requested next.</string>
+    <string name="missa_ext_config_publish_confirm_message">This will publish %1$d extensions from %2$d repositories. The configuration is complete and exclusive: extensions missing from this list may be removed from users' devices at their next sync. Check the list first. The server administrator token will be requested next.</string>
     <string name="missa_ext_config_publish_continue">Continue</string>
     <string name="missa_ext_config_publish_token_title">Server administrator token</string>
     <string name="missa_ext_config_publish_token_hint">Server administrator token</string>
