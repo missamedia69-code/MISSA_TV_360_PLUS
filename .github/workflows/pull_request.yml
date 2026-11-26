@@ -3,7 +3,7 @@ name: Artifact Build
 on: [pull_request]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,11 +27,7 @@ jobs:
         cache-read-only: false
 
     - name: Ensure binary compatibility
-      # This is to ensure that your code is backwards compatible.
-      # If this fails you need to add a @Prerelease annotation to new code.
-      # --refresh-dependencies : le cache Gradle restauré peut garder en mémoire un fichier
-      # « introuvable » sur Maven Central (panne passagère du dépôt) et faire échouer toutes
-      # les relances ; on redemande donc l'état des dépendances à chaque fois.
+      # Vérifie la compatibilité binaire Kotlin avant la compilation.
       run: ./gradlew library:checkKotlinAbi --refresh-dependencies
 
     - name: Run Gradle
@@ -54,13 +50,25 @@ jobs:
           echo "Android Lint report was not generated." | tee -a "$GITHUB_STEP_SUMMARY"
         fi
 
-    - name: Upload Artifact
-      # Dépôt privé : stockage des fichiers limité (500 Mo). Quota plein = pas de fichier,
-      # mais le contrôle reste vert (la compilation et les tests ont déjà réussi).
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        name: pull-request-build
-        path: |
-          app/build/outputs/apk/prerelease/debug/*.apk
-          outils-admin/build/outputs/apk/debug/*.apk
+    # GitHub Actions artifact storage is full on this repository. Publish the
+    # APKs as a private prerelease asset instead; release assets use separate storage.
+    - name: Publish APK downloads
+      if: github.event.pull_request.number == 76 && github.event.pull_request.head.repo.full_name == github.repository
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        APP_APK="$(find app/build/outputs/apk/prerelease/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+        ADMIN_APK="$(find outils-admin/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+        test -n "$APP_APK" || { echo "Missa TV 360 APK introuvable"; exit 1; }
+        test -n "$ADMIN_APK" || { echo "MISSA Admin APK introuvable"; exit 1; }
+        TAG="pr-76-${GITHUB_RUN_NUMBER}"
+        gh release create "$TAG" \
+          "$APP_APK#Missa TV 360 PLUS APK" \
+          "$ADMIN_APK#MISSA Admin APK" \
+          --repo "$GITHUB_REPOSITORY" \
+          --title "Missa TV 360 PLUS - Build PR #76 (${GITHUB_RUN_NUMBER})" \
+          --notes "APK compilés depuis le commit ${GITHUB_SHA}. Préversion de test de la branche ${GITHUB_REF_NAME}." \
+          --prerelease \
+          --target "$GITHUB_SHA"
