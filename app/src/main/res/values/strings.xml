@@ -1556,6 +1556,7 @@ Engine: %5$s (%6$s)</string>
     <string name="missa_ext_config_publish_continue">Continue</string>
     <string name="missa_ext_config_publish_token_title">Server administrator token</string>
     <string name="missa_ext_config_publish_token_hint">Server administrator token</string>
+    <string name="missa_ext_config_publish_token_required">Enter the server administrator token.</string>
     <string name="missa_ext_config_publish_done">Configuration of %1$d extensions published. Devices will receive it at their next sync.</string>
     <string name="missa_ext_config_publish_auth_failed">The server administrator token is incorrect.</string>
     <string name="missa_ext_config_publish_server_setup">Publishing is not configured. Add the GitHub secret MISSA_GITHUB_CONFIG_TOKEN and run the Cloudflare deployment workflow.</string>
@@ -1686,7 +1687,7 @@ Engine: %5$s (%6$s)</string>
     <string name="missa_result_timeout">This title is not responding. Try again, or search for it in your other extensions.</string>
     <string name="missa_my_list">My list</string>
     <string name="missa_sports_schedule_title">Match schedule</string>
-    <string name="missa_sports_schedule_entry">Match schedule</string>
+    <string name="missa_sports_schedule_entry">Live matches</string>
     <string name="missa_sports_schedule_entry_live">Matches · %d live</string>
     <string name="missa_sports_refresh">Refresh schedule</string>
     <string name="missa_sports_featured">Featured</string>
