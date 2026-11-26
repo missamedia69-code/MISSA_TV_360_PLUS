@@ -2,11 +2,8 @@ package com.lagradost.cloudstream3.ui.settings.extensions
 
 import android.app.Activity
 import android.content.Context
-import android.text.InputType
 import android.util.Log
-import android.widget.EditText
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.BackupUtils
@@ -174,122 +171,6 @@ object MissaExtensionsConfig {
         } catch (e: Exception) {
             logError(e)
             showToast(txt(R.string.backup_failed_error_format, e.toString()), Toast.LENGTH_LONG)
-        }
-    }
-
-    /**
-     * Demande une confirmation, puis le jeton administrateur serveur avant de publier.
-     * Le code local déverrouille l'écran ; seul le jeton serveur autorise l'écriture sur GitHub.
-     */
-    fun promptPublish(activity: Activity) = ioSafe {
-        try {
-            val entries = collect(activity)
-            if (entries.isEmpty()) {
-                showToast(R.string.missa_ext_config_export_empty, Toast.LENGTH_LONG)
-                return@ioSafe
-            }
-            val repositoryCount = entries.map { it.repositoryUrl }.distinct().size
-            withContext(Dispatchers.Main) {
-                if (!activity.isFinishing) {
-                    AlertDialog.Builder(activity, R.style.AlertDialogCustom)
-                        .setTitle(R.string.missa_ext_config_publish_confirm_title)
-                        .setMessage(
-                            activity.getString(
-                                R.string.missa_ext_config_publish_confirm_message,
-                                entries.size,
-                                repositoryCount
-                            )
-                        )
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.missa_ext_config_publish_continue) { _, _ ->
-                            promptServerToken(activity, entries)
-                        }
-                        .show()
-                }
-            }
-        } catch (e: Exception) {
-            logError(e)
-            showToast(txt(R.string.missa_ext_config_publish_failed, -1), Toast.LENGTH_LONG)
-        }
-    }
-
-    private fun promptServerToken(activity: Activity, entries: List<Entry>) {
-        val input = EditText(activity).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = activity.getString(R.string.missa_ext_config_publish_token_hint)
-            setSingleLine()
-        }
-        val dialog = AlertDialog.Builder(activity, R.style.AlertDialogCustom)
-            .setTitle(R.string.missa_ext_config_publish_token_title)
-            .setView(input)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.missa_ext_config_publish, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val token = input.text?.toString()?.trim().orEmpty()
-                if (token.isBlank()) {
-                    showToast(R.string.missa_ext_config_publish_token_required, Toast.LENGTH_SHORT)
-                } else {
-                    dialog.dismiss()
-                    publish(activity, token, entries)
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    /** Envoie le JSON au serveur ; le secret GitHub est conservé uniquement côté Cloudflare. */
-    private fun publish(activity: Activity, adminToken: String, entries: List<Entry>) = ioSafe {
-        var connection: HttpURLConnection? = null
-        try {
-            val configText = write(entries)
-            if (configText.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-                showToast(R.string.missa_ext_config_publish_too_large, Toast.LENGTH_LONG)
-                return@ioSafe
-            }
-
-            val endpoint = URL(MissaContentSource.SITE + "api/admin/extensions/config")
-            connection = (endpoint.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 10_000
-                readTimeout = 25_000
-                doOutput = true
-                useCaches = false
-                setRequestProperty("User-Agent", "MISSA-TV-360")
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setRequestProperty("Authorization", "Bearer $adminToken")
-            }
-            val payload = JSONObject().put("config", configText).toString()
-            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-
-            val status = connection.responseCode
-            val responseText = (if (status in 200..299) connection.inputStream else connection.errorStream)
-                ?.use { it.readBytes().toString(Charsets.UTF_8) }
-                .orEmpty()
-            val response = runCatching { JSONObject(responseText) }.getOrNull()
-            when {
-                status in 200..299 && response?.optBoolean("ok") == true -> {
-                    val count = response.optInt("extensionCount", entries.size)
-                    showToast(txt(R.string.missa_ext_config_publish_done, count), Toast.LENGTH_LONG)
-                }
-                status == 401 || status == 403 ->
-                    showToast(R.string.missa_ext_config_publish_auth_failed, Toast.LENGTH_LONG)
-                status == 503 && response?.optString("error") == "github_not_configured" ->
-                    showToast(R.string.missa_ext_config_publish_server_setup, Toast.LENGTH_LONG)
-                status == 409 ->
-                    showToast(R.string.missa_ext_config_publish_conflict, Toast.LENGTH_LONG)
-                else -> {
-                    Log.w(TAG, "Publication de la configuration refusée : HTTP $status")
-                    showToast(txt(R.string.missa_ext_config_publish_failed, status), Toast.LENGTH_LONG)
-                }
-            }
-        } catch (e: Exception) {
-            logError(e)
-            showToast(txt(R.string.missa_ext_config_publish_failed, -1), Toast.LENGTH_LONG)
-        } finally {
-            connection?.disconnect()
         }
     }
 
