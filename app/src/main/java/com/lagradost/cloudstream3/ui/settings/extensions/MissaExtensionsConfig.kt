@@ -208,7 +208,7 @@ object MissaExtensionsConfig {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val token = input.text?.toString()?.trim().orEmpty()
                 if (token.isBlank()) {
-                    showToast(R.string.missa_ext_config_publish_token_hint, Toast.LENGTH_SHORT)
+                    showToast(R.string.missa_ext_config_publish_token_required, Toast.LENGTH_SHORT)
                 } else {
                     dialog.dismiss()
                     publish(activity, token)
