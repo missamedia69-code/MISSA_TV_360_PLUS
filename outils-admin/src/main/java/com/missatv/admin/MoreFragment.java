@@ -258,7 +258,10 @@ public class MoreFragment extends BaseFragment {
     private void chooseExtensionConfig() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/json");
+        // Certains fournisseurs de fichiers Android déclarent les .json en octet-stream.
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+            new String[] { "application/json", "application/octet-stream", "text/plain" });
         try {
             startActivityForResult(intent, REQUEST_EXTENSION_CONFIG);
         } catch (Exception e) {
