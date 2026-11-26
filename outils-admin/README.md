@@ -15,7 +15,18 @@ site (`/api/admin/...`, mêmes données que la page /admin/).
   « Marquer traité » / « Rouvrir ». Pastille du nombre de tickets ouverts sur l'onglet.
 - **Plantages** : résumé sur 14 jours par type, liste, trace complète (copiable).
 - **Plus** : annonce dans l'appli (publier, remplacer, arrêter), jours offerts à un appareil,
+  import et publication d'une configuration d'extensions (JSON exporté depuis MISSA TV),
   export CSV des appareils dans « Téléchargements », page web, déconnexion.
+
+Pour publier une configuration d'extensions, exportez d'abord le JSON depuis **MISSA TV →
+Paramètres → Extensions → menu ⋮ → Exporter la configuration**. Dans MISSA Admin, ouvrez
+**Plus → Configuration des extensions**, sélectionnez le fichier, vérifiez le nombre d'extensions
+et de dépôts, puis confirmez. Le serveur publie le fichier `extensions/config.json` sur GitHub ;
+les appareils le récupèrent à leur prochaine synchronisation.
+
+Prérequis serveur : le secret GitHub Actions `MISSA_GITHUB_CONFIG_TOKEN` doit être un jeton
+*fine-grained* limité au dépôt MISSA TV avec **Contents: Read and write**. Le jeton est conservé
+côté serveur et n'est jamais intégré à l'APK.
 
 Courbes et histogrammes dessinés par l'appli (LineChartView, BarChartView), sans bibliothèque.
 
