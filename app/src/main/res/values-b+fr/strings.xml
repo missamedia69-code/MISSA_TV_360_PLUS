@@ -1670,6 +1670,7 @@ Moteur : %5$s (%6$s)</string>
         <item quantity="one">%d émission</item>
         <item quantity="other">%d émissions</item>
     </plurals>
+    <string name="missa_sports_tab_live_matches">Matchs en direct</string>
     <string name="missa_sports_all_streams">Toutes les diffusions</string>
     <string name="missa_sports_watch">▶ Regarder</string>
     <string name="missa_sports_watch_n">▶ Regarder · %d liens</string>
