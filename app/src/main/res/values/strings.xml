@@ -1711,6 +1711,7 @@ Engine: %5$s (%6$s)</string>
         <item quantity="one">%d show</item>
         <item quantity="other">%d shows</item>
     </plurals>
+    <string name="missa_sports_tab_live_matches">Live matches</string>
     <string name="missa_sports_all_streams">All streams</string>
     <string name="missa_sports_watch">▶ Watch</string>
     <string name="missa_sports_watch_n">▶ Watch · %d links</string>
