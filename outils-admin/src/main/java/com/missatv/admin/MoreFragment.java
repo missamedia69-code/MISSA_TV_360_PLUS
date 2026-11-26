@@ -1,5 +1,6 @@
 package com.missatv.admin;
 
+import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -21,15 +22,23 @@ import com.google.android.material.textfield.TextInputLayout;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /** Outils : rappel de mise à jour, annonce dans l'appli, jours offerts, appareils, déconnexion. */
 public class MoreFragment extends BaseFragment {
+
+    private static final int REQUEST_EXTENSION_CONFIG = 48217;
+    private static final int MAX_EXTENSION_CONFIG_BYTES = 1024 * 1024;
 
     private JSONObject announcements;
 
@@ -109,6 +118,18 @@ public class MoreFragment extends BaseFragment {
         upd.addView(Ui.text(c, "Chargement…", 13, Ui.DIM, false));
         content.addView(updCard);
         loadUpdateReminder(upd);
+
+        // --- Configuration des extensions ---
+        content.addView(Ui.section(c, "Configuration des extensions"));
+        MaterialCardView configCard = Ui.card(c);
+        LinearLayout config = Ui.inner(configCard);
+        config.addView(Ui.text(c,
+            "Importez le fichier JSON exporté depuis MISSA TV, vérifiez son contenu, puis publiez-le. " +
+            "Les appareils récupéreront la nouvelle configuration lors de leur prochaine synchronisation.",
+            13, Ui.DIM, false));
+        MaterialButton chooseConfig = button(c, config, "Choisir le fichier JSON à publier", false);
+        chooseConfig.setOnClickListener(v -> chooseExtensionConfig());
+        content.addView(configCard);
 
         // --- Annonce dans l'appli ---
         content.addView(Ui.section(c, "Annonce dans l'appli"));
@@ -231,6 +252,128 @@ public class MoreFragment extends BaseFragment {
             }));
         acc.addView(Ui.text(c, "MISSA Admin " + versionName(c), 12, Ui.DIM, false));
         content.addView(accCard);
+    }
+
+    /** Ouvre le sélecteur de fichiers pour choisir le JSON exporté depuis MISSA TV. */
+    private void chooseExtensionConfig() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        try {
+            startActivityForResult(intent, REQUEST_EXTENSION_CONFIG);
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Impossible d'ouvrir le sélecteur de fichiers.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_EXTENSION_CONFIG || resultCode != Activity.RESULT_OK ||
+            data == null || data.getData() == null) return;
+        try {
+            byte[] bytes = readExtensionConfig(data.getData());
+            String configText = new String(bytes, StandardCharsets.UTF_8);
+            JSONObject root = new JSONObject(configText);
+            JSONArray extensions = root.optJSONArray("extensions");
+            if (root.optInt("version") != 1 || !root.optBoolean("exclusif") ||
+                extensions == null || extensions.length() == 0) {
+                throw new IllegalArgumentException("Format de configuration invalide.");
+            }
+
+            Set<String> repositories = new HashSet<>();
+            for (int i = 0; i < extensions.length(); i++) {
+                JSONObject entry = extensions.optJSONObject(i);
+                if (entry == null || entry.optString("depot").trim().isEmpty() ||
+                    entry.optString("extension").trim().isEmpty() ||
+                    entry.optJSONArray("univers") == null) {
+                    throw new IllegalArgumentException("Une extension du fichier est incomplète.");
+                }
+                repositories.add(entry.optString("depot"));
+            }
+
+            String summary = "Fichier : " + extensions.length() + " extensions dans " +
+                repositories.size() + " dépôts.\n\n" +
+                "Attention : cette configuration est exclusive. Les extensions absentes de la liste " +
+                "pourront être supprimées des appareils utilisateurs à leur prochaine synchronisation. " +
+                "Vérifiez le fichier avant de publier.";
+            new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Vérifier la configuration")
+                .setMessage(summary)
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Publier", (dialog, which) ->
+                    publishExtensionConfig(configText, extensions.length()))
+                .show();
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Fichier JSON invalide : " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private byte[] readExtensionConfig(Uri uri) throws Exception {
+        try (InputStream input = requireContext().getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IllegalStateException("Fichier inaccessible.");
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > MAX_EXTENSION_CONFIG_BYTES) {
+                    throw new IllegalArgumentException("Le fichier dépasse 1 Mo.");
+                }
+                output.write(buffer, 0, read);
+            }
+            if (total == 0) throw new IllegalArgumentException("Le fichier est vide.");
+            return output.toByteArray();
+        }
+    }
+
+    private void publishExtensionConfig(String configText, int count) {
+        if (!isAdded()) return;
+        try {
+            JSONObject body = new JSONObject().put("config", configText);
+            Toast.makeText(requireContext(), "Publication de la configuration…", Toast.LENGTH_SHORT).show();
+            Api.post(requireContext(), "/admin/extensions/config", body.toString(), new Api.Callback() {
+                @Override
+                public void ok(byte[] responseBody) {
+                    if (!isAdded()) return;
+                    try {
+                        JSONObject response = new JSONObject(Api.text(responseBody));
+                        int publishedCount = response.optInt("extensionCount", count);
+                        String message = "Configuration de " + publishedCount + " extensions publiée. " +
+                            "Les appareils la recevront lors de leur prochaine synchronisation.";
+                        String commitUrl = response.optString("commitUrl");
+                        if (!commitUrl.isEmpty() && !commitUrl.equals("null")) message += "\n\n" + commitUrl;
+                        new MaterialAlertDialogBuilder(requireContext())
+                            .setTitle("Publication réussie")
+                            .setMessage(message)
+                            .setPositiveButton("Fermer", null)
+                            .show();
+                    } catch (Exception e) {
+                        Toast.makeText(requireContext(), "Configuration publiée.", Toast.LENGTH_LONG).show();
+                    }
+                }
+
+                @Override
+                public void fail(int status, String message) {
+                    if (!isAdded()) return;
+                    String detail = status == 503
+                        ? "Publication non configurée : ajoutez le secret GitHub MISSA_GITHUB_CONFIG_TOKEN puis relancez le workflow Cloudflare."
+                        : status == 409
+                            ? "Le fichier GitHub a changé pendant la publication. Rechargez la configuration et réessayez."
+                            : status == 403
+                                ? "Mot de passe administrateur refusé."
+                                : message;
+                    new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Publication impossible")
+                        .setMessage(detail)
+                        .setPositiveButton("Fermer", null)
+                        .show();
+                }
+            });
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Impossible de préparer la publication.", Toast.LENGTH_LONG).show();
+        }
     }
 
     /**
