@@ -1515,6 +1515,7 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_ext_config_publish_continue">Continuer</string>
     <string name="missa_ext_config_publish_token_title">Jeton administrateur du serveur</string>
     <string name="missa_ext_config_publish_token_hint">Jeton administrateur</string>
+    <string name="missa_ext_config_publish_token_required">Saisis le jeton administrateur du serveur.</string>
     <string name="missa_ext_config_publish_done">Configuration de %1$d extensions publiée. Les appareils la recevront lors de leur prochaine synchronisation.</string>
     <string name="missa_ext_config_publish_auth_failed">Le jeton administrateur du serveur est incorrect.</string>
     <string name="missa_ext_config_publish_server_setup">La publication n'est pas configurée. Ajoute le secret GitHub MISSA_GITHUB_CONFIG_TOKEN et relance le workflow Cloudflare.</string>
