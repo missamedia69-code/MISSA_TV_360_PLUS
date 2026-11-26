@@ -61,4 +61,6 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: pull-request-build
-        path: "app/build/outputs/apk/prerelease/debug/*.apk"
+        path: |
+          app/build/outputs/apk/prerelease/debug/*.apk
+          outils-admin/build/outputs/apk/debug/*.apk
