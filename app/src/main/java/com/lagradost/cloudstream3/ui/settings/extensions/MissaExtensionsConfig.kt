@@ -181,18 +181,39 @@ object MissaExtensionsConfig {
      * Demande une confirmation, puis le jeton administrateur serveur avant de publier.
      * Le code local déverrouille l'écran ; seul le jeton serveur autorise l'écriture sur GitHub.
      */
-    fun promptPublish(activity: Activity) {
-        AlertDialog.Builder(activity, R.style.AlertDialogCustom)
-            .setTitle(R.string.missa_ext_config_publish_confirm_title)
-            .setMessage(R.string.missa_ext_config_publish_confirm_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.missa_ext_config_publish_continue) { _, _ ->
-                promptServerToken(activity)
+    fun promptPublish(activity: Activity) = ioSafe {
+        try {
+            val entries = collect(activity)
+            if (entries.isEmpty()) {
+                showToast(R.string.missa_ext_config_export_empty, Toast.LENGTH_LONG)
+                return@ioSafe
             }
-            .show()
+            val repositoryCount = entries.map { it.repositoryUrl }.distinct().size
+            withContext(Dispatchers.Main) {
+                if (!activity.isFinishing) {
+                    AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+                        .setTitle(R.string.missa_ext_config_publish_confirm_title)
+                        .setMessage(
+                            activity.getString(
+                                R.string.missa_ext_config_publish_confirm_message,
+                                entries.size,
+                                repositoryCount
+                            )
+                        )
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.missa_ext_config_publish_continue) { _, _ ->
+                            promptServerToken(activity, entries)
+                        }
+                        .show()
+                }
+            }
+        } catch (e: Exception) {
+            logError(e)
+            showToast(txt(R.string.missa_ext_config_publish_failed, -1), Toast.LENGTH_LONG)
+        }
     }
 
-    private fun promptServerToken(activity: Activity) {
+    private fun promptServerToken(activity: Activity, entries: List<Entry>) {
         val input = EditText(activity).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             hint = activity.getString(R.string.missa_ext_config_publish_token_hint)
@@ -211,7 +232,7 @@ object MissaExtensionsConfig {
                     showToast(R.string.missa_ext_config_publish_token_required, Toast.LENGTH_SHORT)
                 } else {
                     dialog.dismiss()
-                    publish(activity, token)
+                    publish(activity, token, entries)
                 }
             }
         }
@@ -219,14 +240,9 @@ object MissaExtensionsConfig {
     }
 
     /** Envoie le JSON au serveur ; le secret GitHub est conservé uniquement côté Cloudflare. */
-    fun publish(activity: Activity, adminToken: String) = ioSafe {
+    private fun publish(activity: Activity, adminToken: String, entries: List<Entry>) = ioSafe {
         var connection: HttpURLConnection? = null
         try {
-            val entries = collect(activity)
-            if (entries.isEmpty()) {
-                showToast(R.string.missa_ext_config_export_empty, Toast.LENGTH_LONG)
-                return@ioSafe
-            }
             val configText = write(entries)
             if (configText.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
                 showToast(R.string.missa_ext_config_publish_too_large, Toast.LENGTH_LONG)
