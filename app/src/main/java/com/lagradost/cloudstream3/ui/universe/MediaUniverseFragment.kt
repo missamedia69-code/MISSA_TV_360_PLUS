@@ -870,27 +870,46 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
     }
 
     /**
-     * 4.9.5 : univers Sports — bouton « Programme des matchs » (heures, logos, en direct).
-     * Son texte indique les matchs en cours quand il y en a.
+     * Navigation persistante de l'univers Sports : programme des matchs et toutes les diffusions.
+     * Les mêmes deux onglets sont visibles depuis les deux écrans pour éviter toute navigation cachée.
      */
     private fun setupSportsScheduleEntry(view: View) {
-        val btn = view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn) ?: return
-        // 4.9.5 : Sports s'ouvre maintenant sur le programme ; ce bouton y ramène depuis
-        // « Toutes les diffusions ».
+        val scheduleBtn = view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn)
+        val streamsBtn = view.findViewById<MaterialButton>(R.id.universe_sports_streams_btn)
         val isSports = universeId == "sports"
-        btn.isVisible = isSports
+        scheduleBtn?.isVisible = isSports
+        streamsBtn?.isVisible = isSports
         if (!isSports) return
-        btn.setOnClickListener {
-            if (!findNavController().popBackStack(R.id.navigation_universe_sports, false)) {
-                runCatching { findNavController().navigate(R.id.navigation_universe_sports) }
+
+        val showingStreams = findNavController().currentDestination?.id == R.id.navigation_sports_streams
+
+        scheduleBtn?.apply {
+            tag = "missa_pill"
+            setOnClickListener {
+                if (showingStreams) {
+                    if (!findNavController().popBackStack(R.id.navigation_universe_sports, false)) {
+                        runCatching { findNavController().navigate(R.id.navigation_universe_sports) }
+                    }
+                }
             }
+            MissaUiFactory.stylePillSelection(this, !showingStreams)
         }
-        btn.tag = "missa_pill"
-        MissaUiFactory.stylePillSelection(btn, true)
+        streamsBtn?.apply {
+            tag = "missa_pill"
+            setOnClickListener {
+                if (!showingStreams) {
+                    runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
+                }
+            }
+            MissaUiFactory.stylePillSelection(this, showingStreams)
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             val matches = runCatching { MissaSportsSchedule.load() }.getOrDefault(emptyList())
             val live = matches.count { it.state == MissaSportsSchedule.State.LIVE }
-            if (live > 0 && isAdded) btn.text = getString(R.string.missa_sports_schedule_entry_live, live)
+            if (live > 0 && isAdded) {
+                scheduleBtn?.text = getString(R.string.missa_sports_schedule_entry_live, live)
+            }
         }
     }
 
