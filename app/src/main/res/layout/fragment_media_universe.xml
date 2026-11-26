@@ -48,7 +48,6 @@
                 android:layout_marginEnd="6dp"
                 android:text="@string/missa_sports_all_streams"
                 android:visibility="gone"
-                app:icon="@drawable/ic_baseline_live_tv_24"
                 tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
