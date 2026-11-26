@@ -1633,7 +1633,7 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_result_timeout">Ce titre ne répond pas. Réessayez, ou cherchez-le dans vos autres extensions.</string>
     <string name="missa_my_list">Ma liste</string>
     <string name="missa_sports_schedule_title">Programme des matchs</string>
-    <string name="missa_sports_schedule_entry">Programme des matchs</string>
+    <string name="missa_sports_schedule_entry">Matchs en direct</string>
     <string name="missa_sports_schedule_entry_live">Matchs · %d en direct</string>
     <string name="missa_sports_refresh">Actualiser le programme</string>
     <string name="missa_sports_featured">À la une</string>
@@ -1670,6 +1670,7 @@ Moteur : %5$s (%6$s)</string>
         <item quantity="one">%d émission</item>
         <item quantity="other">%d émissions</item>
     </plurals>
+    <string name="missa_sports_tab_live_matches">Matchs en direct</string>
     <string name="missa_sports_all_streams">Toutes les diffusions</string>
     <string name="missa_sports_watch">▶ Regarder</string>
     <string name="missa_sports_watch_n">▶ Regarder · %d liens</string>

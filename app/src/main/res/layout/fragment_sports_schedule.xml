@@ -33,22 +33,7 @@
                 android:accessibilityHeading="true"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="@string/missa_sports_schedule_title" />
-
-            <TextView
-                android:id="@+id/sports_streams_btn"
-                style="@style/TextAppearance.Missa.Caption"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/missa_sports_chip_bg"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="@string/missa_sports_all_streams"
-                android:textColor="?attr/textColor"
-                android:textStyle="bold" />
+                android:text="@string/universe_sports_title" />
 
             <ImageView
                 android:id="@+id/sports_refresh_btn"
@@ -62,6 +47,17 @@
                 android:src="@drawable/ic_refresh"
                 app:tint="?attr/textColor" />
         </LinearLayout>
+
+        <!-- Onglets principaux de l'univers : visibles dès l'arrivée, au-dessus des filtres sportifs. -->
+        <LinearLayout
+            android:id="@+id/sports_universe_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/missa_section_horizontal_padding"
+            android:paddingEnd="@dimen/missa_section_horizontal_padding" />
 
         <HorizontalScrollView
             android:layout_width="match_parent"

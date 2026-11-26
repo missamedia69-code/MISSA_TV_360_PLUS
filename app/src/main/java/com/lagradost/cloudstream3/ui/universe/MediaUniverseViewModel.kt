@@ -1498,18 +1498,30 @@ class MediaUniverseViewModel : ViewModel() {
             else -> emptyList()
         }
 
+        // Les sources assignées sont proposées même si elles n'ont encore fourni aucun titre.
+        // Le filtre représente les réglages de l'utilisateur, pas uniquement les résultats récoltés.
+        val configuredSources = if (universeId == "home") {
+            emptyList()
+        } else {
+            MissaExtensionGroups.configuredApiNames(universeId).toList()
+        }
+
         val availableSources = when (universeId) {
             "music" -> (listOf(MissaMusicProviders.PROVIDER_YOUTUBE_MUSIC) +
-                universeEntries.flatMap { e -> e.sources.map { it.apiName } }).distinct()
+                universeEntries.flatMap { e -> e.sources.map { it.apiName } } +
+                configuredSources).distinct()
             "kids" -> (listOf(MissaKidsProviders.PROVIDER_YOUTUBE_KIDS) +
-                universeEntries.flatMap { e -> e.sources.map { it.apiName } }).distinct()
+                universeEntries.flatMap { e -> e.sources.map { it.apiName } } +
+                configuredSources).distinct()
             "documentaries" -> (listOf(MissaDocsProviders.PROVIDER_YOUTUBE) +
-                universeEntries.flatMap { e -> e.sources.map { it.apiName } }).distinct()
+                universeEntries.flatMap { e -> e.sources.map { it.apiName } } +
+                configuredSources).distinct()
             else -> (
                 (overrideEntries ?: snapshot.entries)
                     .filter { universeId == "home" || it.universes.contains(universeId) }
                     .flatMap { entry -> entry.sources.map { it.apiName } } +
-                    builtInProviderSources
+                    builtInProviderSources +
+                    configuredSources
                 )
                 .distinct()
                 .sortedBy { it.lowercase(Locale.ROOT) }

@@ -60,10 +60,19 @@ object MissaExtensionGroups {
     /** Univers alimentés par YouTube, où seules les extensions réglées explicitement s'ajoutent. */
     val EXPLICIT_ONLY_GROUPS: Set<String> = setOf("documentaries", "kids", "music")
 
-    /** Noms des sources (providers) réglées explicitement sur [group]. */
-    fun explicitApiNames(group: String): Set<String> = APIHolder.apis.withLock {
-        APIHolder.apis.filter { resolveForApi(it)?.contains(group) == true }.mapTo(HashSet()) { it.name }
+    /**
+     * Noms des sources explicitement affectées à [group], y compris celles qui n'ont encore
+     * retourné aucun titre. Cette liste sert au filtre des sources : elle ne doit pas dépendre
+     * des résultats déjà présents dans le catalogue.
+     */
+    fun configuredApiNames(group: String): Set<String> = APIHolder.apis.withLock {
+        APIHolder.apis
+            .filter { resolveForApi(it)?.contains(group) == true }
+            .mapTo(LinkedHashSet()) { it.name }
     }
+
+    /** Alias conservé pour les univers dont seuls les providers explicitement réglés sont ajoutés. */
+    fun explicitApiNames(group: String): Set<String> = configuredApiNames(group)
 
     /** Incrémenté à chaque modification : force le rechargement du catalogue (voir computeProviderSignature). */
     @Volatile

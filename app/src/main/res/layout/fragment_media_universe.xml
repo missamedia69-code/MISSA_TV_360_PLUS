@@ -21,23 +21,43 @@
         android:paddingEnd="@dimen/missa_section_horizontal_padding"
         android:paddingBottom="4dp">
 
+        <!-- Onglets Sports sur une ligne dédiée pour rester lisibles sur téléphone et TV. -->
+        <LinearLayout
+            android:id="@+id/universe_sports_tabs_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="2dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/universe_sports_schedule_btn"
+                style="@style/Widget.Missa.Pill"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:text="@string/missa_sports_schedule_entry"
+                app:icon="@drawable/ic_missa_sports" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/universe_sports_streams_btn"
+                style="@style/Widget.Missa.Pill"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:text="@string/missa_sports_all_streams" />
+        </LinearLayout>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-
-            <!-- 4.9.5 : univers Sports, accès au programme des matchs. -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/universe_sports_schedule_btn"
-                style="@style/Widget.Missa.Pill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:text="@string/missa_sports_schedule_entry"
-                android:visibility="gone"
-                app:icon="@drawable/ic_missa_sports"
-                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/universe_category_pills_recycler"

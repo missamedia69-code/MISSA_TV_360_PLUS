@@ -85,6 +85,9 @@ export async function onRequest(context) {
     if (path === "/admin/devices" && request.method === "GET") return await adminDevices(request, env);
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
     if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
+    if (path === "/admin/extensions/config" && request.method === "POST") {
+      return await adminExtensionsConfigPublish(request, env);
+    }
     return json({ error: "not_found" }, 404);
   } catch (e) {
     console.error(e && e.stack ? e.stack : e);
@@ -227,6 +230,124 @@ async function adminUpdateReminderSave(request, env) {
     "INSERT INTO settings (key, value) VALUES ('update_reminder', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
   ).bind(JSON.stringify(value)).run();
   return json({ ok: true, reminder: value });
+}
+
+/**
+ * Publie la configuration complète des extensions sur le dépôt privé.
+ * Le jeton GitHub reste côté Cloudflare : il n'est jamais transmis à l'application.
+ */
+function base64Utf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+async function adminExtensionsConfigPublish(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  if (!env.GITHUB_CONFIG_TOKEN) return json({ error: "github_not_configured" }, 503);
+
+  const body = await readJson(request);
+  const configText = typeof body.config === "string" ? body.config : "";
+  if (!configText || new TextEncoder().encode(configText).length > 1024 * 1024) {
+    return json({ error: "bad_config_size" }, 413);
+  }
+
+  let config;
+  try {
+    config = JSON.parse(configText);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+
+  const allowedUniverses = new Set([
+    "films", "series", "documentaries", "shorts", "kids",
+    "live_tv", "sports", "music", "podcasts", "radio", "none",
+  ]);
+  if (
+    !config || config.version !== 1 || config.exclusif !== true ||
+    !Array.isArray(config.extensions) || config.extensions.length < 1 ||
+    config.extensions.length > 500
+  ) {
+    return json({ error: "invalid_config_structure" }, 400);
+  }
+
+  const seen = new Set();
+  for (const entry of config.extensions) {
+    if (!entry || typeof entry !== "object") return json({ error: "invalid_extension_entry" }, 400);
+    const repository = String(entry.depot || "").trim();
+    const internalName = String(entry.extension || "").trim();
+    let parsedRepository;
+    try {
+      parsedRepository = new URL(repository);
+    } catch {
+      return json({ error: "invalid_repository_url" }, 400);
+    }
+    if (
+      parsedRepository.protocol !== "https:" || !parsedRepository.hostname ||
+      parsedRepository.username || parsedRepository.password ||
+      repository.length > 2048 || !internalName || internalName.length > 180
+    ) {
+      return json({ error: "invalid_extension_entry" }, 400);
+    }
+    if (!Array.isArray(entry.univers) || entry.univers.length > 10 ||
+        entry.univers.some((universe) => typeof universe !== "string" || !allowedUniverses.has(universe)) ||
+        (entry.univers.includes("none") && entry.univers.length !== 1)) {
+      return json({ error: "invalid_universe_assignment" }, 400);
+    }
+    const key = repository.toLowerCase() + "::" + internalName.toLowerCase();
+    if (seen.has(key)) return json({ error: "duplicate_extension" }, 400);
+    seen.add(key);
+  }
+
+  const apiUrl = "https://api.github.com/repos/missamedia69-code/MISSA_TV_360_PLUS/contents/extensions/config.json";
+  const headers = {
+    "Accept": "application/vnd.github+json",
+    "Authorization": "Bearer " + env.GITHUB_CONFIG_TOKEN,
+    "User-Agent": "MISSA-TV-360-Config-Publisher",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+
+  // Lire le SHA existant pour effectuer une mise à jour atomique (pas d'écrasement aveugle).
+  const currentResponse = await fetch(apiUrl + "?ref=main", { headers });
+  let currentSha = null;
+  if (currentResponse.ok) {
+    const current = await currentResponse.json().catch(() => ({}));
+    currentSha = current.sha || null;
+    if (!currentSha) return json({ error: "github_current_sha_missing" }, 502);
+  } else if (currentResponse.status !== 404) {
+    console.error("GitHub config read failed:", currentResponse.status);
+    return json({ error: "github_read_failed", status: currentResponse.status }, 502);
+  }
+
+  const payload = {
+    message: "Publication de la configuration MISSA TV 360",
+    content: base64Utf8(configText),
+    branch: "main",
+    ...(currentSha ? { sha: currentSha } : {}),
+  };
+  const publishResponse = await fetch(apiUrl, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const published = await publishResponse.json().catch(() => ({}));
+  if (!publishResponse.ok) {
+    console.error("GitHub config publish failed:", publishResponse.status);
+    if (publishResponse.status === 409 || publishResponse.status === 422) {
+      return json({ error: "github_conflict" }, 409);
+    }
+    return json({ error: "github_publish_failed", status: publishResponse.status }, 502);
+  }
+
+  return json({
+    ok: true,
+    extensionCount: config.extensions.length,
+    commitSha: published.commit?.sha || null,
+    commitUrl: published.commit?.html_url || null,
+  });
 }
 
 // ------------------------------------------------------------------ Liste des appareils
