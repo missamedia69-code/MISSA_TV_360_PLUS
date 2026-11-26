@@ -293,7 +293,8 @@ async function adminExtensionsConfigPublish(request, env) {
       return json({ error: "invalid_extension_entry" }, 400);
     }
     if (!Array.isArray(entry.univers) || entry.univers.length > 10 ||
-        entry.univers.some((universe) => typeof universe !== "string" || !allowedUniverses.has(universe))) {
+        entry.univers.some((universe) => typeof universe !== "string" || !allowedUniverses.has(universe)) ||
+        (entry.univers.includes("none") && entry.univers.length !== 1)) {
       return json({ error: "invalid_universe_assignment" }, 400);
     }
     const key = repository.toLowerCase() + "::" + internalName.toLowerCase();
