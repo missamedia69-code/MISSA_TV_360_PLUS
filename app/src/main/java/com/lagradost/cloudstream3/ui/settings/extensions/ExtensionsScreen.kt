@@ -397,12 +397,6 @@ object ExtensionsScreen : Screen {
                 extraDialog = false
                 activity?.let { MissaExtensionsConfig.export(it) }
             })
-            DropdownMenuItem(text = {
-                Text(text = stringResource(R.string.missa_ext_config_publish))
-            }, onClick = {
-                extraDialog = false
-                activity?.let { MissaExtensionsConfig.promptPublish(it) }
-            })
             var syncDisabled by remember { mutableStateOf(MissaExtensionsConfig.isSyncDisabled()) }
             DropdownMenuItem(text = {
                 Text(
