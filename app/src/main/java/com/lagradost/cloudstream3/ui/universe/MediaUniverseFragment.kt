@@ -877,6 +877,7 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         val scheduleBtn = view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn)
         val streamsBtn = view.findViewById<MaterialButton>(R.id.universe_sports_streams_btn)
         val isSports = universeId == "sports"
+        view.findViewById<View>(R.id.universe_sports_tabs_row)?.isVisible = isSports
         scheduleBtn?.isVisible = isSports
         streamsBtn?.isVisible = isSports
         if (!isSports) return
