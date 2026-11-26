@@ -21,15 +21,18 @@ ultérieurement. Une installation neuve a besoin du réseau pour télécharger l
 Tant que ce fichier n'existe pas (ou s'il ne contient aucune extension valide), rien n'est
 modifié sur les appareils.
 
-## Publier la configuration depuis l'application (recommandé)
+## Publier depuis MISSA Admin (recommandé)
 
-1. Sur l'appareil administrateur, installez les extensions et réglez leurs univers.
-2. Ouvrez **Paramètres → Extensions** avec le code administrateur, puis le menu **⋮**.
-3. Choisissez **Publier la configuration (MISSA TV)** et confirmez le récapitulatif.
-4. Saisissez le jeton administrateur du serveur. Le serveur valide le JSON et met à jour
-   `extensions/config.json` sur la branche `main`. Le workflow Cloudflare publie ensuite
-   automatiquement le fichier pour les appareils clients.
-5. Les appareils récupèrent la configuration à leur prochaine synchronisation (au démarrage,
+1. Sur MISSA TV, installez les extensions et réglez leurs univers.
+2. Dans **Paramètres → Extensions** de MISSA TV, ouvrez le menu **⋮** puis choisissez
+   **Exporter la configuration (MISSA TV)**. Le fichier JSON est enregistré dans Téléchargements.
+3. Ouvrez l'application native **MISSA Admin** et allez dans **Plus → Configuration des extensions**.
+4. Choisissez le fichier JSON exporté. MISSA Admin affiche le nombre d'extensions et de dépôts,
+   puis rappelle que la configuration est exclusive avant de demander confirmation.
+5. MISSA Admin envoie le JSON au serveur avec la session administrateur. Le serveur valide le
+   fichier et met à jour `extensions/config.json` sur la branche `main`. Le workflow Cloudflare
+   publie ensuite automatiquement le fichier pour les appareils clients.
+6. Les appareils récupèrent la configuration à leur prochaine synchronisation (au démarrage,
    avec une vérification au plus toutes les 15 minutes).
 
 ### Configuration du droit de publication (une seule fois)
@@ -37,11 +40,10 @@ modifié sur les appareils.
 Dans **GitHub → Settings → Secrets and variables → Actions → New repository secret**, ajoutez
 `MISSA_GITHUB_CONFIG_TOKEN`. Utilisez un jeton GitHub *fine-grained* limité à ce dépôt privé,
 avec uniquement **Contents: Read and write**. Le workflow le dépose comme secret Cloudflare
-`GITHUB_CONFIG_TOKEN` ; il reste côté serveur et n'est jamais intégré à l'APK.
+`GITHUB_CONFIG_TOKEN` ; il reste côté serveur et n'est jamais intégré aux applications.
 
-Le jeton administrateur demandé par l'application est le secret `MISSA_ADMIN_TOKEN` déjà
-utilisé par la page d'administration du serveur. Il doit être configuré sur Cloudflare par le
-workflow existant.
+La session administrateur de MISSA Admin utilise le secret serveur `MISSA_ADMIN_TOKEN`, déjà
+employé par la page d'administration. Le workflow Cloudflare doit l'avoir recopié sur le serveur.
 
 ### Export JSON manuel
 
