@@ -39,6 +39,18 @@
                 app:icon="@drawable/ic_missa_sports"
                 tools:visibility="visible" />
 
+            <!-- Les deux entrées restent visibles dans les deux vues de l'univers Sports. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/universe_sports_streams_btn"
+                style="@style/Widget.Missa.Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:text="@string/missa_sports_all_streams"
+                android:visibility="gone"
+                app:icon="@drawable/ic_baseline_live_tv_24"
+                tools:visibility="visible" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/universe_category_pills_recycler"
                 android:layout_width="0dp"
