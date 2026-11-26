@@ -37,6 +37,9 @@ jobs:
     - name: Run Gradle
       run: ./gradlew assemblePrereleaseDebug lint check
 
+    - name: Build MISSA Admin debug APK
+      run: ./gradlew -p outils-admin assembleDebug --no-daemon
+
     - name: Summarize Android Lint errors
       if: always()
       shell: bash
