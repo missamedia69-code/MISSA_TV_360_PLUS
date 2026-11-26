@@ -85,6 +85,9 @@ export async function onRequest(context) {
     if (path === "/admin/devices" && request.method === "GET") return await adminDevices(request, env);
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
     if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
+    if (path === "/admin/extensions/config" && request.method === "POST") {
+      return await adminExtensionsConfigPublish(request, env);
+    }
     return json({ error: "not_found" }, 404);
   } catch (e) {
     console.error(e && e.stack ? e.stack : e);
