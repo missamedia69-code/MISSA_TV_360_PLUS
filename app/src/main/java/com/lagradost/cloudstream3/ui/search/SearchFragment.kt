@@ -588,15 +588,18 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
                 val sortedList = list.toList().sortedWith(compareBy { (providerName, _) ->
                     val index = pinnedOrder.indexOf(providerName)
+                    // 4.9.8 : films et séries (extensions) d'abord, musique et radio ensuite.
+                    // Avant, les clips YouTube passaient devant les films, même quand on
+                    // cherchait un film.
                     when {
                         index != -1 -> index
-                        providerName == MissaMusicProviders.GLOBAL_SEARCH_TRENDING_CLIPS_KEY -> pinnedOrder.size
-                        providerName == MissaMusicProviders.GLOBAL_SEARCH_RECENT_CLIPS_KEY -> pinnedOrder.size + 1
-                        providerName == MissaMusicProviders.GLOBAL_SEARCH_PLAYLISTS_KEY -> pinnedOrder.size + 2
-                        providerName == MissaMusicProviders.PROVIDER_YOUTUBE_MUSIC -> pinnedOrder.size + 3
-                        providerName == DIRECT_MUSIC_API_NAME -> pinnedOrder.size + 4
-                        providerName == DIRECT_RADIO_API_NAME -> pinnedOrder.size + 5
-                        else -> Int.MAX_VALUE
+                        providerName == MissaMusicProviders.GLOBAL_SEARCH_TRENDING_CLIPS_KEY -> pinnedOrder.size + 1
+                        providerName == MissaMusicProviders.GLOBAL_SEARCH_RECENT_CLIPS_KEY -> pinnedOrder.size + 2
+                        providerName == MissaMusicProviders.GLOBAL_SEARCH_PLAYLISTS_KEY -> pinnedOrder.size + 3
+                        providerName == MissaMusicProviders.PROVIDER_YOUTUBE_MUSIC -> pinnedOrder.size + 4
+                        providerName == DIRECT_MUSIC_API_NAME -> pinnedOrder.size + 5
+                        providerName == DIRECT_RADIO_API_NAME -> pinnedOrder.size + 6
+                        else -> pinnedOrder.size
                     }
                 })
 
@@ -628,7 +631,28 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                         )
                     }
 
-                    submitList(newItems)
+                    // 4.9.8 : « Meilleurs résultats » en tête : les titres de toutes les
+                    // extensions, une seule fois chacun (voir MissaSearchMerge).
+                    val musicOrRadio = setOf(
+                        MissaMusicProviders.GLOBAL_SEARCH_TRENDING_CLIPS_KEY,
+                        MissaMusicProviders.GLOBAL_SEARCH_RECENT_CLIPS_KEY,
+                        MissaMusicProviders.GLOBAL_SEARCH_PLAYLISTS_KEY,
+                        MissaMusicProviders.PROVIDER_YOUTUBE_MUSIC,
+                        DIRECT_MUSIC_API_NAME,
+                        DIRECT_RADIO_API_NAME,
+                    )
+                    val extensionRows = sortedList.filter { it.first !in musicOrRadio }.map { (_, data) ->
+                        context?.filterSearchResultByFilmQuality(data.list) ?: data.list
+                    }
+                    val best = MissaSearchMerge.bestResults(extensionRows, searchViewModel.lastQuery.orEmpty())
+                    val withBest = if (best.isEmpty()) newItems else listOf(
+                        HomeViewModel.ExpandableHomepageList(
+                            HomePageList(context?.getString(R.string.missa_search_best_results) ?: "", best),
+                            1,
+                            false
+                        )
+                    ) + newItems
+                    submitList(withBest)
                     //notifyDataSetChanged()
                 }
             } catch (e: Exception) {
