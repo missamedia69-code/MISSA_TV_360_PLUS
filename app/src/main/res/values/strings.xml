@@ -1443,6 +1443,9 @@ Source: %6$s</string>
 
     <!-- Univers TV en direct (liste tv/chaines.m3u) -->
     <string name="live_tv_tab_all">All channels</string>
+    <string name="live_tv_tab_recent">Recent</string>
+    <string name="live_tv_recent_empty">The channels you watch will appear here.</string>
+    <string name="live_tv_often_unavailable">Often unavailable</string>
     <string name="live_tv_tab_groups">Categories</string>
     <string name="live_tv_action_refresh">Update the list</string>
     <string name="live_tv_refreshing">Checking for a new channel list…</string>

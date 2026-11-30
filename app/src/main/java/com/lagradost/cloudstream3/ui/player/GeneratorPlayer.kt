@@ -2028,6 +2028,8 @@ class GeneratorPlayer : FullScreenPlayer() {
         viewModel.forceClearCache = true
         cancelLiveStartCheck()
         liveChannel?.let { live ->
+            // 4.9.8 : aucune source n'a marché : compté pour « souvent indisponible ».
+            live.onAllSourcesFailed()
             if (live.sourceCount > 1 || viewModel.state.erroredLinks.isNotEmpty()) {
                 showToast(R.string.live_channel_unavailable, Toast.LENGTH_LONG)
                 activity?.popCurrentPage()

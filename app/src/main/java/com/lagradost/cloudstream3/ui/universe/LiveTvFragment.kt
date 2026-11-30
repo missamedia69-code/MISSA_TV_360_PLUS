@@ -84,6 +84,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
 
     override fun tabs(): List<Pair<String, String>> = listOf(
         TAB_ALL to getString(R.string.live_tv_tab_all),
+        TAB_RECENT to getString(R.string.live_tv_tab_recent),
         TAB_FAVORITES to getString(R.string.radio_tab_favorites),
         TAB_GROUPS to getString(R.string.live_tv_tab_groups),
         TAB_COUNTRIES to getString(R.string.radio_tab_countries)
@@ -206,6 +207,13 @@ class LiveTvFragment : MissaLogoScreenFragment() {
                 emptyMessage = getString(R.string.live_tv_search_empty)
             }
             null -> when (selectedTab) {
+                // 4.9.8 : dernières chaînes ouvertes sur cet appareil, la plus récente d'abord.
+                TAB_RECENT -> {
+                    val byKey = channels.associateBy { MissaChannelHistory.key(it) }
+                    channelItems(MissaChannelHistory.recentKeys().mapNotNull { byKey[it] }, favs, keepOrder = true).also {
+                        emptyMessage = getString(R.string.live_tv_recent_empty)
+                    }
+                }
                 TAB_FAVORITES -> channelItems(channels.filter { isFavorite(it, favs) }, favs).also {
                     emptyMessage = getString(R.string.live_tv_favorites_empty)
                 }
@@ -231,11 +239,23 @@ class LiveTvFragment : MissaLogoScreenFragment() {
         submit(items, scrollToTop = scrollToTop, focusKey = focusKey, restoreScroll = restoreScroll)
     }
 
-    private fun channelItems(list: List<MissaLiveTv.Channel>, favs: Set<String>): List<LogoGridItem> {
-        shown = list
-        return list.map { ch ->
+    private fun channelItems(
+        list: List<MissaLiveTv.Channel>,
+        favs: Set<String>,
+        keepOrder: Boolean = false,
+    ): List<LogoGridItem> {
+        // 4.9.8 : chaînes dont toutes les sources ont échoué plusieurs fois de suite sur cet
+        // appareil : en fin de liste, marquées (jamais retirées : voir MissaChannelHistory).
+        val weak = MissaChannelHistory.oftenUnavailable()
+        val ordered = if (keepOrder || weak.isEmpty()) list
+        else list.sortedBy { if (MissaChannelHistory.key(it) in weak) 1 else 0 }
+        shown = ordered
+        val weakText = getString(R.string.live_tv_often_unavailable)
+        return ordered.map { ch ->
             val n = ch.allSources.size
-            val sourcesText = if (n > 1) resources.getQuantityString(R.plurals.live_tv_sources_count, n, n) else null
+            val isWeak = MissaChannelHistory.key(ch) in weak
+            val sourcesText = if (isWeak) weakText
+            else if (n > 1) resources.getQuantityString(R.plurals.live_tv_sources_count, n, n) else null
             LogoGridItem.Logo(
                 key = tileKey(ch),
                 title = ch.name,
@@ -348,6 +368,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
 
     private fun play(ch: MissaLiveTv.Channel) {
         val act = activity ?: return
+        MissaChannelHistory.noteOpened(ch)
         // La radio s'arrête : on ne veut pas deux sons à la fois.
         DirectRadioPlayerManager.stop()
         // Chaîne d'extension seule : c'est l'extension qui fournit le flux (comme dans les autres
@@ -406,6 +427,7 @@ class LiveTvFragment : MissaLogoScreenFragment() {
 
     companion object {
         private const val TAB_ALL = "all"
+        private const val TAB_RECENT = "recent"
         private const val TAB_FAVORITES = "favorites"
         private const val TAB_GROUPS = "groups"
         private const val TAB_COUNTRIES = "countries"
@@ -434,10 +456,17 @@ class LiveChannelGenerator(private val channel: MissaLiveTv.Channel) :
 
     /** L'image s'affiche : source retenue pour cette chaîne, extension notée comme fiable. */
     fun onSourcePlaying(url: String?) {
+        // 4.9.8 : la chaîne marche sur cet appareil : plus « souvent indisponible ».
+        MissaChannelHistory.recordPlaying(MissaChannelHistory.key(channel))
         val index = sourceIndexOf(url) ?: return
         val src = sources.getOrNull(index) ?: return
         MissaChannelMerge.rememberWorking(channel.mergeKey, src.url)
         com.lagradost.cloudstream3.ui.player.MissaProviderHealth.recordSuccess(src.provider)
+    }
+
+    /** 4.9.8 : aucune source n'a rien donné : compté pour « souvent indisponible ». */
+    fun onAllSourcesFailed() {
+        MissaChannelHistory.recordAllSourcesFailed(MissaChannelHistory.key(channel))
     }
 
     /** La source n'a rien donné (erreur ou pas d'image à temps). */
