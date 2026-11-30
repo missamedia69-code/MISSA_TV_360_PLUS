@@ -524,6 +524,9 @@ class MediaUniverseViewModel : ViewModel() {
     fun sportsStreamIndex(): List<SportsStream> =
         _catalogSnapshot.value?.entries.orEmpty()
             .filter { it.universes.contains("sports") || it.universes.contains("live_tv") }
+            // 4.9.8 : seules les sources réglées sur Sports / TV Direct (ou en Auto) donnent des
+            // diffusions de match (voir MissaExtensionGroups.restrictToUniverse).
+            .mapNotNull { MissaExtensionGroups.restrictToUniverse(it, setOf("sports", "live_tv")) }
             .map { e ->
                 SportsStream(
                     " " + MissaTrending.normalize(e.primary.name + " " + e.sectionHints.joinToString(" ")) + " ",
@@ -1506,6 +1509,10 @@ class MediaUniverseViewModel : ViewModel() {
                     entry.primary.name.contains(searchQuery.trim(), ignoreCase = true) ||
                     entry.sectionHints.any { it.contains(searchQuery.trim(), ignoreCase = true) }
                 inUniverse && matchesLocalFilter
+            }.let { list ->
+                // 4.9.8 : dans un univers, une tuile ne garde que les sources réglées sur lui.
+                if (universeId == "home") list
+                else list.mapNotNull { MissaExtensionGroups.restrictToUniverse(it, setOf(universeId)) }
             }
         }
 
@@ -1540,6 +1547,9 @@ class MediaUniverseViewModel : ViewModel() {
             else -> (
                 (overrideEntries ?: snapshot.entries)
                     .filter { universeId == "home" || it.universes.contains(universeId) }
+                    .mapNotNull {
+                        if (universeId == "home") it else MissaExtensionGroups.restrictToUniverse(it, setOf(universeId))
+                    }
                     .flatMap { entry -> entry.sources.map { it.apiName } } +
                     builtInProviderSources +
                     assignedSources

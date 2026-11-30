@@ -7,6 +7,7 @@ import com.lagradost.cloudstream3.TvType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MissaExtensionGroupsTest {
@@ -229,5 +230,17 @@ class MissaExtensionGroupsTest {
             listOf(raw("PackSite", emptySet()))
         )
         assertTrue(entries.all { it.universes.isEmpty() })
+    }
+
+    // 4.9.8 : une source ne figure que dans les univers où elle est réglée (cas Movy).
+    @Test
+    fun sourceRestrictedToItsUniverses() {
+        assertTrue(MissaExtensionGroups.allows(null, "sports"))
+        assertTrue(MissaExtensionGroups.allows(setOf("films"), "films"))
+        assertFalse(MissaExtensionGroups.allows(setOf("films"), "sports"))
+        // Films seul : ses séries vont dans Séries (crible films / séries).
+        assertTrue(MissaExtensionGroups.allows(setOf("films"), "series"))
+        assertFalse(MissaExtensionGroups.allows(emptySet(), "films"))
+        assertTrue(MissaExtensionGroups.allows(setOf("sports", "live_tv"), "sports"))
     }
 }

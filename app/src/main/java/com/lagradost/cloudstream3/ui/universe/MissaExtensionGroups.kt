@@ -179,6 +179,38 @@ object MissaExtensionGroups {
     fun mergeUniversesForSources(auto: Set<String>, sourceApiNames: Collection<String>): Set<String> =
         mergeUniverses(auto, sourceApiNames.map { resolveForApiName(it) })
 
+    // ---------------------------------------------------------------- sources d'une tuile par univers
+
+    /**
+     * 4.9.8 : une source réglée sur [forced] peut-elle figurer dans l'univers [universe] ?
+     * Auto (null) : oui. Sinon seulement si l'univers est coché, ou pour Films / Séries quand
+     * l'une des deux est cochée (le crible répartit alors films et séries). Fonction PURE.
+     */
+    internal fun allows(forced: Set<String>?, universe: String): Boolean {
+        if (forced == null) return true
+        if (universe in forced) return true
+        val filmsOrSeries = setOf("films", "series")
+        return universe in filmsOrSeries && forced.any { it in filmsOrSeries }
+    }
+
+    fun sourceAllowedIn(apiName: String, universe: String): Boolean = allows(resolveForApiName(apiName), universe)
+
+    /**
+     * 4.9.8 : une tuile (titres de même nom fusionnés entre extensions) ne garde, dans un univers,
+     * que les sources réglées sur cet univers. Avant, un titre de sport fusionné avec un film de
+     * même nom d'une extension réglée sur Films seulement (ex. Movy) faisait apparaître cette
+     * extension dans le filtre de l'univers Sport, et pouvait même ouvrir son film comme diffusion
+     * d'un match. null : plus aucune source autorisée, la tuile n'a pas sa place dans l'univers.
+     */
+    fun restrictToUniverse(entry: UnifiedCatalogEntry, universes: Set<String>): UnifiedCatalogEntry? {
+        val allowed = entry.sources.filter { src -> universes.any { sourceAllowedIn(src.apiName, it) } }
+        if (allowed.size == entry.sources.size) return entry
+        if (allowed.isEmpty()) return null
+        val primaryOk = allowed.any { it === entry.primary } ||
+            universes.any { sourceAllowedIn(entry.primary.apiName, it) }
+        return entry.copy(sources = allowed, primary = if (primaryOk) entry.primary else allowed.first())
+    }
+
     // ---------------------------------------------------------------- affichage
 
     fun label(context: Context, groups: Set<String>?): String = when {
