@@ -29,10 +29,14 @@
                  lieu d'un titre et d'un petit bouton texte. Remplis par MissaSportsTabs. -->
             <LinearLayout
                 android:id="@+id/sports_mode_tabs"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:orientation="horizontal" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
             <ImageView
                 android:id="@+id/sports_refresh_btn"

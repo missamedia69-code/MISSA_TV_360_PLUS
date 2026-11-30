@@ -1680,6 +1680,8 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_result_seasons_episodes">Saisons et épisodes</string>
     <string name="missa_result_similar">Contenus similaires</string>
     <string name="missa_result_season_toggle">%1$s · toucher à nouveau pour replier</string>
+    <string name="missa_sports_menu_sport">Sport : %1$s</string>
+    <string name="missa_sports_menu_status">Statut : %1$s</string>
     <string name="missa_sports_tab_live">Matchs en direct</string>
     <string name="missa_sports_tab_live_n">Matchs en direct · %1$d</string>
     <string name="missa_sports_watch">▶ Regarder</string>

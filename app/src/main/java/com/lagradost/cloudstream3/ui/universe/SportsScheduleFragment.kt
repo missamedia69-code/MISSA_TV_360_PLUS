@@ -299,21 +299,25 @@ class SportsScheduleFragment : Fragment() {
         val compact = compactHeight()
         headerRow.isVisible = !compact
         buildModeTabs()
-        filtersScroll.isVisible = !compact
+        // 4.9.8 : deux menus déroulants (« Sport » et « Statut ») sur une seule ligne, au lieu
+        // de deux rangées de pastilles qui encombraient l'écran.
+        filtersScroll.isVisible = false
+        filters.removeAllViews()
         tabs.removeAllViews()
         val present = all.map { it.sport }.toSet()
         if (selectedSport != null && selectedSport !in present) selectedSport = null
-        (listOf<Sport?>(null) + Sport.entries.filter { it in present }).forEach { sport ->
-            tabs.addView(chip(sportLabel(sport), sport == selectedSport) {
-                selectedSport = sport
-                buildChips()
-                render()
-            })
-        }
-        filters.removeAllViews()
-        // À l'horizontale, les filtres et les boutons suivent les sports sur la même ligne.
-        val filterTarget = if (compact) tabs else filters
-        if (compact) tabs.addView(separator())
+        val sports = listOf<Sport?>(null) + Sport.entries.filter { it in present }
+        tabs.addView(dropdown(
+            getString(R.string.missa_sports_menu_sport, sportLabel(selectedSport)),
+            selectedSport != null,
+            sports.map { sportLabel(it) },
+            sports.indexOf(selectedSport),
+        ) { index ->
+            selectedSport = sports[index]
+            buildChips()
+            render()
+        })
+
         val ofSport = all.filter { selectedSport == null || it.sport == selectedSport }
         val counts = mapOf(
             Filter.ALL to ofSport.size,
@@ -329,11 +333,24 @@ class SportsScheduleFragment : Fragment() {
             Filter.WITH_LINK to R.string.missa_sports_filter_streams,
             Filter.FINISHED to R.string.missa_sports_filter_finished,
         )
-        Filter.entries.forEach { f ->
-            // Pas de pastille vide (sauf « Tous »).
-            if (f != Filter.ALL && counts.getValue(f) == 0 && f != selectedFilter) return@forEach
-            filterTarget.addView(chip(getString(labels.getValue(f), counts.getValue(f)), f == selectedFilter) {
-                selectedFilter = f
+        // Statuts vides cachés (sauf « Tous » et celui choisi).
+        val filtersShown = Filter.entries.filter { f -> f == Filter.ALL || f == selectedFilter || counts.getValue(f) > 0 }
+        tabs.addView(dropdown(
+            getString(R.string.missa_sports_menu_status, getString(labels.getValue(selectedFilter), counts.getValue(selectedFilter))),
+            selectedFilter != Filter.ALL,
+            filtersShown.map { getString(labels.getValue(it), counts.getValue(it)) },
+            filtersShown.indexOf(selectedFilter),
+        ) { index ->
+            selectedFilter = filtersShown[index]
+            buildChips()
+            render()
+        })
+
+        // Accès direct aux matchs en cours, s'il y en a.
+        val liveNow = counts.getValue(Filter.LIVE)
+        if (liveNow > 0 && selectedFilter != Filter.LIVE) {
+            tabs.addView(chip("● " + getString(R.string.missa_sports_filter_live, liveNow), false) {
+                selectedFilter = Filter.LIVE
                 buildChips()
                 render()
             })
@@ -347,6 +364,26 @@ class SportsScheduleFragment : Fragment() {
                 contentDescription = getString(R.string.missa_sports_refresh)
             })
         }
+    }
+
+    /**
+     * 4.9.8 : bouton qui ouvre une liste de choix (sport, statut). Plus net que des pastilles,
+     * et une seule touche « OK » à la télécommande pour ouvrir la liste.
+     */
+    private fun dropdown(
+        label: String,
+        active: Boolean,
+        options: List<String>,
+        checked: Int,
+        onPick: (Int) -> Unit,
+    ): TextView = chip("$label  ▾", active) {
+        val ctx = context ?: return@chip
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setSingleChoiceItems(options.toTypedArray(), checked) { dialog, which ->
+                dialog.dismiss()
+                onPick(which)
+            }
+            .show()
     }
 
     /** Petit trait vertical entre deux groupes de pastilles. */

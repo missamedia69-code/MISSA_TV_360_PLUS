@@ -45,12 +45,12 @@ object MissaSportsTabs {
 
         fun segment(label: String, on: Boolean, click: () -> Unit) = TextView(ctx).apply {
             text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             maxLines = 1
-            minHeight = (40 * d).toInt()
-            setPadding((12 * d).toInt(), 0, (12 * d).toInt(), 0)
+            minHeight = (36 * d).toInt()
+            setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
             isFocusable = true
             isClickable = true
             isSelected = on
@@ -64,7 +64,7 @@ object MissaSportsTabs {
                 else ctx.colorFromAttribute(R.attr.textColor)
             )
             setOnClickListener { if (!on) click() }
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
 
         val liveLabel = if (liveCount > 0) ctx.getString(R.string.missa_sports_tab_live_n, liveCount)

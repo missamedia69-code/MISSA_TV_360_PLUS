@@ -1721,6 +1721,8 @@ Engine: %5$s (%6$s)</string>
     <string name="missa_result_seasons_episodes">Seasons and episodes</string>
     <string name="missa_result_similar">Similar titles</string>
     <string name="missa_result_season_toggle">%1$s · tap again to collapse</string>
+    <string name="missa_sports_menu_sport">Sport: %1$s</string>
+    <string name="missa_sports_menu_status">Status: %1$s</string>
     <string name="missa_sports_tab_live">Live matches</string>
     <string name="missa_sports_tab_live_n">Live matches · %1$d</string>
     <string name="missa_sports_watch">▶ Watch</string>
