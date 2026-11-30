@@ -64,6 +64,16 @@
         // Taille attendue du fichier, rappelée dans « Installation impossible ».
         var sizeSlots = document.querySelectorAll("[data-apk-size]");
         for (var k = 0; size && k < sizeSlots.length; k++) sizeSlots[k].textContent = size;
+        // 4.9.8 : version légère (processeur 64 bits) : sa taille, ou l'offre masquée si elle
+        // n'a pas été publiée avec cette version.
+        var light = release.abis && release.abis["arm64-v8a"];
+        var lightSize = light ? formatSize(light.bytes) : "";
+        var lightSlots = document.querySelectorAll("[data-apk-light-size]");
+        for (var m = 0; lightSize && m < lightSlots.length; m++) lightSlots[m].textContent = lightSize;
+        if (!light) {
+          var offers = document.querySelectorAll("[data-light-offer]");
+          for (var o = 0; o < offers.length; o++) offers[o].hidden = true;
+        }
         var date = release.publishedAt ? formatDate(release.publishedAt) : "";
         if (date) parts.push(T.published + date);
         parts.push(T.android);

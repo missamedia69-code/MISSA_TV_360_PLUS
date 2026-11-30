@@ -713,7 +713,21 @@ async function download(request, env) {
     console.error("download count", e);
   }
   const v = await versionInfo(env);
-  const location = v ? SITE_URL + "jeux/" + v.file : APK_FALLBACK_URL;
+  // 4.9.8 : ?v=legere (ou light) : version légère, celle des téléphones à processeur 64 bits
+  // (arm64-v8a), produite à chaque publication avec la complète. Toutes les fonctions sont
+  // les mêmes ; seule la partie propre aux autres processeurs est retirée (45 Mo au lieu de 72).
+  // Sans version légère publiée, on sert la complète.
+  const variant = String(new URL(request.url).searchParams.get("v") || "").toLowerCase();
+  const wantsLight = variant === "legere" || variant === "light";
+  const light = v && v.abis && v.abis["arm64-v8a"] && v.abis["arm64-v8a"].file;
+  const lightOk = wantsLight && typeof light === "string" && /^app\/[A-Za-z0-9._-]+\.apk$/.test(light);
+  try {
+    await env.DB.prepare("INSERT INTO download_variants (at, variant) VALUES (?, ?)")
+      .bind(Date.now(), lightOk ? "legere" : "complete").run();
+  } catch (e) {
+    console.error("download variant", e);
+  }
+  const location = v ? SITE_URL + "jeux/" + (lightOk ? light : v.file) : APK_FALLBACK_URL;
   return new Response(null, { status: 302, headers: { location, "cache-control": "no-store" } });
 }
 
@@ -1000,6 +1014,8 @@ async function adminStats(request, env) {
     downloads: await one("SELECT COUNT(*) AS n FROM downloads"),
     downloads7d: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - 7 * DAY),
     downloadsToday: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - DAY),
+    // 4.9.8 : téléchargements de la version légère sur 7 jours (le reste : version complète).
+    downloadsLight7d: await one("SELECT COUNT(*) AS n FROM download_variants WHERE variant = 'legere' AND at > ?", now - 7 * DAY),
     devices: await one("SELECT COUNT(*) AS n FROM devices"),
     newDevices7d: await one("SELECT COUNT(*) AS n FROM devices WHERE first_seen > ?", now - 7 * DAY),
     activeToday: await one("SELECT COUNT(*) AS n FROM devices WHERE last_seen > ?", now - DAY),

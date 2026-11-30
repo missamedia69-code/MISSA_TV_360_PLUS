@@ -52,6 +52,7 @@
         <a class="btn btn-primary" id="download-btn" href="/api/dl">Download the APK</a>
         <a class="btn btn-ghost" href="#install">How to install</a>
       </div>
+      <p class="light-link" data-light-offer>Short on space on your phone? <a href="/api/dl?v=legere">Light version (<span data-apk-light-size>45 MB</span>)</a> · <a href="#choose">Which one?</a></p>
       <p class="meta" id="release-meta" aria-live="polite">Android 6 and later · Phone, tablet and TV</p>
       <p class="warn-old" data-android-warn hidden>Your device seems to run Android <span data-android-version></span>: the app needs Android 6 or later and will not install.</p>
     </div>
@@ -145,6 +146,24 @@
       <article class="card step-card acc-g"><h3>Phone or tablet</h3><ol><li>Tap <strong>Download the APK</strong> on your device.</li><li>Open the downloaded file.</li><li>If Android asks, allow your browser to <strong>install unknown apps</strong>.</li><li>Tap <strong>Install</strong>.</li><li>If Play Protect shows <strong>“Unknown app”</strong> or <strong>“Blocked”</strong>: tap <strong>More details</strong>, then <strong>Install anyway</strong>.</li></ol></article>
       <article class="card step-card acc-y"><h3>Android TV, box or Fire TV</h3><ol><li>Install the free <strong>Downloader</strong> app from your TV's store.</li><li>In Downloader, enter the address:<br><code id="site-url">missatv.pages.dev/en</code></li><li>Select <strong>Download the APK</strong> with the remote.</li><li>Allow Downloader to install unknown apps, then <strong>Install</strong>.</li></ol></article>
     </div>
+    <article class="card choose-card acc-g" id="choose">
+      <h3>Which version should I choose?</h3>
+      <div class="choose-grid">
+        <div class="choose-opt">
+          <p class="choose-name">Full version <span class="choose-tag">Recommended</span></p>
+          <p class="choose-size"><span data-apk-size>72 MB</span></p>
+          <p>Works on <strong>every device</strong>: phones, tablets, Android TV, boxes and Fire TV. <strong>If in doubt, take this one.</strong></p>
+          <a class="btn btn-primary btn-sm" href="/api/dl">Download the full version</a>
+        </div>
+        <div class="choose-opt" data-light-offer>
+          <p class="choose-name">Light version</p>
+          <p class="choose-size"><span data-apk-light-size>45 MB</span></p>
+          <p>For <strong>recent phones</strong> (about 2018 and later) that are short on space. Same features, shorter download. <strong>Not for TV boxes.</strong></p>
+          <a class="btn btn-ghost btn-sm" href="/api/dl?v=legere">Download the light version</a>
+        </div>
+      </div>
+      <p class="choose-note">Android says "app not compatible" with the light version? Your device needs the full version. Updates then follow the installed version automatically.</p>
+    </article>
     <article class="card fix-card acc-n" id="troubleshooting">
       <h3>“App not installed” or “package appears to be invalid”?</h3>
       <ul>

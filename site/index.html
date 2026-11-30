@@ -52,6 +52,7 @@
         <a class="btn btn-primary" id="download-btn" href="/api/dl">Télécharger l'APK</a>
         <a class="btn btn-ghost" href="#installer">Comment l'installer</a>
       </div>
+      <p class="light-link" data-light-offer>Peu d'espace sur votre téléphone ? <a href="/api/dl?v=legere">Version légère (<span data-apk-light-size>45 Mo</span>)</a> · <a href="#choisir">Laquelle choisir ?</a></p>
       <p class="meta" id="release-meta" aria-live="polite">Android 6 et plus · Téléphone, tablette et TV</p>
       <p class="warn-old" data-android-warn hidden>Votre appareil semble utiliser Android <span data-android-version></span> : l'application demande Android 6 ou plus récent et ne pourra pas s'installer.</p>
     </div>
@@ -145,12 +146,31 @@
       <article class="card step-card acc-g"><h3>Téléphone ou tablette</h3><ol><li>Appuyez sur <strong>Télécharger l'APK</strong> depuis votre appareil.</li><li>Ouvrez le fichier téléchargé.</li><li>Si Android le demande, autorisez votre navigateur à <strong>installer des applications inconnues</strong>.</li><li>Appuyez sur <strong>Installer</strong>.</li><li>Si Play Protect affiche <strong>« Application inconnue »</strong> ou <strong>« Bloquée »</strong> : appuyez sur <strong>Plus de détails</strong>, puis <strong>Installer quand même</strong>.</li></ol></article>
       <article class="card step-card acc-y"><h3>Android TV, box ou Fire TV</h3><ol><li>Installez l'application gratuite <strong>Downloader</strong> depuis la boutique de la TV.</li><li>Dans Downloader, saisissez l'adresse :<br><code id="site-url">missatv.pages.dev</code></li><li>Sélectionnez <strong>Télécharger l'APK</strong> avec la télécommande.</li><li>Autorisez Downloader à installer des applications inconnues, puis <strong>Installer</strong>.</li></ol></article>
     </div>
+    <article class="card choose-card acc-g" id="choisir">
+      <h3>Quelle version choisir ?</h3>
+      <div class="choose-grid">
+        <div class="choose-opt">
+          <p class="choose-name">Version complète <span class="choose-tag">Recommandée</span></p>
+          <p class="choose-size"><span data-apk-size>72 Mo</span></p>
+          <p>Fonctionne sur <strong>tous les appareils</strong> : téléphones, tablettes, Android TV, box et Fire TV. <strong>En cas de doute, prenez celle-ci.</strong></p>
+          <a class="btn btn-primary btn-sm" href="/api/dl">Télécharger la version complète</a>
+        </div>
+        <div class="choose-opt" data-light-offer>
+          <p class="choose-name">Version légère</p>
+          <p class="choose-size"><span data-apk-light-size>45 Mo</span></p>
+          <p>Pour les <strong>téléphones récents</strong> (environ 2018 et après) qui manquent d'espace. Mêmes fonctions, téléchargement plus court. <strong>Pas pour les box TV.</strong></p>
+          <a class="btn btn-ghost btn-sm" href="/api/dl?v=legere">Télécharger la version légère</a>
+        </div>
+      </div>
+      <p class="choose-note">Android affiche « application non compatible » avec la version légère ? Votre appareil a besoin de la version complète. Les mises à jour suivent ensuite toutes seules la version installée.</p>
+    </article>
     <article class="card fix-card acc-n" id="depannage">
       <h3>« L'application n'a pas été installée » ou « package non valide » ?</h3>
       <ul>
         <li><strong>Une ancienne version est déjà installée</strong> (version d'essai, copie reçue par un ami) : désinstallez-la, puis installez celle du site. Android refuse de mettre à jour une application qui ne vient pas de la même source.</li>
         <li><strong>Le téléchargement s'est arrêté avant la fin</strong> : le fichier doit peser environ <span data-apk-size>72 Mo</span>. Supprimez-le et téléchargez-le de nouveau, de préférence en Wi-Fi, depuis ce site (pas par WhatsApp ou Bluetooth).</li>
-        <li><strong>Pas assez de place</strong> : gardez au moins 300 Mo libres.</li>
+        <li><strong>« Application non compatible »</strong> avec la version légère : prenez la <a href="/api/dl">version complète</a>, qui fonctionne sur tous les appareils.</li>
+        <li><strong>Pas assez de place</strong> : gardez au moins 300 Mo libres, ou essayez la <a href="#choisir">version légère</a> sur un téléphone récent.</li>
         <li><strong>Téléphone Samsung</strong> : désactivez le <strong>Bloqueur automatique</strong> (Paramètres › Sécurité et confidentialité), installez, puis réactivez-le si vous voulez.</li>
         <li><strong>Android 5 ou plus ancien</strong> : l'application demande Android 6 ou plus récent (Paramètres › À propos du téléphone › Version d'Android).</li>
       </ul>

@@ -373,3 +373,16 @@ html:not(.js) .tv-shot:first-child { opacity: 1; transform: none; filter: none; 
 .consent-no { border: 1px solid rgba(255,255,255,.2); background: transparent; color: #eef1f6; }
 .consent-yes { border: 0; background: #2fd37a; color: #062414; }
 .consent-actions button:focus-visible { outline: 3px solid #2fd37a; outline-offset: 2px; }
+
+/* 4.9.8 : version légère proposée à côté de la complète. */
+.light-link { margin: 14px 0 0; font-size: .92rem; color: var(--muted); }
+.light-link a { color: var(--text); font-weight: 650; }
+.choose-card { margin-top: 22px; scroll-margin-top: 90px; }
+.choose-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 6px; }
+.choose-opt { display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass); }
+.choose-opt p { margin: 0; color: var(--muted); }
+.choose-opt .btn { align-self: flex-start; margin-top: auto; }
+.choose-name { color: var(--text) !important; font-weight: 750; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.choose-tag { font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--g) 20%, transparent); color: var(--g); }
+.choose-size { color: var(--text) !important; font-weight: 700; }
+.choose-note { margin: 16px 0 0; color: var(--muted); font-size: .9rem; }

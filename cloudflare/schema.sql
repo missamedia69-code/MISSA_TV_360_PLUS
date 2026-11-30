@@ -48,6 +48,13 @@ CREATE TABLE IF NOT EXISTS downloads (
 );
 CREATE INDEX IF NOT EXISTS downloads_at ON downloads(at);
 
+-- 4.9.8 : version téléchargée depuis le site (complete ou legere), sans autre donnée.
+CREATE TABLE IF NOT EXISTS download_variants (
+  at       INTEGER NOT NULL,
+  variant  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS download_variants_at ON download_variants(at);
+
 -- Provenance des téléchargements (lien suivi avec ?src=facebook, whatsapp...), sans cookie.
 CREATE TABLE IF NOT EXISTS download_sources (
   at       INTEGER NOT NULL,
