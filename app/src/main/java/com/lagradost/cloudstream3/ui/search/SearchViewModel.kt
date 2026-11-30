@@ -93,10 +93,38 @@ class SearchViewModel : ViewModel() {
         providersActive: Set<String> = setOf(),
         ignoreSettings: Boolean = false,
         isQuickSearch: Boolean = false,
+        saveToHistory: Boolean = !isQuickSearch,
     ) {
         currentSearchIndex++
         onGoingSearch?.cancel()
-        onGoingSearch = search(query, providersActive, ignoreSettings, isQuickSearch)
+        onGoingSearch = search(query, providersActive, ignoreSettings, isQuickSearch, saveToHistory)
+    }
+
+    /**
+     * 4.9.8 : recherche validée (touche Entrée) alors que les résultats de la même recherche,
+     * lancée pendant la frappe, sont déjà là : on l'ajoute seulement à l'historique, sans
+     * interroger toutes les extensions une seconde fois. Vrai si c'était le cas.
+     */
+    fun saveHistoryIfSameQuery(query: String): Boolean {
+        val clean = MissaMusicProviders.sanitizeMusicQuery(query).ifBlank { query.trim() }
+        if (clean.length <= 1 || clean != lastQuery) return false
+        saveHistory(query)
+        updateHistory()
+        return true
+    }
+
+    private fun saveHistory(query: String) {
+        val key = query.hashCode().toString()
+        setKey(
+            "$currentAccount/$SEARCH_HISTORY_KEY",
+            key,
+            SearchHistoryItem(
+                searchedAt = System.currentTimeMillis(),
+                searchText = query,
+                type = emptyList(), // TODO implement tv type
+                key = key,
+            )
+        )
     }
 
     fun updateHistory() = ioSafe {
@@ -221,6 +249,7 @@ class SearchViewModel : ViewModel() {
         providersActive: Set<String>,
         ignoreSettings: Boolean = false,
         isQuickSearch: Boolean = false,
+        saveToHistory: Boolean = !isQuickSearch,
     ) =
         viewModelScope.launchSafe {
             val currentIndex = currentSearchIndex
@@ -229,19 +258,9 @@ class SearchViewModel : ViewModel() {
                 return@launchSafe
             }
 
-            if (!isQuickSearch) {
-                val key = query.hashCode().toString()
-                setKey(
-                    "$currentAccount/$SEARCH_HISTORY_KEY",
-                    key,
-                    SearchHistoryItem(
-                        searchedAt = System.currentTimeMillis(),
-                        searchText = query,
-                        type = emptyList(), // TODO implement tv type
-                        key = key,
-                    )
-                )
-            }
+            // 4.9.8 : seules les recherches validées vont dans l'historique (avant, chaque pause
+            // pendant la frappe y ajoutait « spi », « spide », « spider »…).
+            if (saveToHistory) saveHistory(query)
 
             _searchResponse.postValue(Resource.Loading())
             _currentSearch.postValue(emptyMap())

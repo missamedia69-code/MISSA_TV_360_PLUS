@@ -189,7 +189,16 @@ jobs:
           npx --yes wrangler@3 r2 object put "missatv-jeux/$FILE" --file "$APK_NAME" \
             --content-type application/vnd.android.package-archive
           echo "APK de test : https://missatv.pages.dev/jeux/$FILE"
-          echo "### APK de test (non publié) : https://missatv.pages.dev/jeux/$FILE" >> "$GITHUB_STEP_SUMMARY"
+          echo "### APK de test (non publié)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version complète : https://missatv.pages.dev/jeux/$FILE" >> "$GITHUB_STEP_SUMMARY"
+          # 4.9.8 : la version légère (téléphones récents, processeur 64 bits) à essayer aussi.
+          if [[ -f par-processeur/arm64-v8a.apk ]]; then
+            LIGHT="app/test/MISSA-TV-360-PLUS-$VERSION-legere-test-$RAND.apk"
+            npx --yes wrangler@3 r2 object put "missatv-jeux/$LIGHT" --file par-processeur/arm64-v8a.apk \
+              --content-type application/vnd.android.package-archive
+            echo "APK léger de test : https://missatv.pages.dev/jeux/$LIGHT"
+            echo "- Version légère : https://missatv.pages.dev/jeux/$LIGHT" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # Le site sert l'APK (bouton « Télécharger », /api/dl) et la mise à jour intégrée
       # (/api/version) depuis le stockage Cloudflare R2 : rien ne dépend du dépôt GitHub, qui

@@ -95,6 +95,8 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
     BaseFragment.BindingCreator.Bind(FragmentSearchBinding::bind)
 ) {
     companion object {
+        private const val LIVE_SEARCH_MIN_CHARS = 3
+        private const val LIVE_SEARCH_DELAY_MS = 1_200L
         fun List<SearchResponse>.filterSearchResponse(): List<SearchResponse> {
             return this.filter { response ->
                 if (response is AnimeSearchResponse) {
@@ -176,7 +178,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
      * If that results in no available providers then only filter
      * providers by preferred media
      **/
-    fun search(query: String?) {
+    fun search(query: String?, fromTyping: Boolean = false) {
         if (query == null) return
         searchViewModel.clearSuggestions()
         // don't resume state from prev search
@@ -201,6 +203,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
             searchViewModel.searchAndCancel(
                 query = query,
+                saveToHistory = !fromTyping,
                 providersActive = notFilteredBySelectedTypes.filter { (_, types) ->
                     types?.any { selectedSearchTypes.contains(it) } == true
                 }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()
@@ -489,7 +492,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         binding.mainSearch.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
                 liveSearchDebounceJob?.cancel()
-                search(query)
+                // 4.9.8 : résultats déjà là pour ce texte (recherche pendant la frappe) : on
+                // n'interroge pas toutes les extensions une seconde fois.
+                if (!searchViewModel.saveHistoryIfSameQuery(query)) search(query)
                 searchViewModel.clearSuggestions()
 
                 binding.mainSearch.let {
@@ -517,13 +522,17 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                         searchViewModel.fetchSuggestions(newText)
                     }
                     val clean = MissaMusicProviders.sanitizeMusicQuery(newText)
-                    if (clean.length >= 2 && clean != searchViewModel.lastQuery) {
+                    // 4.9.8 : chaque recherche interroge toutes les extensions (et la musique, la
+                    // radio) : pendant la frappe, on attend 3 lettres et une vraie pause (1,2 s)
+                    // au lieu de 2 lettres et 0,65 s, ce qui lançait 3 ou 4 recherches complètes
+                    // pour un seul mot (réseau, mémoire, plantages sur petits téléphones).
+                    if (clean.length >= LIVE_SEARCH_MIN_CHARS && clean != searchViewModel.lastQuery) {
                         liveSearchDebounceJob = viewLifecycleOwner.lifecycleScope.launch {
-                            delay(650L)
+                            delay(LIVE_SEARCH_DELAY_MS)
                             if (isAdded && clean != searchViewModel.lastQuery) {
                                 searchViewModel.clearSuggestions()
                                 binding.searchSuggestionsRecycler.isVisible = false
-                                search(newText)
+                                search(newText, fromTyping = true)
                             }
                         }
                     }

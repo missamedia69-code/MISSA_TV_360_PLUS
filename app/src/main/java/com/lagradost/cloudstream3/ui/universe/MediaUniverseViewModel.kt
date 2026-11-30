@@ -690,7 +690,18 @@ class MediaUniverseViewModel : ViewModel() {
         refreshResumeWatching()
     }
 
+    /**
+     * 4.9.8 : application cachée ou mémoire basse (MissaMemoryTrim) : les fiches lues pour
+     * l'enrichissement et les tris mémorisés sont vidés. Ils se recalculent au besoin ; le
+     * catalogue affiché, lui, est gardé (pas d'écran vide au retour).
+     */
+    private val memoryTrimListener: (MissaMemoryTrim.Level) -> Unit = { level ->
+        categoryMemo.clear()
+        if (level == MissaMemoryTrim.Level.FULL || catalogJob?.isActive != true) detailsCache.clear()
+    }
+
     init {
+        MissaMemoryTrim.register(memoryTrimListener)
         MainActivity.afterPluginsLoadedEvent += onPluginsLoadedListener
         MainActivity.mainPluginsLoadedEvent += onMainPluginsLoadedListener
         MainActivity.reloadHomeEvent += onReloadHomeListener
@@ -749,6 +760,7 @@ class MediaUniverseViewModel : ViewModel() {
     override fun onCleared() {
         // PERF A3 : sans cela les threads de projection survivent au ViewModel.
         projectionExecutor.shutdownNow()
+        MissaMemoryTrim.unregister(memoryTrimListener)
         MainActivity.afterPluginsLoadedEvent -= onPluginsLoadedListener
         MainActivity.mainPluginsLoadedEvent -= onMainPluginsLoadedListener
         MainActivity.reloadHomeEvent -= onReloadHomeListener

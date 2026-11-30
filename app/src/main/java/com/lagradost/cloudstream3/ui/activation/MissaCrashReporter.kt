@@ -40,6 +40,73 @@ object MissaCrashReporter {
     private const val WORK_NAME = "missa_crash_upload"
     private const val MAX_PENDING = 10
     private const val MAX_TRACE = 12_000
+    private const val MAX_ANR_READ = 400_000
+
+    /**
+     * Ne garde d'une trace de blocage (ANR) que ce qui sert à le corriger, dans [budget]
+     * caractères : en-tête, état de la mémoire, pile du fil principal, puis les autres fils
+     * bloqués ou qui passent par le code de l'application.
+     *
+     * Avant (4.9.7), les 12 000 premiers caractères partaient tels quels : la liste des
+     * extensions chargées (une ligne par fichier .cs3) remplissait tout et la pile du fil
+     * principal, qui montre où l'appli était bloquée, n'arrivait jamais au serveur.
+     * Fonction PURE (testée sur la JVM).
+     */
+    internal fun summarizeAnrTrace(full: String, budget: Int): String {
+        if (budget <= 0) return ""
+        if (full.length <= budget) return full
+        val lines = full.lines()
+        val out = StringBuilder()
+        fun room() = budget - out.length
+
+        // 1. En-tête, sans la liste des chargeurs de classes.
+        var i = 0
+        var loaders = 0
+        var inLoaders = false
+        while (i < lines.size && !lines[i].startsWith("\"")) {
+            val line = lines[i]
+            when {
+                line.startsWith("Dumping registered class loaders") -> inLoaders = true
+                line.startsWith("Done dumping class loaders") -> {
+                    inLoaders = false
+                    out.append("[").append(loaders).append(" chargeurs de classes, liste omise]\n")
+                }
+                inLoaders -> loaders++
+                line.startsWith("Libraries:") -> {} // longue liste de .so, inutile ici
+                line.startsWith("Heap:") || line.startsWith("Total ") || line.startsWith("Mean ") ||
+                    line.startsWith("Cmd line") || line.startsWith("----- pid") ||
+                    line.startsWith("Build fingerprint") || line.startsWith("Classes initialized") ||
+                    line.startsWith("Free memory") || line.startsWith("Max memory") -> out.append(line).append('\n')
+            }
+            i++
+            if (room() < budget / 3) break
+        }
+
+        // 2. Blocs des fils (séparés par une ligne vide), le principal d'abord.
+        val blocks = ArrayList<String>()
+        val cur = StringBuilder()
+        for (j in i until lines.size) {
+            val line = lines[j]
+            if (line.isBlank()) {
+                if (cur.isNotEmpty()) blocks.add(cur.toString())
+                cur.setLength(0)
+            } else cur.append(line).append('\n')
+        }
+        if (cur.isNotEmpty()) blocks.add(cur.toString())
+        val threads = blocks.filter { it.startsWith("\"") }
+        val main = threads.firstOrNull { it.startsWith("\"main\"") }
+        val others = threads.filter { it !== main }.sortedByDescending { b ->
+            (if ("Blocked" in b || "waiting to lock" in b) 2 else 0) +
+                (if ("lagradost" in b || "missatv" in b) 1 else 0)
+        }.filter { "Blocked" in it || "waiting to lock" in it || "lagradost" in it || "missatv" in it }
+
+        out.append('\n')
+        for (b in listOfNotNull(main) + others) {
+            if (room() <= 0) break
+            out.append(b.take(room())).append('\n')
+        }
+        return out.toString().take(budget)
+    }
 
     /** Écran affiché en ce moment (lu par le gestionnaire d'erreurs au moment d'un plantage). */
     @Volatile
@@ -111,12 +178,22 @@ object MissaCrashReporter {
                 append("Mémoire utilisée : ").append(exit.pss / 1024).append(" Mo (PSS), ")
                 append(exit.rss / 1024).append(" Mo (RSS)\n")
                 append("Importance : ").append(exit.importance).append('\n')
+                append(deviceSummary(context))
                 if (exit.reason == ApplicationExitInfo.REASON_ANR) {
                     runCatching {
                         exit.traceInputStream?.bufferedReader()?.use { r ->
-                            val buf = CharArray(MAX_TRACE - 500)
-                            val n = r.read(buf)
-                            if (n > 0) append('\n').append(buf, 0, n)
+                            // La trace complète fait souvent plusieurs centaines de Ko : on en lit
+                            // une bonne part puis on garde l'utile (voir summarizeAnrTrace).
+                            val buf = CharArray(MAX_ANR_READ)
+                            var total = 0
+                            while (total < buf.size) {
+                                val n = r.read(buf, total, buf.size - total)
+                                if (n <= 0) break
+                                total += n
+                            }
+                            if (total > 0) {
+                                append('\n').append(summarizeAnrTrace(String(buf, 0, total), MAX_TRACE - length - 200))
+                            }
                         }
                     }
                 }
@@ -125,6 +202,24 @@ object MissaCrashReporter {
         }
         return queued
     }
+
+    /**
+     * Mémoire de l'appareil et nombre d'extensions chargées : sans cela, un arrêt « mémoire »
+     * ne dit pas si c'est un petit appareil ou une application trop gourmande.
+     */
+    private fun deviceSummary(context: Context): String = runCatching {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val info = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+        val extensions = runCatching { com.lagradost.cloudstream3.APIHolder.allProviders.size }.getOrDefault(-1)
+        buildString {
+            append("Appareil : ").append(info.totalMem / (1024 * 1024)).append(" Mo de mémoire")
+            append(", limite appli ").append(am?.memoryClass ?: 0).append(" Mo")
+            append(" (grande : ").append(am?.largeMemoryClass ?: 0).append(" Mo)")
+            if (am?.isLowRamDevice == true) append(", appareil léger")
+            append('\n')
+            if (extensions >= 0) append("Sources chargées : ").append(extensions).append('\n')
+        }
+    }.getOrDefault("")
 
     private fun dir(context: Context) = File(context.filesDir, DIR)
 

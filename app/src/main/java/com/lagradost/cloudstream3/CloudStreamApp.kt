@@ -108,6 +108,18 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
         MissaCatalogRotation.startNewLaunch()
     }
 
+    // 4.9.8 : caches vidés quand l'application est cachée (voir MissaMemoryTrim).
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.lagradost.cloudstream3.ui.universe.MissaMemoryTrim.onTrim(this, level)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.lagradost.cloudstream3.ui.universe.MissaMemoryTrim.onTrim(this, android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
         context = base
