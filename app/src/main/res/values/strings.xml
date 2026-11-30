@@ -1019,9 +1019,9 @@
     <string name="missa_onboarding_step2_title">Region, Audio &amp; Data Preferences</string>
     <string name="missa_onboarding_step2_desc">Optimize your experience: highlight African &amp; international radio presets, and optionally enable Data Saver on mobile networks.</string>
     <string name="missa_onboarding_data_saver_toggle">Enable Data Saver (lighter images, paused hero auto-play)</string>
-    <string name="missa_onboarding_step3_title">Connect Extension Sources</string>
-    <string name="missa_onboarding_step3_desc">Open the Extensions manager to add a repository URL or enable installed providers. Radio works immediately without plugins.</string>
-    <string name="missa_onboarding_open_extensions">Open Extensions Manager</string>
+    <string name="missa_onboarding_step3_title">Free trial, then subscription</string>
+    <string name="missa_onboarding_step3_desc">Enjoy everything free for 24 hours. Then choose a plan in Settings › Subscription. Extensions are installed and updated automatically: nothing to set up. A question? Write to us by e-mail.</string>
+    <string name="missa_onboarding_open_extensions">Help &amp; contact</string>
     <string name="missa_onboarding_skip">Skip for now</string>
     <string name="missa_onboarding_next">Continue</string>
     <string name="missa_onboarding_back">Back</string>

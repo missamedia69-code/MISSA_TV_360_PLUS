@@ -110,7 +110,10 @@ class LiveTvFragment : MissaLogoScreenFragment() {
 
     /** Liste à gauche, aperçu à droite : la grille garde ~60 % de la largeur. */
     private fun setupPreview() {
-        if (!tvMode || MissaDeviceProfile.isLowRam()) return
+        // Pas d'aperçu sur appareil léger, en mode « Économie de données » ou sur réseau facturé.
+        if (!tvMode || MissaDeviceProfile.isLowRam() || MissaUiFactory.isDataSaverSettingEnabled() ||
+            MissaDataUsage.isMetered(context)
+        ) return
         val parent = grid.parent as? android.view.ViewGroup ?: return
         val index = parent.indexOfChild(grid)
         val gridParams = grid.layoutParams

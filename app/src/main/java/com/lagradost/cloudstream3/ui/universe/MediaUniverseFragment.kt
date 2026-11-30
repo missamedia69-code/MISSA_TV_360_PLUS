@@ -1625,7 +1625,9 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         if (!MissaUiFactory.hasCompletedMissaOnboarding()) {
             MissaUniverseDialogs.showOnboardingWizard(
                 context = ctx,
-                onOpenExtensions = { navigateToExtensionsScreen() },
+                // 4.9.8 : les extensions sont imposées par la configuration (écrans verrouillés) :
+                // le bouton de la 3e étape ouvre « Aide et contact » (e-mail).
+                onOpenExtensions = { activity?.let { com.lagradost.cloudstream3.ui.activation.MissaSupport.show(it) } },
                 onFinished = { renderScreen() }
             )
         } else {
