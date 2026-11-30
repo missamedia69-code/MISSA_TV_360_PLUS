@@ -888,23 +888,24 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
      * Son texte indique les matchs en cours quand il y en a.
      */
     private fun setupSportsScheduleEntry(view: View) {
-        val btn = view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn) ?: return
-        // 4.9.5 : Sports s'ouvre maintenant sur le programme ; ce bouton y ramène depuis
-        // « Toutes les diffusions ».
+        // 4.9.8 : l'ancien bouton « Programme des matchs » est remplacé par les deux onglets.
+        view.findViewById<MaterialButton>(R.id.universe_sports_schedule_btn)?.isVisible = false
+        val tabs = view.findViewById<LinearLayout>(R.id.universe_sports_mode_tabs) ?: return
         val isSports = universeId == "sports"
-        btn.isVisible = isSports
+        tabs.isVisible = isSports
         if (!isSports) return
-        btn.setOnClickListener {
+        val goLive = {
             if (!findNavController().popBackStack(R.id.navigation_universe_sports, false)) {
                 runCatching { findNavController().navigate(R.id.navigation_universe_sports) }
             }
         }
-        btn.tag = "missa_pill"
-        MissaUiFactory.stylePillSelection(btn, true)
+        MissaSportsTabs.build(tabs, MissaSportsTabs.Tab.STREAMS, 0, onLive = { goLive() }, onStreams = {})
         viewLifecycleOwner.lifecycleScope.launch {
             val matches = runCatching { MissaSportsSchedule.load() }.getOrDefault(emptyList())
             val live = matches.count { it.state == MissaSportsSchedule.State.LIVE }
-            if (live > 0 && isAdded) btn.text = getString(R.string.missa_sports_schedule_entry_live, live)
+            if (live > 0 && isAdded) {
+                MissaSportsTabs.build(tabs, MissaSportsTabs.Tab.STREAMS, live, onLive = { goLive() }, onStreams = {})
+            }
         }
     }
 

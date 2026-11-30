@@ -85,6 +85,19 @@ class SportsScheduleFragment : Fragment() {
     private lateinit var tabs: LinearLayout
     private lateinit var filters: LinearLayout
     private lateinit var headerRow: View
+    private var modeTabs: LinearLayout? = null
+
+    /** 4.9.8 : onglets « Matchs en direct » / « Toutes les diffusions » (MissaSportsTabs). */
+    private fun buildModeTabs() {
+        val box = modeTabs ?: return
+        MissaSportsTabs.build(
+            box,
+            MissaSportsTabs.Tab.LIVE,
+            liveCount = all.count { it.state == State.LIVE },
+            onLive = {},
+            onStreams = { runCatching { findNavController().navigate(R.id.navigation_sports_streams) } },
+        )
+    }
     private lateinit var filtersScroll: View
     private lateinit var grid: GridLayoutManager
     private val adapter = ScheduleAdapter()
@@ -126,9 +139,8 @@ class SportsScheduleFragment : Fragment() {
         // Actualiser : programme ET liens (extensions de sport et de TV relues tout de suite).
         swipe.setOnRefreshListener { refreshAll() }
         view.findViewById<View>(R.id.sports_refresh_btn).setOnClickListener { refreshAll() }
-        view.findViewById<View>(R.id.sports_streams_btn).setOnClickListener {
-            runCatching { findNavController().navigate(R.id.navigation_sports_streams) }
-        }
+        modeTabs = view.findViewById(R.id.sports_mode_tabs)
+        buildModeTabs()
 
         // Les diffusions viennent du catalogue des extensions : on le charge s'il ne l'est pas,
         // et on refait le lien match ↔ diffusion à chaque nouvelle version du catalogue.
@@ -286,6 +298,7 @@ class SportsScheduleFragment : Fragment() {
         if (!isAdded) return
         val compact = compactHeight()
         headerRow.isVisible = !compact
+        buildModeTabs()
         filtersScroll.isVisible = !compact
         tabs.removeAllViews()
         val present = all.map { it.sport }.toSet()

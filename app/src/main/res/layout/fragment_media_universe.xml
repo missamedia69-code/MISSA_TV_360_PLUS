@@ -21,13 +21,26 @@
         android:paddingEnd="@dimen/missa_section_horizontal_padding"
         android:paddingBottom="4dp">
 
+        <!-- 4.9.8 : univers Sport, onglets « Matchs en direct » / « Toutes les diffusions »
+             (MissaSportsTabs), les mêmes que sur le programme des matchs. -->
+        <LinearLayout
+            android:id="@+id/universe_sports_mode_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="6dp"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <!-- 4.9.5 : univers Sports, accès au programme des matchs. -->
+            <!-- 4.9.5 : univers Sports, accès au programme des matchs (remplacé en 4.9.8 par
+                 les onglets ci-dessus ; gardé caché pour ne rien casser). -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/universe_sports_schedule_btn"
                 style="@style/Widget.Missa.Pill"
