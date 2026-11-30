@@ -257,7 +257,7 @@ object SettingsUIScreen : SearchableSettings {
                         preference = settings.ui.posterSize,
                         title = stringResource(R.string.poster_size_settings),
                         subtitle = stringResource(R.string.poster_size_settings_des),
-                        valueRange = 0..15,
+                        valueRange = -3..15, // 4.9.8 : jusqu'à 30 % plus petit
                         icon = painterResource(R.drawable.baseline_grid_view_24),
                         onValueChanged = { newValue ->
                             HomeChildItemAdapter.sharedPool.clear()

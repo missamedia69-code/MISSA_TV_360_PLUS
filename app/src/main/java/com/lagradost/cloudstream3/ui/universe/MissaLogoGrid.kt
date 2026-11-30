@@ -80,9 +80,10 @@ class MissaLogoGridAdapter(
          * loin), lisible au doigt sur téléphone, un peu plus grande sur tablette.
          */
         fun tileWidthDp(context: Context, tvMode: Boolean): Int = when {
-            tvMode -> 96
-            context.resources.configuration.smallestScreenWidthDp >= 600 -> 116
-            else -> 88
+            // 4.9.8 : logos (Radio, TV en direct) plus petits : 5 par rangée sur téléphone.
+            tvMode -> 88
+            context.resources.configuration.smallestScreenWidthDp >= 600 -> 100
+            else -> 72
         }
 
         /** Nombre de colonnes avant la première mesure de la grille (estimation). */

@@ -192,19 +192,22 @@ open class HomeChildItemAdapter(
             val portraitDp: Float
             val landscapeDp: Float
             if (isLayout(TV or EMULATOR)) {
-                portraitDp = 114f
-                landscapeDp = 180f
+                // 4.9.8 : tuiles plus petites (8 à 9 affiches par rangée au lieu de 7).
+                portraitDp = 100f
+                landscapeDp = 160f
             } else {
                 val tablet = config.smallestScreenWidthDp >= 600
                 val usable = (config.screenWidthDp - 24).coerceAtLeast(280).toFloat()
-                portraitDp = (usable / (if (tablet) 6.4f else 3.4f)).coerceIn(96f, 150f)
-                landscapeDp = (usable / (if (tablet) 4.4f else 2.3f)).coerceIn(150f, 240f)
+                // 4.9.8 : tuiles plus petites : 4,2 affiches (au lieu de 3,4) et 2,8 cartes
+                // paysage (au lieu de 2,3) par largeur de téléphone ; 7,6 et 5,2 sur tablette.
+                portraitDp = (usable / (if (tablet) 7.6f else 4.2f)).coerceIn(80f, 150f)
+                landscapeDp = (usable / (if (tablet) 5.2f else 2.8f)).coerceIn(130f, 240f)
             }
             minPosterSize = (portraitDp * density * mul).toInt()
             maxPosterSize = (portraitDp * 1.5f * density * mul).toInt()
             landscapeWidth = (landscapeDp * density * mul).toInt()
             landscapeHeight = if (isLayout(TV or EMULATOR)) {
-                (114f * density * mul).toInt()
+                (100f * density * mul).toInt()
             } else {
                 (landscapeDp * 9f / 16f * density * mul).toInt()
             }
