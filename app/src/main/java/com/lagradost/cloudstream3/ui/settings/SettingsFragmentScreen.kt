@@ -270,6 +270,15 @@ object SettingsFragmentScreen : Screen {
                             modifier = Modifier
                                 .nestedScroll(parentFirstScrollConnection)
                         ) {
+                            // MISSA 4.9.8 : « Aide et contact » en tête des Paramètres (avant, tout en bas,
+                            // après tous les réglages : personne ne le trouvait). Écrire par e-mail.
+                            TextPreferenceWidget(
+                                title = stringResource(R.string.missa_support_title),
+                                icon = painterResource(R.drawable.baseline_help_outline_24),
+                                subtitle = stringResource(R.string.missa_support_settings_subtitle),
+                                onPreferenceClick = {
+                                    activity?.let { MissaSupport.show(it) }
+                                })
                             screens.forEach { settingsTab ->
                                 SettingsTab(settingsTab)
                             }
@@ -280,14 +289,6 @@ object SettingsFragmentScreen : Screen {
                                 subtitle = stringResource(R.string.missa_sub_settings_subtitle),
                                 onPreferenceClick = {
                                     activity?.let { MissaSubscription.show(it) }
-                                })
-                            // MISSA : canal pour écrire à l'équipe (problème, paiement, idée).
-                            TextPreferenceWidget(
-                                title = stringResource(R.string.missa_support_title),
-                                icon = painterResource(R.drawable.baseline_help_outline_24),
-                                subtitle = stringResource(R.string.missa_support_settings_subtitle),
-                                onPreferenceClick = {
-                                    activity?.let { MissaSupport.show(it) }
                                 })
                             BuildStamp()
                         }

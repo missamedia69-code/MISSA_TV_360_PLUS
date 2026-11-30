@@ -2590,6 +2590,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     tbBuilder.show()
                 }
 
+                // MISSA 4.9.8 : après un plantage, proposer d'écrire à l'équipe (par e-mail).
+                setNeutralButton(R.string.missa_support_title) { _, _ ->
+                    com.lagradost.cloudstream3.ui.activation.MissaSupport.show(this@MainActivity)
+                }
+
                 // Dismissing used to leave last_error and the "safe" file on disk, so the
                 // prompt came back on every single launch with no way out from the UI.
                 setNegativeButton(R.string.safe_mode_resume) { _, _ ->
