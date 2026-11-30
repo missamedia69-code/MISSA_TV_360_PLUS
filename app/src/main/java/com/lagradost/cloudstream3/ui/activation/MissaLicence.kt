@@ -40,6 +40,8 @@ object MissaLicence {
         GRACE(false),
         BLOCKED_PAY(true),
         BLOCKED_OFFLINE(true),
+        /** 4.9.8 : appareil bloqué à la main par le responsable (MISSA Admin). */
+        BANNED(true),
     }
 
     data class Snapshot(
@@ -93,6 +95,9 @@ object MissaLicence {
 
     fun verdict(ctx: Context, now: Long = System.currentTimeMillis()): Verdict {
         val s = snapshot(ctx) ?: return Verdict.OPEN
+        // Bloqué depuis MISSA Admin : prime sur tout, même sans blocage après l'essai. Comme les
+        // autres états, il se met à jour au prochain contact avec le serveur (déblocage compris).
+        if (s.state == "banned") return Verdict.BANNED
         if (!s.enforced) return Verdict.OPEN
         // Trop longtemps sans vérification, ou horloge reculée : il faut se reconnecter.
         if (now - s.lastOk > OFFLINE_MS || now < s.lastOk - HOUR) return Verdict.BLOCKED_OFFLINE

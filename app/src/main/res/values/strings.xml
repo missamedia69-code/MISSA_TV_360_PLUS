@@ -1359,6 +1359,7 @@ Source: %6$s</string>
     <!-- Activation (essai 24 h, abonnement) -->
     <string name="missa_activation_title">Activate MISSA TV 360 PLUS</string>
     <string name="missa_activation_trial_over">Your 24-hour free trial is over. Subscribe to keep using the app.</string>
+    <string name="missa_activation_banned">You have been blocked because you do not have valid access. Please contact support if you think this is a mistake.</string>
     <string name="missa_activation_expired">Your subscription has expired. Renew it to keep using the app.</string>
     <string name="missa_activation_offline">Connect to the Internet so the app can check your access.</string>
     <string name="missa_activation_grace">Your subscription has expired. Renew it today to avoid interruption.</string>

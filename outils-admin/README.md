@@ -13,7 +13,14 @@ site (`/api/admin/...`, mêmes données que la page /admin/).
   sur une courbe ou une barre affiche les chiffres.
 - **Tickets** : demandes à traiter ou toutes, réponse par WhatsApp ou e-mail en un appui,
   « Marquer traité » / « Rouvrir ». Pastille du nombre de tickets ouverts sur l'onglet.
-- **Plantages** : résumé sur 14 jours par type, liste, trace complète (copiable).
+- **Appareils** (2.3) : catégories avec leur nombre (actifs aujourd'hui, nouvelles installations,
+  en essai, essai terminé sans payer, abonnés, expirent sous 7 jours, expirés, silencieux,
+  désinstallés probables, sans suivi quotidien, bloqués par vous), fiche de chaque appareil,
+  **bloquer / débloquer** un appareil (l'appli affiche alors un message de blocage).
+- **Plantages** : alerte quand ils augmentent, regroupés par cause probable (nombre, modèles,
+  versions), résumé sur 14 jours par type, liste, trace complète (copiable).
+- **Accueil** : parcours sur 30 jours (téléchargements → installations → encore utilisée après
+  le 1er jour → paiement) et téléchargements de la version légère.
 - **Plus** : annonce dans l'appli (publier, remplacer, arrêter), jours offerts à un appareil,
   export CSV des appareils dans « Téléchargements », page web, déconnexion.
 

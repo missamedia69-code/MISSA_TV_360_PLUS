@@ -76,6 +76,56 @@ public class CrashesFragment extends BaseFragment {
             content.addView(card);
         }
 
+        // 4.9.8 : alerte quand les plantages augmentent (7 derniers jours / 7 précédents).
+        if (data.has("last7")) {
+            int last7 = data.optInt("last7"), prev7 = data.optInt("prev7");
+            boolean rising = data.optBoolean("rising");
+            MaterialCardView alert = Ui.card(c);
+            LinearLayout ai = Ui.inner(alert);
+            ai.addView(Ui.text(c, (rising ? "⚠ En hausse : " : "") + last7 + " plantage(s) ces 7 derniers jours, "
+                + prev7 + " les 7 jours d'avant.", 13.5f, rising ? Ui.RED : Ui.TEXT, rising));
+            content.addView(alert);
+        }
+
+        // 4.9.8 : regroupés par cause probable, du plus fréquent au moins fréquent.
+        JSONArray groups = data.optJSONArray("groups");
+        if (groups != null && groups.length() > 0) {
+            content.addView(Ui.section(c, "Par cause (14 jours)"));
+            long nowG = System.currentTimeMillis();
+            for (int i = 0; i < groups.length(); i++) {
+                JSONObject g = groups.optJSONObject(i);
+                MaterialCardView card = Ui.card(c);
+                LinearLayout in = Ui.inner(card);
+                LinearLayout head = Ui.horizontal(c);
+                head.addView(Ui.pill(c, kindLabel(g.optString("kind")), Ui.alpha(Ui.RED, 60), Ui.RED));
+                TextView n = Ui.text(c, g.optInt("count") + " fois", 13.5f, Ui.TEXT, true);
+                n.setGravity(android.view.Gravity.END);
+                head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                in.addView(head);
+                TextView sig = Ui.text(c, g.optString("signature"), 13, Ui.TEXT, false);
+                sig.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 4));
+                sig.setMaxLines(3);
+                in.addView(sig);
+                StringBuilder meta = new StringBuilder();
+                int models = g.optInt("models");
+                meta.append(models).append(models > 1 ? " modèles" : " modèle");
+                JSONArray versions = g.optJSONArray("versions");
+                if (versions != null && versions.length() > 0) {
+                    meta.append(" · version");
+                    if (versions.length() > 1) meta.append('s');
+                    for (int k = 0; k < versions.length(); k++) meta.append(k == 0 ? " " : ", ").append(versions.optString(k));
+                }
+                meta.append(" · dernier ").append(Fmt.ago(g.optLong("last"), nowG));
+                JSONArray ml = g.optJSONArray("modelList");
+                if (ml != null && ml.length() > 0) {
+                    meta.append("\n");
+                    for (int k = 0; k < ml.length(); k++) meta.append(k == 0 ? "" : ", ").append(ml.optString(k));
+                }
+                in.addView(Ui.text(c, meta.toString(), 12, Ui.DIM, false));
+                content.addView(card);
+            }
+        }
+
         if (count == 0) {
             content.addView(Ui.message(c, "Aucun plantage. 🎉"));
             return;

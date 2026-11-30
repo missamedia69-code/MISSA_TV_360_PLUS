@@ -318,8 +318,12 @@ class MissaActivationActivity : AppCompatActivity() {
     private fun render() {
         val snap = MissaLicence.snapshot(this)
         val verdict = MissaLicence.verdict(this)
+        // 4.9.8 : bloqué par le responsable : message dédié, pas de formules de paiement.
+        val banned = verdict == MissaLicence.Verdict.BANNED
+        plansBox.isVisible = !banned
         message.setText(
             when {
+                banned -> R.string.missa_activation_banned
                 verdict == MissaLicence.Verdict.BLOCKED_OFFLINE -> R.string.missa_activation_offline
                 (snap?.expiresAt ?: 0L) > 0L -> R.string.missa_activation_expired
                 else -> R.string.missa_activation_trial_over
@@ -328,7 +332,10 @@ class MissaActivationActivity : AppCompatActivity() {
         code.text = snap?.code.orEmpty()
         // Les prix viennent du serveur : on reconstruit les boutons s'ils ont changé.
         if (MissaLicence.plans(this).map { it.id } != planButtons.keys.toList()) buildPlans()
-        if (isTv) updateQr() else {
+        if (banned) {
+            qr.isVisible = false
+            qrHint.isVisible = false
+        } else if (isTv) updateQr() else {
             qr.isVisible = false
             qrHint.isVisible = false
         }

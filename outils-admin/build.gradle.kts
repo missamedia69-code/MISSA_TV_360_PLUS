@@ -10,8 +10,8 @@ android {
         applicationId = "com.missatv.admin"
         minSdk = 23
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
     }
 
     // Même clé que l'application MISSA TV (secrets du dépôt) : les mises à jour de MISSA Admin

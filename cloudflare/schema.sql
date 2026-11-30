@@ -148,3 +148,11 @@ CREATE TABLE IF NOT EXISTS device_info (
   country     TEXT,
   updated_at  INTEGER NOT NULL
 );
+
+-- 4.9.8 : appareils bloqués à la main depuis MISSA Admin (accès jugé non valide). L'appli
+-- affiche alors un message et ne reçoit plus de jeton d'accès aux contenus.
+CREATE TABLE IF NOT EXISTS device_bans (
+  id    TEXT PRIMARY KEY,                -- même empreinte que devices.id
+  at    INTEGER NOT NULL,
+  note  TEXT
+);

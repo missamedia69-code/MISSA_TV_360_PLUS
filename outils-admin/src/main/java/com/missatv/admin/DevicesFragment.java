@@ -26,17 +26,37 @@ import java.util.List;
 
 /**
  * Liste des appareils (2.2) : code, modèle, Android, pays, version de l'appli, dates, état de
- * l'abonnement. Filtres (abonnés, essai, bloqués, sans nouvelles, pas à jour) et recherche
- * par code ou modèle ; 50 par page. Toucher un appareil : copier le code, offrir des jours.
+ * l'abonnement. Catégories avec leur nombre (4.9.8) et recherche par code ou modèle ; 50 par
+ * page. Toucher un appareil : fiche, copier le code, offrir des jours, bloquer / débloquer.
  */
 public class DevicesFragment extends BaseFragment {
 
     static final String ARG_FILTER = "filter";
 
+    /**
+     * 4.9.8 : catégories claires (serveur : /admin/device-groups et DEVICE_GROUPS), chacune
+     * avec son nombre d'appareils. « Dernier signe de vie » = ouverture de l'appli ou signal
+     * quotidien en arrière-plan (versions 4.9.2 et plus).
+     */
     private static final String[][] FILTERS = {
-        {"all", "Tous"}, {"subscribed", "Abonnés"}, {"trial", "En essai"}, {"blocked", "Bloqués"},
-        {"gone", "Sans nouvelles"}, {"outdated", "Pas à jour"},
+        {"all", "Tous"},
+        {"active", "Actifs aujourd'hui"},
+        {"new", "Nouvelles installations (7 j)"},
+        {"trial", "En essai"},
+        {"trialOver", "Essai terminé sans payer"},
+        {"subscribed", "Abonnés"},
+        {"expiring", "Expirent sous 7 jours"},
+        {"expired", "Abonnement expiré"},
+        {"silent", "Silencieux (3 à 7 j)"},
+        {"gone", "Désinstallés probables (7 j +)"},
+        {"untracked", "Sans suivi quotidien"},
+        {"banned", "Bloqués par vous"},
+        {"outdated", "Pas à jour"},
     };
+
+    /** Nombre d'appareils par catégorie (null tant que le serveur n'a pas répondu). */
+    private JSONObject groupCounts = null;
+    private long groupTotal = -1;
 
     private String filter = "all";
     private String query = "";
@@ -61,6 +81,32 @@ public class DevicesFragment extends BaseFragment {
     @Override
     protected void load() {
         fetch(0);
+        Api.get(requireContext(), "/admin/device-groups", new Api.Callback() {
+            @Override
+            public void ok(byte[] body) {
+                if (!isAdded()) return;
+                try {
+                    JSONObject o = new JSONObject(Api.text(body));
+                    groupCounts = o.optJSONObject("groups");
+                    groupTotal = o.optLong("total", -1);
+                } catch (Exception ignored) {
+                    groupCounts = null;
+                }
+                if (!items.isEmpty() || total == 0) render();
+            }
+
+            @Override
+            public void fail(int status, String message) {
+                // Serveur pas encore à jour : les catégories s'affichent sans leur nombre.
+            }
+        });
+    }
+
+    private String filterLabel(String[] f) {
+        long n = -1;
+        if ("all".equals(f[0])) n = groupTotal;
+        else if (groupCounts != null && groupCounts.has(f[0])) n = groupCounts.optLong(f[0]);
+        return n >= 0 ? f[1] + " · " + Fmt.n(n) : f[1];
     }
 
     private void fetch(int offset) {
@@ -121,7 +167,7 @@ public class DevicesFragment extends BaseFragment {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.rightMargin = Ui.dp(c, 8);
-            chips.addView(chip(c, f[1], f[0].equals(filter), () -> { filter = f[0]; refresh(); }), lp);
+            chips.addView(chip(c, filterLabel(f), f[0].equals(filter), () -> { filter = f[0]; refresh(); }), lp);
         }
         scroll.addView(chips);
         content.addView(scroll);
@@ -174,7 +220,8 @@ public class DevicesFragment extends BaseFragment {
             case "subscribed": return "Abonné";
             case "grace": return "Délai de grâce";
             case "trial": return "Essai";
-            default: return "Bloqué";
+            case "banned": return "Bloqué par vous";
+            default: return "Essai fini / expiré";
         }
     }
 
@@ -183,14 +230,15 @@ public class DevicesFragment extends BaseFragment {
             case "subscribed": return Ui.GREEN;
             case "grace": return Ui.ACCENT;
             case "trial": return Ui.BLUE;
-            default: return Ui.RED;
+            case "banned": return Ui.RED;
+            default: return Ui.DIM;
         }
     }
 
     private MaterialCardView deviceCard(Context c, JSONObject d, long now) {
         MaterialCardView card = Ui.card(c);
         LinearLayout in = Ui.inner(card);
-        String state = d.optString("state");
+        String state = d.optBoolean("banned") ? "banned" : d.optString("state");
 
         LinearLayout head = Ui.horizontal(c);
         TextView code = Ui.text(c, d.optString("code"), 15.5f, Ui.TEXT, true);
@@ -212,6 +260,7 @@ public class DevicesFragment extends BaseFragment {
         StringBuilder meta = new StringBuilder(version.isEmpty() ? "Version inconnue" : "Version " + version);
         meta.append(" · installée ").append(Fmt.ago(d.optLong("firstSeen"), now));
         meta.append(" · vue ").append(Fmt.ago(d.optLong("lastSeen"), now));
+        if (d.has("tracked") && !d.optBoolean("tracked")) meta.append(" · sans suivi quotidien");
         boolean gone = now - d.optLong("lastSeen") > 7L * 24 * 3600 * 1000;
         TextView mt = Ui.text(c, meta.toString(), 12.5f, gone ? Ui.RED : Ui.DIM, false);
         mt.setPadding(0, Ui.dp(c, 3), 0, 0);
@@ -236,19 +285,91 @@ public class DevicesFragment extends BaseFragment {
     private void actions(JSONObject d) {
         Context c = requireContext();
         String code = d.optString("code");
-        String[] options = {"Copier le code", "Offrir des jours"};
+        boolean banned = d.optBoolean("banned");
+        String[] options = {"Fiche de l'appareil", "Copier le code", "Offrir des jours",
+            banned ? "Débloquer cet appareil" : "Bloquer cet appareil"};
         new MaterialAlertDialogBuilder(c)
             .setTitle(code)
             .setItems(options, (dialog, which) -> {
                 if (which == 0) {
+                    showDetails(d);
+                } else if (which == 1) {
                     ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("code", code));
                     Toast.makeText(c, "Code copié.", Toast.LENGTH_SHORT).show();
-                } else {
+                } else if (which == 2) {
                     askDays(code);
+                } else {
+                    confirmBan(code, !banned);
                 }
             })
             .show();
+    }
+
+    /** 4.9.8 : tout ce que le serveur sait de l'appareil, sur un écran. */
+    private void showDetails(JSONObject d) {
+        Context c = requireContext();
+        long now = System.currentTimeMillis();
+        long first = d.optLong("firstSeen");
+        long lastOpen = d.optLong("lastOpen");
+        long last = d.optLong("lastSeen");
+        long expires = d.optLong("expiresAt");
+        String state = d.optBoolean("banned") ? "banned" : d.optString("state");
+        StringBuilder t = new StringBuilder();
+        t.append("État : ").append(stateLabel(state)).append('\n');
+        t.append("Modèle : ").append(d.optString("model").isEmpty() ? "inconnu" : d.optString("model")).append('\n');
+        if (!d.optString("android").isEmpty()) t.append("Android : ").append(d.optString("android")).append('\n');
+        if (!d.optString("country").isEmpty()) t.append("Pays : ").append(Fmt.flag(d.optString("country"))).append(' ').append(Fmt.country(d.optString("country"))).append('\n');
+        t.append("Version de l'appli : ").append(d.optString("version").isEmpty() ? "inconnue" : d.optString("version")).append("\n\n");
+        t.append("Installée : ").append(Fmt.dateTime(first)).append(" (").append(Fmt.ago(first, now)).append(")\n");
+        long trialEnd = d.optLong("trialEndsAt", first + 24L * 3600 * 1000);
+        t.append(trialEnd > now ? "Fin de l'essai : " : "Essai terminé le ").append(Fmt.dateTime(trialEnd)).append('\n');
+        if (expires > 0) t.append(expires > now ? "Abonné jusqu'au " : "Abonnement terminé le ").append(Fmt.dateTime(expires)).append('\n');
+        if (!d.optString("ownerCode").isEmpty()) t.append("Abonnement payé par : ").append(d.optString("ownerCode")).append('\n');
+        if (d.optInt("linked") > 1) t.append("Appareils sur cet abonnement : ").append(d.optInt("linked")).append('\n');
+        t.append('\n');
+        if (lastOpen > 0) t.append("Dernière ouverture : ").append(Fmt.ago(lastOpen, now)).append('\n');
+        t.append("Dernier signe de vie : ").append(Fmt.ago(last, now)).append('\n');
+        boolean tracked = !d.has("tracked") || d.optBoolean("tracked");
+        if (!tracked) t.append("Pas de signal quotidien (version antérieure à 4.9.2) : « désinstallée » est moins sûr.\n");
+        else if (now - last > 7L * 24 * 3600 * 1000) t.append("Aucun signe depuis plus de 7 jours : très probablement désinstallée.\n");
+        else if (now - last > 3L * 24 * 3600 * 1000) t.append("Silencieux depuis plus de 3 jours (éteint, hors ligne ou désinstallé).\n");
+        new MaterialAlertDialogBuilder(c)
+            .setTitle(d.optString("code"))
+            .setMessage(t.toString())
+            .setPositiveButton("Fermer", null)
+            .show();
+    }
+
+    /** 4.9.8 : bloquer / débloquer, après confirmation. */
+    private void confirmBan(String code, boolean ban) {
+        Context c = requireContext();
+        new MaterialAlertDialogBuilder(c)
+            .setTitle(ban ? "Bloquer " + code + " ?" : "Débloquer " + code + " ?")
+            .setMessage(ban
+                ? "À sa prochaine connexion (au plus tard sous 12 h), l'application affichera : « Vous avez été bloqué car vous n'avez pas d'accès valide. Contactez le support si vous pensez qu'il s'agit d'une erreur. » Elle ne recevra plus de contenus. Vous pouvez débloquer à tout moment."
+                : "L'appareil retrouvera son accès normal (essai ou abonnement) à sa prochaine connexion.")
+            .setPositiveButton(ban ? "Bloquer" : "Débloquer", (dialog, w) -> ban(code, ban))
+            .setNegativeButton("Annuler", null)
+            .show();
+    }
+
+    private void ban(String code, boolean ban) {
+        String json = "{\"code\":" + JSONObject.quote(code) + ",\"banned\":" + ban + "}";
+        Api.post(requireContext(), "/admin/ban", json, new Api.Callback() {
+            @Override
+            public void ok(byte[] body) {
+                if (!isAdded()) return;
+                Toast.makeText(requireContext(), ban ? code + " est bloqué." : code + " est débloqué.", Toast.LENGTH_LONG).show();
+                refresh();
+            }
+
+            @Override
+            public void fail(int status, String message) {
+                if (!isAdded()) return;
+                Toast.makeText(requireContext(), status == 404 ? "Code inconnu, ou serveur pas encore à jour." : message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void askDays(String code) {

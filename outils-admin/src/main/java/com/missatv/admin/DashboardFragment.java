@@ -112,18 +112,38 @@ public class DashboardFragment extends BaseFragment {
         content.addView(Ui.section(c, "Téléchargements"));
         content.addView(Ui.grid2(c,
             Ui.kpi(c, Fmt.n(n("downloads")), "Au total", null, Ui.ACCENT),
-            Ui.kpi(c, Fmt.n(n("downloads7d")), "Sur 7 jours", null, Ui.ACCENT)
+            Ui.kpi(c, Fmt.n(n("downloads7d")), "Sur 7 jours",
+                stats.has("downloadsLight7d") ? "dont " + Fmt.n(n("downloadsLight7d")) + " version légère" : null, Ui.ACCENT)
         ));
+
+        // 4.9.8 : parcours sur 30 jours, du téléchargement au paiement.
+        JSONObject funnel = stats.optJSONObject("funnel30d");
+        if (funnel != null) {
+            content.addView(Ui.section(c, "Du téléchargement au paiement (30 jours)"));
+            MaterialCardView card = Ui.card(c);
+            LinearLayout in = Ui.inner(card);
+            long fd = funnel.optLong("downloads"), fi = funnel.optLong("installs");
+            long fu = funnel.optLong("usedAfterDay1"), fp = funnel.optLong("paid");
+            long max = Math.max(1, Math.max(fd, fi));
+            in.addView(Ui.barRow(c, "Téléchargements", fd, max, Ui.ACCENT));
+            in.addView(Ui.barRow(c, "Installations (essai commencé)", fi, max, Ui.BLUE));
+            in.addView(Ui.barRow(c, "Revenus après le 1er jour", fu, max, Ui.GREEN));
+            in.addView(Ui.barRow(c, "Ont payé", fp, max, Ui.PURPLE));
+            in.addView(Ui.text(c, "Conversion essai → paiement : " + Fmt.pct(fp, fi)
+                + " · installations / téléchargements : " + Fmt.pct(fi, fd), 12, Ui.DIM, false));
+            content.addView(card);
+        }
 
         content.addView(Ui.section(c, "Appareils"));
         long devices = n("devices");
         content.addView(Ui.grid2(c,
             tap(Ui.kpi(c, Fmt.n(devices), "Appareils enregistrés", "+" + Fmt.n(n("newDevices7d")) + " en 7 jours · voir la liste ›", Ui.GREEN), "all"),
-            Ui.kpi(c, Fmt.n(n("active7d")), "Actifs sur 7 jours", Fmt.pct(n("active7d"), devices) + " du parc", Ui.GREEN),
+            tap(Ui.kpi(c, Fmt.n(n("activeToday")), "Actifs aujourd'hui", "sur 7 jours : " + Fmt.n(n("active7d")) + " ›", Ui.GREEN), "active"),
+            tap(Ui.kpi(c, Fmt.n(n("newDevices7d")), "Nouvelles installations", "7 derniers jours ›", Ui.GREEN), "new"),
             Ui.kpi(c, Fmt.n(n("stillInstalled")), "Encore installée", "signe de vie < 3 jours", Ui.GREEN),
-            Ui.kpi(c, Fmt.n(n("silent")), "Sans nouvelles", "3 à 7 jours", Ui.ACCENT),
+            tap(Ui.kpi(c, Fmt.n(n("silent")), "Silencieux", "3 à 7 jours ›", Ui.ACCENT), "silent"),
             tap(Ui.kpi(c, Fmt.n(n("probablyUninstalled")), "Probablement désinstallée", "plus de 7 jours ›", Ui.RED), "gone"),
-            Ui.kpi(c, Fmt.n(n("trackedDaily")), "Suivis chaque jour", "version 4.9.2 et plus", Ui.BLUE)
+            tap(Ui.kpi(c, Fmt.n(n("trackedDaily")), "Suivis chaque jour", "les autres : sans suivi quotidien ›", Ui.BLUE), "untracked")
         ));
         content.addView(Ui.text(c, "Touchez un chiffre marqué › pour voir la liste des appareils.", 11.5f, Ui.DIM, false));
 
@@ -131,8 +151,8 @@ public class DashboardFragment extends BaseFragment {
         content.addView(Ui.grid2(c,
             tap(Ui.kpi(c, Fmt.n(n("subscribed")), "Abonnés", "voir la liste ›", Ui.GREEN), "subscribed"),
             tap(Ui.kpi(c, Fmt.n(n("inTrial")), "En essai", "voir la liste ›", Ui.BLUE), "trial"),
-            tap(Ui.kpi(c, Fmt.n(n("trialOver")), "Essai terminé", "jamais abonnés ›", Ui.ACCENT), "blocked"),
-            tap(Ui.kpi(c, Fmt.n(n("subExpired")), "Abonnement expiré", "non renouvelé ›", Ui.RED), "blocked"),
+            tap(Ui.kpi(c, Fmt.n(n("trialOver")), "Essai terminé", "jamais abonnés ›", Ui.ACCENT), "trialOver"),
+            tap(Ui.kpi(c, Fmt.n(n("subExpired")), "Abonnement expiré", "non renouvelé ›", Ui.RED), "expired"),
             Ui.kpi(c, Fmt.n(n("payments")), "Paiements", null, Ui.PURPLE),
             Ui.kpi(c, Fmt.fcfa(n("revenue")), "Revenus", "paiements réussis", Ui.PURPLE)
         ));

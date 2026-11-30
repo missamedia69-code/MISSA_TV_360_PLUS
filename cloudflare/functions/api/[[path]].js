@@ -83,6 +83,8 @@ export async function onRequest(context) {
     if (path === "/devices" && request.method === "POST") return cors(await myDevices(request, env));
     if (path === "/devices/detach" && request.method === "POST") return cors(await detachDevice(request, env));
     if (path === "/admin/devices" && request.method === "GET") return await adminDevices(request, env);
+    if (path === "/admin/device-groups" && request.method === "GET") return await adminDeviceGroups(request, env);
+    if (path === "/admin/ban" && request.method === "POST") return await adminBan(request, env);
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
     if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
     return json({ error: "not_found" }, 404);
@@ -121,7 +123,7 @@ async function licence(request, env) {
   }));
   // Jeton d'accès aux contenus (chaînes, extensions, jeux) : seulement si l'appli est utilisable
   // (essai, abonnement, délai de grâce, ou blocage désactivé). Voir lib/gate.js.
-  if (!st.enforced || ["trial", "active", "grace"].includes(st.state)) {
+  if (st.state !== "banned" && (!st.enforced || ["trial", "active", "grace"].includes(st.state))) {
     try {
       const t = await issueToken(env, deviceId, now);
       st.contentToken = t.token;
@@ -258,6 +260,10 @@ async function adminDevices(request, env) {
   else if (filter === "outdated") {
     const v = await versionInfo(env);
     if (v) { where.push(`COALESCE(${ver}, '') <> ?`); args.push(String(v.version)); }
+  } else {
+    // 4.9.8 : catégories de MISSA Admin (voir DEVICE_GROUPS).
+    const g = DEVICE_GROUPS[filter];
+    if (g) { const [w, a] = g(now, trial, last); where.push(w); args.push(...a); }
   }
   if (q) {
     where.push("(d.code LIKE ? OR d.model LIKE ?)");
@@ -272,6 +278,7 @@ async function adminDevices(request, env) {
     const { results } = await env.DB.prepare(
       "SELECT d.code, d.model, d.first_seen, d.last_seen, d.subscription_id, s.expires_at, s.owner_code, " +
       `p.last_ping, ${ver} AS version, i.android, i.country, ` +
+      "(SELECT 1 FROM device_bans b WHERE b.id = d.id) AS banned, " +
       "(SELECT COUNT(*) FROM devices d2 WHERE d.subscription_id IS NOT NULL AND d2.subscription_id = d.subscription_id) AS linked" +
       from + sqlWhere + " ORDER BY d.first_seen DESC LIMIT 50 OFFSET ?"
     ).bind(...args, offset).all();
@@ -287,6 +294,9 @@ async function adminDevices(request, env) {
         lastOpen: r.last_seen, state, expiresAt: r.expires_at || 0,
         ownerCode: r.owner_code && r.owner_code !== r.code ? r.owner_code : "",
         linked: r.linked || 0,
+        banned: !!r.banned,
+        tracked: !!r.last_ping,
+        trialEndsAt: r.first_seen + trial,
       };
     });
     return json({ total: count ? count.n : 0, offset, items, serverTime: now });
@@ -294,6 +304,74 @@ async function adminDevices(request, env) {
     console.error("admin devices", e);
     return json({ error: "server" }, 500);
   }
+}
+
+/**
+ * 4.9.8 : catégories d'appareils de MISSA Admin, dans l'ordre affiché. Chaque entrée renvoie
+ * la condition SQL (sur devices d, subscriptions s, device_pings p) et ses paramètres.
+ * « Dernier signe de vie » = ouverture de l'appli ou signal quotidien, le plus récent.
+ */
+const DEVICE_GROUPS = {
+  active: (now, trial, last) => [`${last} > ?`, [now - DAY]],
+  new: (now) => ["d.first_seen > ?", [now - 7 * DAY]],
+  trial: (now, trial) => ["s.id IS NULL AND d.first_seen + ? > ?", [trial, now]],
+  trialOver: (now, trial) => ["s.id IS NULL AND d.first_seen + ? <= ?", [trial, now]],
+  subscribed: (now) => ["s.expires_at > ?", [now]],
+  expiring: (now) => ["s.expires_at > ? AND s.expires_at <= ?", [now, now + 7 * DAY]],
+  expired: (now) => ["s.id IS NOT NULL AND s.expires_at <= ?", [now]],
+  silent: (now, trial, last) => [`${last} <= ? AND ${last} > ?`, [now - 3 * DAY, now - 7 * DAY]],
+  gone: (now, trial, last) => [`${last} <= ?`, [now - 7 * DAY]],
+  untracked: () => ["p.id IS NULL", []],
+  banned: () => ["d.id IN (SELECT id FROM device_bans)", []],
+};
+
+/** Nombre d'appareils de chaque catégorie de MISSA Admin, en une seule lecture. */
+async function adminDeviceGroups(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const now = Date.now();
+  const trial = trialMs(env);
+  const last = "MAX(d.last_seen, COALESCE(p.last_ping, 0))";
+  const parts = [];
+  const args = [];
+  for (const [name, g] of Object.entries(DEVICE_GROUPS)) {
+    const [w, a] = g(now, trial, last);
+    parts.push(`SUM(CASE WHEN ${w} THEN 1 ELSE 0 END) AS ${name}`);
+    args.push(...a);
+  }
+  try {
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS total, " + parts.join(", ") +
+      " FROM devices d LEFT JOIN subscriptions s ON s.id = d.subscription_id LEFT JOIN device_pings p ON p.id = d.id"
+    ).bind(...args).first();
+    const groups = {};
+    for (const name of Object.keys(DEVICE_GROUPS)) groups[name] = (row && row[name]) || 0;
+    return json({ total: (row && row.total) || 0, groups, order: Object.keys(DEVICE_GROUPS), serverTime: now });
+  } catch (e) {
+    console.error("device groups", e);
+    return json({ error: "server" }, 500);
+  }
+}
+
+/**
+ * Bloque (banned: true) ou débloque un appareil par son code. Au prochain contact (ouverture
+ * de l'appli, ou au plus tard quand son jeton de 12 h expire), l'appli affiche le message de
+ * blocage et ne reçoit plus de contenus.
+ */
+async function adminBan(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request);
+  const code = normCode(body.code);
+  if (!code) return json({ error: "bad_code" }, 400);
+  const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
+  if (!device) return json({ error: "unknown_code" }, 404);
+  if (body.banned) {
+    const note = String(body.note || "").slice(0, 200) || null;
+    await env.DB.prepare("INSERT OR REPLACE INTO device_bans (id, at, note) VALUES (?, ?, ?)")
+      .bind(device.id, Date.now(), note).run();
+  } else {
+    await env.DB.prepare("DELETE FROM device_bans WHERE id = ?").bind(device.id).run();
+  }
+  return json({ ok: true, code, banned: !!body.banned });
 }
 
 async function createDevice(env, deviceId, model, now) {
@@ -324,6 +402,15 @@ async function deviceState(env, deviceId, now, request) {
   else if (graceEndsAt > now) state = "grace";
   else if (!expiresAt && trialEndsAt > now) state = "trial";
   else state = "blocked";
+  // 4.9.8 : appareil bloqué à la main depuis MISSA Admin : prime sur tout le reste, même
+  // quand le blocage après l'essai n'est pas activé.
+  let banned = false;
+  try {
+    banned = !!(await env.DB.prepare("SELECT 1 AS b FROM device_bans WHERE id = ?").bind(deviceId).first());
+  } catch (e) {
+    console.error("device_bans", e);
+  }
+  if (banned) state = "banned";
   const origin = new URL(request.url).origin;
   return {
     enforced: env.LICENCE_ENFORCED === "1",
@@ -874,7 +961,56 @@ async function adminCrashes(request, env) {
   const byKind = await env.DB.prepare(
     "SELECT kind, COUNT(*) AS n FROM crashes WHERE at > ? GROUP BY kind ORDER BY n DESC"
   ).bind(since).all();
-  return json({ crashes: results || [], byKind: byKind.results || [] });
+  // 4.9.8 : plantages regroupés par cause probable (« 12 fois, 3 modèles, depuis 4.9.7 »),
+  // et comparaison des 7 derniers jours aux 7 précédents (alerte quand ça augmente).
+  const recent = await env.DB.prepare(
+    "SELECT at, version, model, kind, screen, trace FROM crashes WHERE at > ? ORDER BY at DESC LIMIT 1000"
+  ).bind(since).all();
+  const groups = new Map();
+  for (const c of recent.results || []) {
+    const sig = crashSignature(c);
+    let g = groups.get(sig);
+    if (!g) {
+      g = { signature: sig, kind: c.kind, count: 0, models: new Set(), versions: new Set(), screens: new Set(), first: c.at, last: c.at };
+      groups.set(sig, g);
+    }
+    g.count++;
+    if (c.model) g.models.add(c.model);
+    if (c.version) g.versions.add(c.version);
+    if (c.screen) g.screens.add(c.screen);
+    g.first = Math.min(g.first, c.at);
+    g.last = Math.max(g.last, c.at);
+  }
+  const grouped = [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 30).map((g) => ({
+    signature: g.signature, kind: g.kind, count: g.count, models: g.models.size,
+    modelList: [...g.models].slice(0, 5), versions: [...g.versions].sort(), screens: [...g.screens].slice(0, 5),
+    first: g.first, last: g.last,
+  }));
+  const now = Date.now();
+  const last7 = (recent.results || []).filter((c) => c.at > now - 7 * DAY).length;
+  const prev7 = (recent.results || []).filter((c) => c.at <= now - 7 * DAY && c.at > now - 14 * DAY).length;
+  return json({ crashes: results || [], byKind: byKind.results || [], groups: grouped, last7, prev7, rising: last7 >= 5 && last7 > prev7 * 1.5 });
+}
+
+/**
+ * Cause probable d'un plantage, pour les regrouper : l'exception et la première ligne du code
+ * de l'appli pour une erreur Java ; la ligne du fil principal pour un blocage ; le type et
+ * l'écran pour un arrêt par Android (mémoire), qui n'a pas de pile.
+ */
+function crashSignature(c) {
+  const trace = String(c.trace || "");
+  const lines = trace.split("\n").map((l) => l.trim());
+  const own = lines.find((l) => /^at (com\.lagradost|com\.missatv)/.test(l));
+  if (c.kind === "java") {
+    const ex = lines.find((l) => /(Exception|Error)(:|$)/.test(l) && !l.startsWith("at ")) || "";
+    return ("java · " + ex.split(":")[0] + (own ? " · " + own.replace(/^at /, "").replace(/\(.*$/, "") : "")).slice(0, 160);
+  }
+  if (c.kind === "bloquee") {
+    const i = lines.findIndex((l) => l.startsWith('"main"'));
+    const frame = i >= 0 ? lines.slice(i + 1).find((l) => l.startsWith("at ")) : own;
+    return ("bloquee · " + (frame ? frame.replace(/^at /, "").replace(/\(.*$/, "") : "inconnu")).slice(0, 160);
+  }
+  return (c.kind + " · " + (c.screen || "écran inconnu")).slice(0, 160);
 }
 
 // ---------------------------------------------------------------- annonces
@@ -1014,6 +1150,17 @@ async function adminStats(request, env) {
     downloads: await one("SELECT COUNT(*) AS n FROM downloads"),
     downloads7d: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - 7 * DAY),
     downloadsToday: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - DAY),
+    // 4.9.8 : parcours sur 30 jours, du téléchargement au paiement.
+    funnel30d: {
+      downloads: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - 30 * DAY),
+      installs: await one("SELECT COUNT(*) AS n FROM devices WHERE first_seen > ?", now - 30 * DAY),
+      usedAfterDay1: await one(
+        "SELECT COUNT(*) AS n FROM devices d LEFT JOIN device_pings p ON p.id = d.id WHERE d.first_seen > ? " +
+        "AND MAX(d.last_seen, COALESCE(p.last_ping, 0)) > d.first_seen + ?", now - 30 * DAY, DAY),
+      paid: await one(
+        "SELECT COUNT(DISTINCT device_id) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0 AND completed_at > ?",
+        now - 30 * DAY),
+    },
     // 4.9.8 : téléchargements de la version légère sur 7 jours (le reste : version complète).
     downloadsLight7d: await one("SELECT COUNT(*) AS n FROM download_variants WHERE variant = 'legere' AND at > ?", now - 7 * DAY),
     devices: await one("SELECT COUNT(*) AS n FROM devices"),

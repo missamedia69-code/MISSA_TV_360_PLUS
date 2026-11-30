@@ -1315,6 +1315,7 @@ Source : %6$s</string>
     <!-- Activation (essai 24 h, abonnement) -->
     <string name="missa_activation_title">Activez MISSA TV 360 PLUS</string>
     <string name="missa_activation_trial_over">Votre essai gratuit de 24 h est terminé. Abonnez-vous pour continuer à utiliser l\'application.</string>
+    <string name="missa_activation_banned">Vous avez été bloqué parce que vous n\'avez pas d\'accès valide. Veuillez contacter le support si vous pensez qu\'il s\'agit d\'une erreur.</string>
     <string name="missa_activation_expired">Votre abonnement a expiré. Renouvelez-le pour continuer à utiliser l\'application.</string>
     <string name="missa_activation_offline">Connectez-vous à Internet pour que l\'application vérifie votre accès.</string>
     <string name="missa_activation_grace">Votre abonnement a expiré. Renouvelez-le aujourd\'hui pour éviter l\'interruption.</string>
