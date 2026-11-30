@@ -888,7 +888,14 @@ async function support(request, env) {
   if (message.length < 5) return json({ error: "message_too_short" }, 400);
   const category = TICKET_CATEGORIES.includes(body.category) ? body.category : "autre";
   const contact = String(body.contact || "").trim().slice(0, 80) || null;
-  const code = body.code ? normCode(body.code) : null;
+  let code = body.code ? normCode(body.code) : null;
+  // 4.9.8 (audit) : un code inventé contournait la limite de 5 messages par appareil (il
+  // suffisait d'en changer à chaque envoi). Seuls les codes d'appareils connus comptent comme
+  // tels ; les autres rejoignent la limite commune des messages sans code.
+  if (code) {
+    const known = await env.DB.prepare("SELECT 1 AS k FROM devices WHERE code = ?").bind(code).first();
+    if (!known) code = null;
+  }
   const source = body.source === "site" ? "site" : "app";
   const now = Date.now();
   // Anti-abus : 5 messages par appareil et par jour ; 30 par heure sans code (site).
