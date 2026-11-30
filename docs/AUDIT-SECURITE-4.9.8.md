@@ -26,14 +26,15 @@ Légende : **Critique** (à traiter avant tout), **Élevé**, **Moyen**, **Faibl
 
 ## Failles et risques
 
-### 1. Critique — Les contenus protégés sont aussi publics sur GitHub
-La liste des chaînes (`tv/chaines.m3u`) et la configuration des extensions
-(`extensions/config.json`) sont dans le dépôt GitHub, qui est **public**. L'application les
-lit d'abord sur le site (protégé par jeton), puis **sur GitHub en secours**. N'importe qui
-peut donc les lire sans payer, ce qui rend la protection des contenus en partie inutile.
-**À décider** : ne plus servir ces fichiers que par le site protégé (ou un stockage R2
-privé), retirer le secours GitHub de l'application, et rendre le dépôt privé ou y retirer
-ces fichiers (attention : l'historique Git les garde).
+### 1. Faible (corrigé après vérification) — Secours GitHub de l'application
+Le dépôt GitHub est **privé** (vérifié le 30 novembre 2026 : une lecture anonyme de
+`extensions/config.json` sur raw.githubusercontent.com répond 404). La liste des chaînes et
+la configuration des extensions ne sont donc PAS lisibles par n'importe qui. Une première
+version de ce rapport, fondée sur un ancien commentaire du code, disait le contraire.
+Conséquence restante : le secours GitHub de l'application (quand le site ne répond pas) ne
+peut plus rien lire, puisque l'appli n'a pas d'accès au dépôt privé. Il est inutile mais sans
+danger ; on peut le retirer pour éviter une attente inutile quand le site est en panne.
+Rappel : si le dépôt redevenait public, ces fichiers redeviendraient lisibles par tous.
 
 ### 2. Élevé — Protection des contenus en mode « observation » seulement
 Le serveur sert les contenus à tous et se contente de compter : en 7 jours, 224 accès sur 417
@@ -84,7 +85,7 @@ Accepté ; on peut raccourcir la durée du jeton si besoin.
 
 | # | Sujet | Gravité | État |
 |---|-------|---------|------|
-| 1 | Contenus publics sur GitHub | Critique | À décider |
+| 1 | Secours GitHub (dépôt privé, vérifié) | Faible | Inutile, à retirer |
 | 2 | Protection des contenus en observation | Élevé | Blocage par appareil fait ; activation à planifier |
 | 3 | Extensions non vérifiées | Élevé | À décider |
 | 4 | Essai renouvelable (appli modifiée) | Moyen | À décider |
