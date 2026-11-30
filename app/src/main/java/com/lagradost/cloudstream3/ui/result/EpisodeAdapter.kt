@@ -110,8 +110,10 @@ class EpisodeAdapter(
         super.onClearView(holder)
     }
 
-    override fun customContentViewType(item: ResultEpisode): Int =
-        if (item.poster.isNullOrBlank() && item.description.isNullOrBlank()) HAS_NO_POSTER else HAS_POSTER
+    // 4.9.8 : épisodes en liste simple, sans image (numéro, titre, durée, vu, avancement) :
+    // plus lisible, plus rapide à parcourir (télécommande comprise) et moins de mémoire, car
+    // aucune vignette n'est téléchargée. Le résumé reste dans l'appui long (options).
+    override fun customContentViewType(item: ResultEpisode): Int = HAS_NO_POSTER
 
     override fun onCreateCustomContent(parent: ViewGroup, viewType: Int): ViewHolderState<Any> {
         return when (viewType) {
@@ -202,8 +204,11 @@ class EpisodeAdapter(
                     downloadButton.setPersistentId(item.id)
                     downloadButton.setStatus(status)
 
-                    val name =
+                    val baseName =
                         if (item.name == null) "${episodeText.context.getString(R.string.episode)} ${item.episode}" else "${item.episode}. ${item.name}"
+                    // Durée à la suite du titre quand l'extension la donne (« 4. La Crue · 42 min »).
+                    val runtime = item.runTime?.takeIf { it > 0 }?.let { " · $it min" }.orEmpty()
+                    val name = baseName + runtime
                     episodeFiller.isVisible = item.isFiller == true
                     episodeText.text =
                         name//if(card.isFiller == true) episodeText.context.getString(R.string.filler).format(name) else name
