@@ -504,10 +504,24 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
         // Multi-source filter BottomSheet button (HOME-08)
         sourceFilterBtn?.setOnClickListener {
             val sources = lastProjection?.availableSources.orEmpty()
+            val counts = lastProjection?.sourceTitleCounts.orEmpty()
+            val ctx = requireContext()
             MissaUniverseDialogs.showSourceFilterSheet(
-                context = requireContext(),
+                context = ctx,
                 availableSources = sources,
-                initiallySelected = selectedSources
+                initiallySelected = selectedSources,
+                // 4.9.8 : nombre de titres de chaque source dans cet univers ; une extension
+                // réglée sur l'univers mais qui n'y a encore rien apporté est signalée.
+                labelFor = { src ->
+                    val n = counts[src]
+                    when {
+                        n == null -> src
+                        n > 0 -> ctx.getString(R.string.universe_source_with_count, src, n)
+                        MissaExtensionGroups.resolveForApiName(src)?.contains(universeId) == true ->
+                            ctx.getString(R.string.universe_source_no_content_yet, src)
+                        else -> src
+                    }
+                }
             ) { chosenSet ->
                 selectedSources = chosenSet
                 renderScreen()

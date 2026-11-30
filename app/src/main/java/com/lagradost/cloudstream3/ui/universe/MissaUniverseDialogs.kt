@@ -174,6 +174,7 @@ internal object MissaUniverseDialogs {
         context: Context,
         availableSources: List<String>,
         initiallySelected: Set<String>,
+        labelFor: (String) -> String = { it },
         onApply: (Set<String>) -> Unit
     ) {
         if (availableSources.isEmpty()) return
@@ -196,7 +197,7 @@ internal object MissaUniverseDialogs {
             }
             for (src in filtered) {
                 val cb = CheckBox(context).apply {
-                    text = src
+                    text = labelFor(src)
                     minHeight = 48.toPx
                     setTextAppearance(R.style.TextAppearance_Missa_Body)
                     setTextColor(textColor)

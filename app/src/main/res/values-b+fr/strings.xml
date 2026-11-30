@@ -859,6 +859,8 @@
     <string name="universe_all_categories">Tout</string>
     <string name="universe_more_categories">Plus…</string>
     <string name="universe_all_sources">Sources : Toutes (%1$d)</string>
+    <string name="universe_source_with_count">%1$s · %2$d titres</string>
+    <string name="universe_source_no_content_yet">%1$s · aucun contenu ici pour le moment</string>
     <string name="universe_multi_selected_sources">Sources (%1$d)</string>
     <string name="universe_single_source">Source : %1$s</string>
     <string name="universe_choose_source">Filtrer par source en arrière-plan</string>

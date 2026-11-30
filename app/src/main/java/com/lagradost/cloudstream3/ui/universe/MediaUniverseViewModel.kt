@@ -114,7 +114,12 @@ data class UniverseScreenProjection(
     val rows: List<UniverseCategoryRow>,
     val hiddenRowCount: Int,
     val totalItemCount: Int,
-    val lastLiveChannel: SearchResponse? = null
+    val lastLiveChannel: SearchResponse? = null,
+    /**
+     * 4.9.8 : nombre de titres de chaque source dans cet univers (0 = réglée sur l'univers mais
+     * rien de classé ici pour le moment), pour le filtre « Sources ».
+     */
+    val sourceTitleCounts: Map<String, Int> = emptyMap()
 )
 
 /**
@@ -1510,21 +1515,36 @@ class MediaUniverseViewModel : ViewModel() {
             else -> emptyList()
         }
 
+        // 4.9.8 : les extensions réglées sur cet univers figurent TOUJOURS dans le filtre
+        // « Sources », même avant d'avoir apporté un titre (chargement en cours, mise de côté
+        // après des échecs, contenu classé dans un autre univers par le crible). Avant, la liste
+        // n'était faite que du contenu déjà chargé : une extension qu'on venait de régler sur
+        // Films n'apparaissait pas dans le tri de Films.
+        val assignedSources: Set<String> =
+            if (universeId == "home") emptySet() else MissaExtensionGroups.explicitApiNames(universeId)
+
         val availableSources = when (universeId) {
             "music" -> (listOf(MissaMusicProviders.PROVIDER_YOUTUBE_MUSIC) +
-                universeEntries.flatMap { e -> e.sources.map { it.apiName } }).distinct()
+                universeEntries.flatMap { e -> e.sources.map { it.apiName } } + assignedSources).distinct()
             "kids" -> (listOf(MissaKidsProviders.PROVIDER_YOUTUBE_KIDS) +
-                universeEntries.flatMap { e -> e.sources.map { it.apiName } }).distinct()
+                universeEntries.flatMap { e -> e.sources.map { it.apiName } } + assignedSources).distinct()
             "documentaries" -> (listOf(MissaDocsProviders.PROVIDER_YOUTUBE) +
-                universeEntries.flatMap { e -> e.sources.map { it.apiName } }).distinct()
+                universeEntries.flatMap { e -> e.sources.map { it.apiName } } + assignedSources).distinct()
             else -> (
                 (overrideEntries ?: snapshot.entries)
                     .filter { universeId == "home" || it.universes.contains(universeId) }
                     .flatMap { entry -> entry.sources.map { it.apiName } } +
-                    builtInProviderSources
+                    builtInProviderSources +
+                    assignedSources
                 )
                 .distinct()
                 .sortedBy { it.lowercase(Locale.ROOT) }
+        }
+
+        // 4.9.8 : titres par source dans cet univers (affichés dans le filtre « Sources »).
+        val sourceTitleCounts = HashMap<String, Int>().apply {
+            universeEntries.forEach { e -> e.sources.map { it.apiName }.distinct().forEach { merge(it, 1, Int::plus) } }
+            availableSources.forEach { putIfAbsent(it, 0) }
         }
 
         val sourceFilteredEntries = if (normalizedSelectedSources.isEmpty()) {
@@ -2369,6 +2389,7 @@ class MediaUniverseViewModel : ViewModel() {
             hubShortcuts = hubShortcuts,
             availableCategories = availableCategories,
             availableSources = availableSources,
+            sourceTitleCounts = sourceTitleCounts,
             rows = visibleRows,
             hiddenRowCount = hiddenCount,
             totalItemCount = totalUniqueCount,
