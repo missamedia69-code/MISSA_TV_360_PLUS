@@ -73,6 +73,22 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
 
     private lateinit var viewModel: ResultViewModel2
 
+    // 4.9.8 : repli des « Contenus similaires » sur le catalogue des univers quand l'extension
+    // n'en fournit pas (la rangée du bas ne reste plus vide).
+    private val universeViewModel: com.lagradost.cloudstream3.ui.universe.MediaUniverseViewModel by androidx.fragment.app.activityViewModels()
+    private var lastPageData: ResultData? = null
+    private var extensionRecommendations: List<SearchResponse>? = null
+
+    private fun refreshRecommendations() {
+        val rec = extensionRecommendations
+        if (!rec.isNullOrEmpty()) {
+            setRecommendations(rec, null)
+            return
+        }
+        val page = lastPageData ?: return setRecommendations(rec, null)
+        setRecommendations(universeViewModel.similarTitles(page.title, viewModel.currentType(), page.tags), null)
+    }
+
     override fun onDestroyView() {
         updateUIEvent -= ::updateUI
         activity?.detachBackPressedCallback(this@ResultFragmentTv.toString())
@@ -783,7 +799,8 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
             binding.resultSeasonSelection.update(it)
         }
         observe(viewModel.recommendations) { recommendations ->
-            setRecommendations(recommendations, null)
+            extensionRecommendations = recommendations
+            refreshRecommendations()
         }
 
         if (isLayout(TV)) {
@@ -863,6 +880,10 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                 when (data) {
                     is Resource.Success -> {
                         val d = data.value
+                        if (lastPageData?.url != d.url) {
+                            lastPageData = d
+                            refreshRecommendations()
+                        }
                         resultVpn.setText(d.vpnText)
                         resultInfo.setText(d.metaText)
                         resultNoEpisodes.setText(d.noEpisodesFoundText)

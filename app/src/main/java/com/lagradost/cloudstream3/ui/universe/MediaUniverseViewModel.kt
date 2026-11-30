@@ -762,6 +762,13 @@ class MediaUniverseViewModel : ViewModel() {
         hydrateDiskCacheAndLoad()
     }
 
+    /**
+     * 4.9.8 : titres du catalogue proches d'une fiche (repli des « Contenus similaires »
+     * quand l'extension n'en fournit pas). Voir MissaSimilar.
+     */
+    fun similarTitles(title: String, type: TvType?, tags: List<String>, limit: Int = 18): List<SearchResponse> =
+        MissaSimilar.fromCatalog(_catalogSnapshot.value?.entries.orEmpty(), title, type, tags, limit)
+
     override fun onCleared() {
         // PERF A3 : sans cela les threads de projection survivent au ViewModel.
         projectionExecutor.shutdownNow()

@@ -456,6 +456,9 @@ data class ExtractedTrailerData(
 
 class ResultViewModel2 : ViewModel() {
     private var currentResponse: LoadResponse? = null
+
+    /** 4.9.8 : nature de la fiche ouverte (film, série…), pour les « Contenus similaires ». */
+    fun currentType(): TvType? = currentResponse?.type
     var EPISODE_RANGE_SIZE: Int = 20
     fun clear() {
         currentResponse = null

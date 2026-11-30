@@ -1,5 +1,10 @@
 package com.lagradost.cloudstream3.ui.result
 
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.fragment.app.activityViewModels
+import com.lagradost.cloudstream3.ui.home.HomeChildItemAdapter
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Intent
@@ -185,6 +190,94 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
     }
 
     protected lateinit var viewModel: ResultViewModel2
+
+    // 4.9.8 : catalogue des univers (repli des « Contenus similaires ») et fiche affichée.
+    private val universeViewModel: com.lagradost.cloudstream3.ui.universe.MediaUniverseViewModel by activityViewModels()
+    private var currentPageData: ResultData? = null
+    private var lastRecommendations: List<SearchResponse>? = null
+
+    // 4.9.8 : saisons en pastilles (au lieu de la fenêtre de choix).
+    private var seasonEntries: List<Pair<Int, String>> = emptyList()
+    private var seasonCount = 0
+
+    /** Pastilles des saisons : celle affichée en couleur ; la toucher replie / déroule les épisodes. */
+    private fun renderSeasonChips() {
+        val rb = resultBinding ?: return
+        val many = seasonEntries.size > 1
+        rb.resultSeasonsTitle.isVisible = many
+        rb.resultSeasonChipsScroll.isVisible = many
+        if (many) rb.resultSeasonButton.isVisible = false
+        val box = rb.resultSeasonChips
+        box.removeAllViews()
+        if (!many) return
+        val ctx = box.context
+        val d = ctx.resources.displayMetrics.density
+        seasonEntries.forEach { (season, name) ->
+            val on = name == selectSeason
+            val chip = TextView(ctx).apply {
+                text = name
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+                minHeight = (40 * d).toInt()
+                setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
+                isFocusable = true
+                isClickable = true
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 999f
+                    if (on) setColor(ctx.colorFromAttribute(R.attr.missaAccentPrimary))
+                    else {
+                        setColor(ctx.colorFromAttribute(R.attr.missaSurfaceElevated))
+                        setStroke((1 * d).toInt(), ctx.colorFromAttribute(R.attr.missaStrokeSubtle))
+                    }
+                }
+                setTextColor(
+                    if (on) ctx.colorFromAttribute(R.attr.missaOnAccentPrimary)
+                    else ctx.colorFromAttribute(R.attr.textColor)
+                )
+                contentDescription = if (on) ctx.getString(R.string.missa_result_season_toggle, name) else name
+                setOnClickListener {
+                    if (on) {
+                        // Saison déjà affichée : on replie ou on déroule ses épisodes.
+                        rb.resultEpisodes.isVisible = !rb.resultEpisodes.isVisible
+                    } else {
+                        rb.resultEpisodes.isVisible = true
+                        viewModel.changeSeason(season)
+                    }
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * d).toInt() }
+            }
+            box.addView(chip)
+        }
+    }
+
+    /**
+     * 4.9.8 : « Contenus similaires » en bas de la fiche : ceux de l'extension, sinon des
+     * titres proches pris dans le catalogue des univers (jamais vide quand c'est possible).
+     */
+    private fun renderSimilar() {
+        val rb = resultBinding ?: return
+        val page = currentPageData
+        val fromExtension = lastRecommendations.orEmpty()
+        val list = fromExtension.ifEmpty {
+            if (page == null) emptyList()
+            else universeViewModel.similarTitles(page.title, viewModel.currentType(), page.tags)
+        }.take(18)
+        rb.resultSimilarTitle.isVisible = list.isNotEmpty()
+        rb.resultSimilarList.isVisible = list.isNotEmpty()
+        if (list.isEmpty()) return
+        val adapter = rb.resultSimilarList.adapter as? HomeChildItemAdapter ?: run {
+            // Tailles des affiches calculées AVANT de créer l'adaptateur (lues à sa création).
+            HomeChildItemAdapter.ensurePosterSizeFor(rb.resultSimilarList.context)
+            HomeChildItemAdapter(
+                id = "missaSimilar".hashCode(),
+                clickCallback = { callback -> SearchHelper.handleSearchClickCallback(callback) }
+            ).also { rb.resultSimilarList.adapter = it }
+        }
+        adapter.submitList(list)
+    }
     protected lateinit var syncModel: SyncViewModel
 
     protected var resultBinding: FragmentResultBinding? = null
@@ -938,6 +1031,8 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     register(resultCastItems)
                 }
                 (data as? Resource.Success)?.value?.let { d ->
+                    currentPageData = d
+                    renderSimilar()
                     resultVpn.setText(d.vpnText)
                     resultInfo.setText(d.metaText)
                     resultNoEpisodes.setText(d.noEpisodesFoundText)
@@ -1211,6 +1306,8 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
             binding.resultOverlappingPanels.setStartPanelLockState(if (closed) OverlappingPanelsLayout.LockState.CLOSE else OverlappingPanelsLayout.LockState.UNLOCKED)
         }
         observe(viewModel.recommendations) { recommendations ->
+            lastRecommendations = recommendations
+            renderSimilar()
             setRecommendations(recommendations, null)
         }
         context?.let { ctx ->
@@ -1336,6 +1433,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
 
                 selectSeason =
                     text?.asStringNull(resultSeasonButton.context)
+                renderSeasonChips()
                 // If the season button is visible the result season button will be next focus down
                 if (resultSeasonButton.isVisible && resultResumeParent.isVisible) {
                     setFocusUpAndDown(resultResumeSeriesButton, resultSeasonButton)
@@ -1404,6 +1502,11 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         }
 
         observe(viewModel.seasonSelections) { seasonList ->
+            context?.let { ctx ->
+                seasonEntries = seasonList.mapNotNull { (text, r) -> r to (text?.asStringNull(ctx) ?: return@mapNotNull null) }
+                seasonCount = seasonEntries.size
+                renderSeasonChips()
+            }
             resultBinding?.resultSeasonButton?.setOnClickListener { view ->
 
                 view?.context?.let { ctx ->

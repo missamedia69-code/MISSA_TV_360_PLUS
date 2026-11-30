@@ -772,6 +772,36 @@
                             android:layout_height="wrap_content"
                             android:orientation="vertical">
 
+                            <!-- 4.9.8 : saisons en haut à gauche, une pastille par saison.
+                                 Toucher une saison montre ses épisodes ; toucher la saison
+                                 affichée replie ou déroule la liste. Remplace la fenêtre de
+                                 choix de saison (le bouton reste pour une seule saison). -->
+                            <TextView
+                                android:id="@+id/result_seasons_title"
+                                style="@style/TextAppearance.Missa.RowTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="@string/missa_result_seasons_episodes"
+                                android:visibility="gone"
+                                tools:visibility="visible" />
+
+                            <HorizontalScrollView
+                                android:id="@+id/result_season_chips_scroll"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:scrollbars="none"
+                                android:visibility="gone"
+                                tools:visibility="visible">
+
+                                <LinearLayout
+                                    android:id="@+id/result_season_chips"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal" />
+                            </HorizontalScrollView>
+
                             <com.lagradost.cloudstream3.widget.FlowLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
@@ -952,9 +982,39 @@
                                 android:layout_marginTop="0dp"
                                 android:clipToPadding="false"
                                 android:descendantFocusability="afterDescendants"
-                                android:paddingBottom="100dp"
+                                android:paddingBottom="16dp"
                                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                                 tools:listitem="@layout/result_episode" />
+
+                            <!-- 4.9.8 : contenus similaires, toujours visibles en bas de la fiche
+                                 (avant : cachés dans un panneau à ouvrir en glissant). -->
+                            <TextView
+                                android:id="@+id/result_similar_title"
+                                style="@style/TextAppearance.Missa.RowTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/missa_result_similar"
+                                android:visibility="gone"
+                                tools:visibility="visible" />
+
+                            <androidx.recyclerview.widget.RecyclerView
+                                android:id="@+id/result_similar_list"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:layout_marginBottom="8dp"
+                                android:clipToPadding="false"
+                                android:nestedScrollingEnabled="false"
+                                android:orientation="horizontal"
+                                android:visibility="gone"
+                                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                                tools:visibility="visible" />
+
+                            <!-- Place sous le dernier élément (bouton flottant « favori »). -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="84dp" />
                         </LinearLayout>
                     </LinearLayout>
 
