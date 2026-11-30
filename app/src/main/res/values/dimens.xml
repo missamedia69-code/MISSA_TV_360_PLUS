@@ -3,6 +3,8 @@
     <dimen name="activity_horizontal_margin">16dp</dimen>
     <dimen name="activity_vertical_margin">16dp</dimen>
     <dimen name="rounded_image_radius">10dp</dimen>
+    <!-- 4.9.8 : affiches films et séries plus arrondies (affiche modernisée). -->
+    <dimen name="missa_poster_radius">14dp</dimen>
     <dimen name="rounded_button_radius">4dp</dimen>
 
     <dimen name="navbar_height">0dp</dimen>

@@ -143,7 +143,13 @@ object SearchResultBuilder {
         }
 
         cardText?.text = card.name
-        cardText?.setTextColor(itemView.context.colorFromAttribute(R.attr.textColor))
+        // 4.9.8 : le titre est posé sur l'affiche (dégradé sombre) aussi sur téléphone :
+        // toujours blanc dans ce cas, quel que soit le thème (clair ou sombre).
+        val titleOnPoster = generateSequence(cardText?.parent) { it.parent }.any { it === bg }
+        cardText?.setTextColor(
+            if (titleOnPoster) android.graphics.Color.WHITE
+            else itemView.context.colorFromAttribute(R.attr.textColor)
+        )
         cardText?.isVisible = showTitle || isDirectRadio || isDirectMusic
         cardView.isVisible = true
         if (isDirectRadio) {
