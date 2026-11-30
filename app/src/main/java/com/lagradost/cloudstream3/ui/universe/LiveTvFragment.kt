@@ -95,8 +95,53 @@ class LiveTvFragment : MissaLogoScreenFragment() {
         getString(R.string.live_tv_action_refresh) to { refreshNow() }
     )
 
+    // 4.9.8 : aperçu en direct de la chaîne sélectionnée (télévision, hors appareil léger).
+    private var preview: MissaLivePreview? = null
+    private val previewFocusListener = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+        val pv = preview ?: return@OnGlobalFocusChangeListener
+        val item = newFocus?.let { grid.findContainingItemView(it) } ?: return@OnGlobalFocusChangeListener
+        val pos = grid.getChildAdapterPosition(item)
+        val logo = gridAdapter.currentList.getOrNull(pos) as? LogoGridItem.Logo ?: return@OnGlobalFocusChangeListener
+        val ch = shown.firstOrNull { tileKey(it) == logo.key } ?: return@OnGlobalFocusChangeListener
+        val meta = listOfNotNull(ch.groups.firstOrNull(), ch.country?.let { countryName(it, Locale.getDefault()) }, ch.quality)
+            .joinToString(" · ")
+        pv.select(ch, meta)
+    }
+
+    /** Liste à gauche, aperçu à droite : la grille garde ~60 % de la largeur. */
+    private fun setupPreview() {
+        if (!tvMode || MissaDeviceProfile.isLowRam()) return
+        val parent = grid.parent as? android.view.ViewGroup ?: return
+        val index = parent.indexOfChild(grid)
+        val gridParams = grid.layoutParams
+        parent.removeView(grid)
+        val row = android.widget.LinearLayout(requireContext()).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+        }
+        row.addView(grid, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1.5f))
+        val pv = MissaLivePreview(requireContext())
+        row.addView(pv.root, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        parent.addView(row, index, gridParams)
+        // Le nombre de colonnes suit la largeur de la grille (bindAdaptiveSpans) : rien à régler.
+        preview = pv
+        grid.viewTreeObserver.addOnGlobalFocusChangeListener(previewFocusListener)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        preview?.stop()
+    }
+
+    override fun onDestroyView() {
+        runCatching { grid.viewTreeObserver.removeOnGlobalFocusChangeListener(previewFocusListener) }
+        preview?.release()
+        preview = null
+        super.onDestroyView()
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setupPreview()
         MissaLiveTv.updates.observe(viewLifecycleOwner) { stamp ->
             if (stamp != null && stamp > 0L) {
                 m3uChannels = MissaLiveTv.cachedChannels()
@@ -369,6 +414,8 @@ class LiveTvFragment : MissaLogoScreenFragment() {
     private fun play(ch: MissaLiveTv.Channel) {
         val act = activity ?: return
         MissaChannelHistory.noteOpened(ch)
+        // Aperçu arrêté AVANT le lecteur plein écran : certaines box ne décodent qu'une vidéo.
+        preview?.release()
         // La radio s'arrête : on ne veut pas deux sons à la fois.
         DirectRadioPlayerManager.stop()
         // Chaîne d'extension seule : c'est l'extension qui fournit le flux (comme dans les autres

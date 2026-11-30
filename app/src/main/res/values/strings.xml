@@ -1446,6 +1446,9 @@ Source: %6$s</string>
     <string name="live_tv_tab_recent">Recent</string>
     <string name="live_tv_recent_empty">The channels you watch will appear here.</string>
     <string name="live_tv_often_unavailable">Often unavailable</string>
+    <string name="live_tv_preview_hint">Select a channel to preview it</string>
+    <string name="live_tv_preview_loading">Loading preview…</string>
+    <string name="live_tv_preview_unavailable">No preview for this channel · OK to watch</string>
     <string name="live_tv_tab_groups">Categories</string>
     <string name="live_tv_action_refresh">Update the list</string>
     <string name="live_tv_refreshing">Checking for a new channel list…</string>
