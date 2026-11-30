@@ -20,7 +20,8 @@ object MissaExtensionGroupDialog {
             showPicker(
                 context = context,
                 title = extensionName,
-                current = MissaExtensionGroups.getForExtension(pluginPath)
+                current = MissaExtensionGroups.getForExtension(pluginPath),
+                pluginPath = pluginPath
             ) { chosen ->
                 MissaExtensionGroups.setForExtension(pluginPath, chosen)
                 onChanged()
@@ -56,7 +57,7 @@ object MissaExtensionGroupDialog {
             .setTitle(context.getString(R.string.missa_ext_group_dialog_title, extensionName))
             .setItems(lines.toTypedArray()) { _, which ->
                 if (which == 0) {
-                    showPicker(context, extensionName, extGroups) { chosen ->
+                    showPicker(context, extensionName, extGroups, pluginPath) { chosen ->
                         MissaExtensionGroups.setForExtension(pluginPath, chosen)
                         onChanged()
                     }
@@ -77,11 +78,18 @@ object MissaExtensionGroupDialog {
         context: Context,
         title: String,
         current: Set<String>?,
+        pluginPath: String? = null,
         onSave: (Set<String>?) -> Unit
     ) {
         val groups = MissaExtensionGroups.ASSIGNABLE_GROUPS
-        val labels = groups.map { context.getString(it.labelRes) }.toTypedArray()
-        val checked = BooleanArray(groups.size) { i -> current?.contains(groups[i].id) == true }
+        // 4.9.8 : dernière ligne « ★ Prioritaire » (extension entière seulement).
+        val withPriority = pluginPath != null
+        val labels = (groups.map { context.getString(it.labelRes) } +
+            (if (withPriority) listOf(context.getString(R.string.missa_ext_priority)) else emptyList())).toTypedArray()
+        val checked = BooleanArray(labels.size) { i ->
+            if (i < groups.size) current?.contains(groups[i].id) == true
+            else pluginPath?.let { MissaExtensionGroups.isPriorityExtension(it) } == true
+        }
 
         AlertDialog.Builder(context, R.style.AlertDialogCustom)
             .setTitle(context.getString(R.string.missa_ext_group_dialog_title, title))
@@ -89,6 +97,9 @@ object MissaExtensionGroupDialog {
                 checked[which] = isChecked
             }
             .setPositiveButton(R.string.missa_ext_group_save) { _, _ ->
+                if (withPriority && pluginPath != null) {
+                    MissaExtensionGroups.setPriorityExtension(pluginPath, checked[groups.size])
+                }
                 val selected = groups.filterIndexed { i, _ -> checked[i] }.map { it.id }.toSet()
                 if (current == null && selected.isEmpty()) {
                     // Rien coché alors que c'était Auto : on ne change rien (pas de "Aucun" par accident)

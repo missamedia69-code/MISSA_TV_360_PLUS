@@ -43,6 +43,18 @@ object MissaMainPageCache {
 
     private val memory = ConcurrentHashMap<String, Entry>()
 
+    init {
+        // 4.9.8 : les copies relues restaient en mémoire vive jusqu'à la fermeture de l'appli
+        // (jusqu'à 40 extensions × 400 titres). Elles sont relâchées dès qu'Android demande de
+        // la mémoire ou que l'appli passe en arrière-plan ; le fichier reste sur l'appareil.
+        MissaMemoryTrim.register { memory.clear() }
+    }
+
+    /** 4.9.8 : ne garde en mémoire vive que les copies des extensions [names] (univers ouvert). */
+    fun retainInMemory(names: Set<String>) {
+        memory.keys.retainAll(names)
+    }
+
     private fun dir(context: Context) = File(context.cacheDir, DIR)
 
     private fun fileFor(context: Context, apiName: String): File {
@@ -50,6 +62,13 @@ object MissaMainPageCache {
         val name = digest.joinToString("") { "%02x".format(it) }.take(24)
         return File(dir(context), "$name.json")
     }
+
+    /**
+     * 4.9.8 : taille de la copie de [apiName] sur l'appareil (0 si aucune). Sert d'indice du
+     * nombre de titres pour classer les extensions, sans relire ni décoder le fichier.
+     */
+    fun copySize(context: Context?, apiName: String): Long =
+        if (context == null) 0L else runCatching { fileFor(context, apiName).length() }.getOrDefault(0L)
 
     /** Titres de [apiName] s'ils ont moins de [maxAgeMs], sinon null (à retélécharger). */
     fun get(context: Context?, apiName: String, maxAgeMs: Long): List<Item>? {
@@ -80,11 +99,12 @@ object MissaMainPageCache {
     }
 
     /** Garde la réponse de [apiName] (rien n'est gardé si elle est vide : on réessaiera). */
-    fun put(context: Context?, apiName: String, items: List<Item>) {
+    fun put(context: Context?, apiName: String, items: List<Item>, keepInMemory: Boolean = true) {
         if (items.isEmpty()) return
         val kept = items.take(MAX_ITEMS_PER_PROVIDER)
         val entry = Entry(System.currentTimeMillis(), kept)
-        memory[apiName] = entry
+        // Préparation au premier lancement : écrit sur l'appareil seulement (mémoire vive libre).
+        if (keepInMemory) memory[apiName] = entry else memory.remove(apiName)
         val ctx = context ?: return
         runCatching {
             val file = fileFor(ctx, apiName)

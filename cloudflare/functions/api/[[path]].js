@@ -288,6 +288,7 @@ async function adminUpdateReminderSave(request, env) {
  * (pas sur la dernière version). q : début du code appareil ou partie du modèle.
  */
 async function adminDevices(request, env) {
+  const sc = await statsScope(env, Date.now());
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
   const url = new URL(request.url);
   const filter = url.searchParams.get("filter") || "all";
@@ -320,7 +321,7 @@ async function adminDevices(request, env) {
     args.push((code.startsWith("MISSA-") ? code : "%" + code) + "%", "%" + q + "%");
   }
   const sqlWhere = where.length ? " WHERE " + where.join(" AND ") : "";
-  const from = " FROM devices d LEFT JOIN subscriptions s ON s.id = d.subscription_id " +
+  const from = ` FROM ${sc.devices} d LEFT JOIN subscriptions s ON s.id = d.subscription_id ` +
     "LEFT JOIN device_pings p ON p.id = d.id LEFT JOIN device_info i ON i.id = d.id";
   try {
     const count = await env.DB.prepare("SELECT COUNT(*) AS n" + from + sqlWhere).bind(...args).first();
@@ -328,7 +329,7 @@ async function adminDevices(request, env) {
       "SELECT d.code, d.model, d.first_seen, d.last_seen, d.subscription_id, s.expires_at, s.owner_code, " +
       `p.last_ping, ${ver} AS version, i.android, i.country, ` +
       "(SELECT 1 FROM device_bans b WHERE b.id = d.id) AS banned, " +
-      "(SELECT COUNT(*) FROM devices d2 WHERE d.subscription_id IS NOT NULL AND d2.subscription_id = d.subscription_id) AS linked" +
+      `(SELECT COUNT(*) FROM ${sc.devices} d2 WHERE d.subscription_id IS NOT NULL AND d2.subscription_id = d.subscription_id) AS linked` +
       from + sqlWhere + " ORDER BY d.first_seen DESC LIMIT 50 OFFSET ?"
     ).bind(...args, offset).all();
     const items = (results || []).map((r) => {
@@ -376,6 +377,7 @@ const DEVICE_GROUPS = {
 
 /** Nombre d'appareils de chaque catégorie de MISSA Admin, en une seule lecture. */
 async function adminDeviceGroups(request, env) {
+  const sc = await statsScope(env, Date.now());
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
   const now = Date.now();
   const trial = trialMs(env);
@@ -390,7 +392,7 @@ async function adminDeviceGroups(request, env) {
   try {
     const row = await env.DB.prepare(
       "SELECT COUNT(*) AS total, " + parts.join(", ") +
-      " FROM devices d LEFT JOIN subscriptions s ON s.id = d.subscription_id LEFT JOIN device_pings p ON p.id = d.id"
+      ` FROM ${sc.devices} d LEFT JOIN subscriptions s ON s.id = d.subscription_id LEFT JOIN device_pings p ON p.id = d.id`
     ).bind(...args).first();
     const groups = {};
     for (const name of Object.keys(DEVICE_GROUPS)) groups[name] = (row && row[name]) || 0;
@@ -1009,18 +1011,19 @@ async function crashReport(request, env) {
 
 /** Derniers plantages, et leur nombre par jour et par type sur 14 jours. */
 async function adminCrashes(request, env) {
+  const sc = await statsScope(env, Date.now());
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
   const since = Date.now() - 14 * DAY;
   const { results } = await env.DB.prepare(
-    "SELECT id, at, version, android, model, kind, screen, trace FROM crashes ORDER BY at DESC LIMIT 100"
+    `SELECT id, at, version, android, model, kind, screen, trace FROM ${sc.crashes} crashes ORDER BY at DESC LIMIT 100`
   ).all();
   const byKind = await env.DB.prepare(
-    "SELECT kind, COUNT(*) AS n FROM crashes WHERE at > ? GROUP BY kind ORDER BY n DESC"
+    `SELECT kind, COUNT(*) AS n FROM ${sc.crashes} crashes WHERE at > ? GROUP BY kind ORDER BY n DESC`
   ).bind(since).all();
   // 4.9.8 : plantages regroupés par cause probable (« 12 fois, 3 modèles, depuis 4.9.7 »),
   // et comparaison des 7 derniers jours aux 7 précédents (alerte quand ça augmente).
   const recent = await env.DB.prepare(
-    "SELECT at, version, model, kind, screen, trace FROM crashes WHERE at > ? ORDER BY at DESC LIMIT 1000"
+    `SELECT at, version, model, kind, screen, trace FROM ${sc.crashes} crashes WHERE at > ? ORDER BY at DESC LIMIT 1000`
   ).bind(since).all();
   const groups = new Map();
   for (const c of recent.results || []) {
@@ -1194,7 +1197,33 @@ function isAdmin(request, env) {
 }
 
 /** Tableau de bord du responsable (page /admin/). */
+/**
+ * 4.9.8 : date de départ des statistiques (settings.stats_since, posée à la première
+ * publication par release.yml). Les comptes de MISSA Admin ne gardent que les appareils
+ * installés depuis, plus les abonnés en cours (le premier client compte toujours), ainsi que
+ * les téléchargements et plantages depuis cette date. Rien n'est effacé : les anciens appareils
+ * gardent leur essai déjà utilisé. Les nombres sont insérés dans le SQL (entiers calculés ici).
+ */
+async function statsScope(env, now) {
+  let since = 0;
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'stats_since'").first();
+    since = row ? Math.max(0, Math.floor(Number(row.value) || 0)) : 0;
+  } catch (e) {
+    console.error("stats_since", e);
+  }
+  const t = Math.floor(now);
+  return {
+    since,
+    devices: `(SELECT * FROM devices WHERE first_seen >= ${since} OR subscription_id IN (SELECT id FROM subscriptions WHERE expires_at > ${t}))`,
+    downloads: `(SELECT * FROM downloads WHERE at >= ${since})`,
+    variants: `(SELECT * FROM download_variants WHERE at >= ${since})`,
+    crashes: `(SELECT * FROM crashes WHERE at >= ${since})`,
+  };
+}
+
 async function adminStats(request, env) {
+  const sc = await statsScope(env, Date.now());
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
   const now = Date.now();
   const trialEnd = trialMs(env);
@@ -1203,34 +1232,35 @@ async function adminStats(request, env) {
     return row ? row.n || 0 : 0;
   };
   return json({
-    downloads: await one("SELECT COUNT(*) AS n FROM downloads"),
-    downloads7d: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - 7 * DAY),
-    downloadsToday: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - DAY),
+    statsSince: sc.since,
+    downloads: await one(`SELECT COUNT(*) AS n FROM ${sc.downloads} downloads`),
+    downloads7d: await one(`SELECT COUNT(*) AS n FROM ${sc.downloads} downloads WHERE at > ?`, now - 7 * DAY),
+    downloadsToday: await one(`SELECT COUNT(*) AS n FROM ${sc.downloads} downloads WHERE at > ?`, now - DAY),
     // 4.9.8 : parcours sur 30 jours, du téléchargement au paiement.
     funnel30d: {
-      downloads: await one("SELECT COUNT(*) AS n FROM downloads WHERE at > ?", now - 30 * DAY),
-      installs: await one("SELECT COUNT(*) AS n FROM devices WHERE first_seen > ?", now - 30 * DAY),
+      downloads: await one(`SELECT COUNT(*) AS n FROM ${sc.downloads} downloads WHERE at > ?`, now - 30 * DAY),
+      installs: await one(`SELECT COUNT(*) AS n FROM ${sc.devices} devices WHERE first_seen > ?`, now - 30 * DAY),
       usedAfterDay1: await one(
-        "SELECT COUNT(*) AS n FROM devices d LEFT JOIN device_pings p ON p.id = d.id WHERE d.first_seen > ? " +
+        `SELECT COUNT(*) AS n FROM ${sc.devices} d LEFT JOIN device_pings p ON p.id = d.id WHERE d.first_seen > ? ` +
         "AND MAX(d.last_seen, COALESCE(p.last_ping, 0)) > d.first_seen + ?", now - 30 * DAY, DAY),
       paid: await one(
         "SELECT COUNT(DISTINCT device_id) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0 AND completed_at > ?",
         now - 30 * DAY),
     },
     // 4.9.8 : téléchargements de la version légère sur 7 jours (le reste : version complète).
-    downloadsLight7d: await one("SELECT COUNT(*) AS n FROM download_variants WHERE variant = 'legere' AND at > ?", now - 7 * DAY),
-    devices: await one("SELECT COUNT(*) AS n FROM devices"),
-    newDevices7d: await one("SELECT COUNT(*) AS n FROM devices WHERE first_seen > ?", now - 7 * DAY),
-    activeToday: await one("SELECT COUNT(*) AS n FROM devices WHERE last_seen > ?", now - DAY),
-    active7d: await one("SELECT COUNT(*) AS n FROM devices WHERE last_seen > ?", now - 7 * DAY),
+    downloadsLight7d: await one(`SELECT COUNT(*) AS n FROM ${sc.variants} download_variants WHERE variant = 'legere' AND at > ?`, now - 7 * DAY),
+    devices: await one(`SELECT COUNT(*) AS n FROM ${sc.devices} devices`),
+    newDevices7d: await one(`SELECT COUNT(*) AS n FROM ${sc.devices} devices WHERE first_seen > ?`, now - 7 * DAY),
+    activeToday: await one(`SELECT COUNT(*) AS n FROM ${sc.devices} devices WHERE last_seen > ?`, now - DAY),
+    active7d: await one(`SELECT COUNT(*) AS n FROM ${sc.devices} devices WHERE last_seen > ?`, now - 7 * DAY),
     inTrial: await one(
-      "SELECT COUNT(*) AS n FROM devices d WHERE d.first_seen + ? > ? AND NOT EXISTS " +
+      `SELECT COUNT(*) AS n FROM ${sc.devices} d WHERE d.first_seen + ? > ? AND NOT EXISTS ` +
       "(SELECT 1 FROM subscriptions s WHERE s.id = d.subscription_id)", trialEnd, now),
     subscribed: await one(
-      "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at > ?", now),
+      `SELECT COUNT(*) AS n FROM ${sc.devices} d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at > ?`, now),
     // Essai de 24 h terminé, jamais abonné (bloqués sur l'écran d'abonnement).
     trialOver: await one(
-      "SELECT COUNT(*) AS n FROM devices d WHERE d.first_seen + ? <= ? AND NOT EXISTS " +
+      `SELECT COUNT(*) AS n FROM ${sc.devices} d WHERE d.first_seen + ? <= ? AND NOT EXISTS ` +
       "(SELECT 1 FROM subscriptions s WHERE s.id = d.subscription_id)", trialEnd, now),
     // Encore installée ou non : dernier signe de vie = ouverture de l'appli (last_seen) ou
     // signe de vie quotidien en arrière-plan (device_pings, 4.9.2 et plus).
@@ -1239,7 +1269,7 @@ async function adminStats(request, env) {
     versions: await appVersions(env, now),
     // Abonnement (payé ou offert) arrivé à échéance, pas renouvelé.
     subExpired: await one(
-      "SELECT COUNT(*) AS n FROM devices d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at <= ?", now),
+      `SELECT COUNT(*) AS n FROM ${sc.devices} d JOIN subscriptions s ON s.id = d.subscription_id WHERE s.expires_at <= ?`, now),
     payments: await one("SELECT COUNT(*) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0"),
     revenue: await one("SELECT COALESCE(SUM(amount), 0) AS n FROM payments WHERE status = 'COMPLETED' AND is_test = 0"),
     sources30d: await downloadSources(env, now - 30 * DAY),
@@ -1254,13 +1284,14 @@ async function adminStats(request, env) {
  *   le signe de vie quotidien (4.9.2 et plus), pour qui ce classement est fiable.
  */
 async function lifeSigns(env, now) {
+  const sc = await statsScope(env, Date.now());
   const last = "MAX(d.last_seen, COALESCE(p.last_ping, 0))";
   const row = await env.DB.prepare(
     `SELECT SUM(CASE WHEN ${last} > ? THEN 1 ELSE 0 END) AS installed,
             SUM(CASE WHEN ${last} <= ? AND ${last} > ? THEN 1 ELSE 0 END) AS silent,
             SUM(CASE WHEN ${last} <= ? THEN 1 ELSE 0 END) AS gone,
             SUM(CASE WHEN p.id IS NOT NULL THEN 1 ELSE 0 END) AS tracked
-     FROM devices d LEFT JOIN device_pings p ON p.id = d.id`
+     FROM ${sc.devices} d LEFT JOIN device_pings p ON p.id = d.id`
   ).bind(now - 3 * DAY, now - 3 * DAY, now - 7 * DAY, now - 7 * DAY).first();
   return {
     stillInstalled: (row && row.installed) || 0,

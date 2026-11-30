@@ -277,41 +277,50 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         val adapter = rb.resultSimilarList.adapter as? HomeChildItemAdapter ?: run {
             // Tailles des affiches calculées AVANT de créer l'adaptateur (lues à sa création).
             HomeChildItemAdapter.ensurePosterSizeFor(rb.resultSimilarList.context)
-            HomeChildItemAdapter(
+            val list = rb.resultSimilarList
+            object : HomeChildItemAdapter(
                 id = "missaSimilar".hashCode(),
                 clickCallback = { callback -> SearchHelper.handleSearchClickCallback(callback) }
-            ).also {
-                rb.resultSimilarList.adapter = it
-                // Affiches compactes (environ 3,6 par largeur), quelle que soit la taille des
-                // affiches réglée pour l'accueil : la rangée reste une suggestion discrète.
-                rb.resultSimilarList.addOnChildAttachStateChangeListener(object :
-                    androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener {
-                    override fun onChildViewAttachedToWindow(view: View) {
-                        val dm = view.resources.displayMetrics
-                        val w = ((dm.widthPixels - 32 * dm.density) / 3.6f).toInt()
-                        val h = (w * 1.5f).toInt()
-                        view.findViewById<View>(R.id.background_card)?.let { card ->
-                            val lp = card.layoutParams
-                            if (lp != null && (lp.width != w || lp.height != h)) {
-                                lp.width = w
-                                lp.height = h
-                                card.layoutParams = lp
-                            }
-                        }
-                        view.findViewById<View>(R.id.imageText)?.let { t ->
-                            val lp = t.layoutParams
-                            if (lp != null && lp.width != w && lp.width > 0) {
-                                lp.width = w
-                                t.layoutParams = lp
-                            }
+            ) {
+                // Affiches compactes (≈ 3,6 par largeur de la RANGÉE), redimensionnées à chaque
+                // affichage. Avant, la taille venait de la largeur d'écran au moment de
+                // l'affichage : au retour du lecteur (paysage), elle était calculée sur l'écran
+                // couché et les affiches devenaient énormes.
+                override fun onBindContent(
+                    holder: com.lagradost.cloudstream3.ui.ViewHolderState<Boolean>,
+                    item: SearchResponse,
+                    position: Int
+                ) {
+                    super.onBindContent(holder, item, position)
+                    val rowWidth = list.width.takeIf { it > 0 } ?: return
+                    val w = (rowWidth / 3.6f).toInt()
+                    val h = (w * 1.5f).toInt()
+                    holder.itemView.findViewById<View>(R.id.background_card)?.let { card ->
+                        val lp = card.layoutParams
+                        if (lp != null && (lp.width != w || lp.height != h)) {
+                            lp.width = w
+                            lp.height = h
+                            card.layoutParams = lp
                         }
                     }
-
-                    override fun onChildViewDetachedFromWindow(view: View) = Unit
-                })
-            }
+                    holder.itemView.findViewById<View>(R.id.imageText)?.let { t ->
+                        val lp = t.layoutParams
+                        if (lp != null && lp.width > 0 && lp.width != w) {
+                            lp.width = w
+                            t.layoutParams = lp
+                        }
+                    }
+                }
+            }.also { list.adapter = it }
         }
         adapter.submitList(list)
+        // Rangée pas encore mesurée (premier affichage) : on redimensionne une fois mesurée.
+        if (rb.resultSimilarList.width == 0) {
+            rb.resultSimilarList.post {
+                @Suppress("NotifyDataSetChanged")
+                rb.resultSimilarList.adapter?.notifyDataSetChanged()
+            }
+        }
     }
     protected lateinit var syncModel: SyncViewModel
 

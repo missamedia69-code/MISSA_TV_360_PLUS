@@ -72,7 +72,9 @@ public class DashboardFragment extends BaseFragment {
         if (!isAdded() || stats == null) return;
         Context c = requireContext();
         content.removeAllViews();
-        setSubtitle("Mis à jour " + Fmt.dateTime(stats.optLong("serverTime", System.currentTimeMillis())));
+        long since = stats.optLong("statsSince", 0);
+        setSubtitle((since > 0 ? "Depuis le " + Fmt.dateTime(since) + " · " : "")
+            + "mis à jour " + Fmt.dateTime(stats.optLong("serverTime", System.currentTimeMillis())));
 
         content.addView(Ui.section(c, "Aujourd'hui"));
         content.addView(Ui.grid2(c,

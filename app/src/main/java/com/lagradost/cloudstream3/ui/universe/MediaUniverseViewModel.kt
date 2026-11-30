@@ -1029,6 +1029,8 @@ class MediaUniverseViewModel : ViewModel() {
                     Log.i(TAG, "Catalog reload for $focus: ${stale.size} stale (${stale.joinToString { it.name }})")
                 }
 
+                // 4.9.8 : la mémoire vive ne garde que les copies des extensions de cette récolte.
+                MissaMainPageCache.retainInMemory(selectedProviders.map { it.first.name }.toSet())
                 val activeCount = countActiveProviders()
                 val totalSelected = selectedProviders.size
                 Log.i(
@@ -2681,8 +2683,11 @@ class MediaUniverseViewModel : ViewModel() {
                 .sorted()
                 .joinToString("|")
         }
-        // EXT-GROUPS : un changement de groupe doit relancer la moisson
-        return "$base#${MissaExtensionGroups.signature()}"
+        // EXT-GROUPS : un changement de groupe doit relancer la moisson. 4.9.8 : sur appareil
+        // léger, chaque univers a sa propre sélection d'extensions : changer d'univers relance
+        // la récolte (depuis les copies de l'appareil, donc vite).
+        val perUniverse = if (MissaDeviceProfile.isLowRam() && focusUniverse != "home") "#u=$focusUniverse" else ""
+        return "$base#${MissaExtensionGroups.signature()}$perUniverse"
     }
 
     private fun countActiveProviders(): Int {
@@ -2722,15 +2727,28 @@ class MediaUniverseViewModel : ViewModel() {
             // dernières installées n'étaient jamais chargées : elles restaient « vides » même
             // dans leur propre univers.
             val focusNow = focusUniverse
-            val assigned = allCompatible
+            // 4.9.8 : appareil léger, univers ouvert (autre que l'accueil) : on ne charge que
+            // les extensions de cet univers (jusqu'à MAX_PROVIDERS_TO_HARVEST par univers au
+            // lieu de ce nombre au total). Elles se lisent depuis leurs copies sur l'appareil :
+            // changer d'univers reste rapide, et la mémoire ne garde qu'un univers à la fois.
+            val pool = if (MissaDeviceProfile.isLowRam() && focusNow != "home") {
+                allCompatible.filter { isInFocus(it, focusNow) }
+            } else allCompatible
+            // Classement : « Prioritaire » (case du responsable), puis univers ouvert, puis
+            // bulletin de santé de l'appareil (vidéos qui se lancent), puis nombre de titres.
+            val rank = compareByDescending<MainAPI> { MissaExtensionGroups.isPriority(it) }
+                .thenBy { if (focusNow != "home" && isInFocus(it, focusNow)) 0 else 1 }
+                .thenByDescending { MissaProviderHealth.score(it.name) }
+                .thenByDescending { MissaMainPageCache.copySize(context, it.name) }
+            val assigned = pool
                 .filter { MissaExtensionGroups.hasAssignment(it) }
-                .sortedBy { if (focusNow != "home" && isInFocus(it, focusNow)) 0 else 1 }
+                .sortedWith(rank)
                 .map { it to true }
             val assignedNames = assigned.map { it.first.name }.toSet()
 
             // MISSA : à l'intérieur de chaque groupe, les extensions qui lisent bien sur cet
             // appareil passent d'abord (bulletin de santé, MissaProviderHealth).
-            val preferred = allCompatible
+            val preferred = pool
                 .filter { it.name in preferredNames && it.name !in assignedNames }
                 .sortedByDescending { MissaProviderHealth.score(it.name) }
                 .map { it to true }
@@ -2738,7 +2756,7 @@ class MediaUniverseViewModel : ViewModel() {
             // MISSA : toutes les autres extensions compatibles sont cumulées (2e vague). Avant,
             // dès 8 extensions réglées/préférées, les autres étaient écartées sauf Live/Audio :
             // installer une nouvelle extension de films ou séries n'ajoutait alors rien.
-            val remaining = allCompatible
+            val remaining = pool
                 .filterNot { it.name in preferredNames || it.name in assignedNames }
                 .sortedByDescending { MissaProviderHealth.score(it.name) }
                 .map { it to false }

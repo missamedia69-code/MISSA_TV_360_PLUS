@@ -78,7 +78,9 @@ object MissaExtensionsConfig {
         val internalName: String,
         val name: String?,
         /** null = Auto, vide = Aucun, sinon les univers (films, series, shorts, sports, podcasts). */
-        val universes: Set<String>?
+        val universes: Set<String>?,
+        /** 4.9.8 : extension prioritaire (chargée en premier dans son univers). */
+        val priority: Boolean = false
     )
 
     // ------------------------------------------------------------------ Format du fichier
@@ -99,7 +101,8 @@ object MissaExtensionsConfig {
                 repositoryName = o.optString("nomDepot").takeIf { it.isNotBlank() },
                 internalName = internal,
                 name = o.optString("nom").takeIf { it.isNotBlank() },
-                universes = universes
+                universes = universes,
+                priority = o.optBoolean("prioritaire", false)
             )
         }.distinctBy { it.repositoryUrl to it.internalName }
     }.getOrNull()
@@ -118,6 +121,7 @@ object MissaExtensionsConfig {
                     else -> e.universes.sorted()
                 }
                 put("univers", JSONArray(groups))
+                if (e.priority) put("prioritaire", true)
             })
         }
         return JSONObject().apply {
@@ -143,7 +147,8 @@ object MissaExtensionsConfig {
                     repositoryName = repo.name,
                     internalName = plugin.internalName,
                     name = plugin.name,
-                    universes = MissaExtensionGroups.getForExtension(file.absolutePath)
+                    universes = MissaExtensionGroups.getForExtension(file.absolutePath),
+                    priority = MissaExtensionGroups.isPriorityExtension(file.absolutePath)
                 )
             }
         }.distinctBy { it.repositoryUrl to it.internalName }
@@ -269,6 +274,9 @@ object MissaExtensionsConfig {
             val path = PluginManager.getPluginPath(activity, entry.internalName, entry.repositoryUrl).absolutePath
             if (MissaExtensionGroups.getForExtension(path) != entry.universes) {
                 MissaExtensionGroups.setForExtension(path, entry.universes)
+            }
+            if (MissaExtensionGroups.isPriorityExtension(path) != entry.priority) {
+                MissaExtensionGroups.setPriorityExtension(path, entry.priority)
             }
         }
 

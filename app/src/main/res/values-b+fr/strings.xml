@@ -806,6 +806,7 @@
     <string name="missa_ext_group_badge">Groupe : %1$s</string>
     <string name="missa_ext_group_dialog_title">Groupe de médias — %1$s</string>
     <string name="missa_ext_group_save">Enregistrer</string>
+    <string name="missa_ext_priority">★ Prioritaire (chargée en premier)</string>
     <string name="missa_ext_group_reset_auto">Auto</string>
     <string name="missa_ext_group_cancel">Annuler</string>
     <string name="missa_ext_group_whole_extension">Toute l\'extension</string>
@@ -1479,6 +1480,7 @@ Source : %6$s</string>
     <string name="missa_startup_step_config">Téléchargement de la configuration…</string>
     <string name="missa_startup_step_install">Installation des sources : %1$d sur %2$d</string>
     <string name="missa_startup_step_loading">Chargement des sources…</string>
+    <string name="missa_startup_step_prepare">Préparation des contenus : %1$d sur %2$d</string>
     <string name="missa_startup_step_done">C\'est prêt !</string>
     <string name="missa_startup_step_offline">Pas de connexion internet. Connectez-vous puis rouvrez l\'application pour terminer la préparation.</string>
     <string name="missa_startup_continue">Continuer quand même</string>

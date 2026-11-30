@@ -179,6 +179,26 @@ object MissaExtensionGroups {
     fun mergeUniversesForSources(auto: Set<String>, sourceApiNames: Collection<String>): Set<String> =
         mergeUniverses(auto, sourceApiNames.map { resolveForApiName(it) })
 
+    // ---------------------------------------------------------------- extensions prioritaires
+
+    private const val PRIO_PREFIX = "prio:"
+
+    /**
+     * 4.9.8 : extension « Prioritaire » (case cochée par le responsable, gardée dans
+     * extensions/config.json) : chargée avant les autres de son univers, chez tous les
+     * utilisateurs, quand l'appareil ne peut pas tout charger.
+     */
+    fun isPriorityExtension(pluginPath: String): Boolean =
+        runCatching { getKey<Boolean>(FOLDER, PRIO_PREFIX + File(pluginPath).nameWithoutExtension) }.getOrNull() == true
+
+    fun setPriorityExtension(pluginPath: String, priority: Boolean) {
+        val key = PRIO_PREFIX + File(pluginPath).nameWithoutExtension
+        if (priority) setKey(FOLDER, key, true) else removeKey(FOLDER, key)
+        revision++
+    }
+
+    fun isPriority(api: MainAPI): Boolean = api.sourcePlugin?.let { isPriorityExtension(it) } == true
+
     // ---------------------------------------------------------------- sources d'une tuile par univers
 
     /**

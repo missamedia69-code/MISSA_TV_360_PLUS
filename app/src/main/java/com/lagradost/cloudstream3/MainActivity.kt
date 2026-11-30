@@ -2517,8 +2517,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                   try {
                     // Extensions imposées par extensions/config.json du dépôt : dépôts,
                     // extensions et univers. Avant le chargement des extensions en ligne.
-                    runCatching { MissaExtensionsConfig.sync(this@MainActivity) }
-                        .onFailure { logError(it) }
+                    val configChanged = runCatching { MissaExtensionsConfig.sync(this@MainActivity) }
+                        .onFailure { logError(it) }.getOrDefault(false)
                     com.lagradost.cloudstream3.ui.universe.MissaStartupLoader.onLoading()
                     val now = System.currentTimeMillis()
                     val lastCheck = getKey<Long>("missa_plugin_update_check_v1") ?: 0L
@@ -2544,6 +2544,16 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         )
                     } else {
                         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                    }
+                    // 4.9.8 : premier lancement (écran de chargement) ou configuration des
+                    // extensions changée : copies des pages d'accueil préparées deux par deux,
+                    // écrites sur l'appareil (pas gardées en mémoire), 2 min au plus.
+                    if (com.lagradost.cloudstream3.ui.universe.MissaStartupLoader.isActive() || configChanged) {
+                        runCatching {
+                            com.lagradost.cloudstream3.ui.universe.MissaContentPrefetch.run(this@MainActivity) { done, total ->
+                                com.lagradost.cloudstream3.ui.universe.MissaStartupLoader.onPrepareProgress(done, total)
+                            }
+                        }.onFailure { logError(it) }
                     }
                     startupOk = true
                   } finally {

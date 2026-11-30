@@ -301,6 +301,11 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@3 d1 execute missatv --remote --command \
             "INSERT OR IGNORE INTO settings (key, value) VALUES ('content_gating', 'on')"
+          # 4.9.8 : date de départ des statistiques de MISSA Admin = première publication sur le
+          # site (les essais d'avant ne comptent pas ; les abonnés en cours, si).
+          NOW_MS=$(date +%s%3N)
+          npx --yes wrangler@3 d1 execute missatv --remote --command \
+            "INSERT OR IGNORE INTO settings (key, value) VALUES ('stats_since', '$NOW_MS')"
           echo "Protection des contenus : activée (ou laissée telle que réglée dans MISSA Admin)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retirer les anciennes versions de l'application

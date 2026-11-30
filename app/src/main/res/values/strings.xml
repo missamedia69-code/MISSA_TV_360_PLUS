@@ -850,6 +850,7 @@
     <string name="missa_ext_group_badge">Group: %1$s</string>
     <string name="missa_ext_group_dialog_title">Media group — %1$s</string>
     <string name="missa_ext_group_save">Save</string>
+    <string name="missa_ext_priority">★ Priority (loaded first)</string>
     <string name="missa_ext_group_reset_auto">Auto</string>
     <string name="missa_ext_group_cancel">Cancel</string>
     <string name="missa_ext_group_whole_extension">Whole extension</string>
@@ -1520,6 +1521,7 @@ Source: %6$s</string>
     <string name="missa_startup_step_config">Downloading the configuration…</string>
     <string name="missa_startup_step_install">Installing sources: %1$d of %2$d</string>
     <string name="missa_startup_step_loading">Loading the sources…</string>
+    <string name="missa_startup_step_prepare">Preparing content: %1$d of %2$d</string>
     <string name="missa_startup_step_done">Ready!</string>
     <string name="missa_startup_step_offline">No internet connection. Connect to the internet and reopen the app to finish the setup.</string>
     <string name="missa_startup_continue">Continue anyway</string>

@@ -44,7 +44,7 @@ object MissaStartupLoader {
     private const val DONE_KEY = "missa_first_setup_done_v1"
     private const val STUCK_AFTER_MS = 4L * 60L * 1000L
 
-    enum class Phase { CONFIG, INSTALL, LOADING, DONE, OFFLINE }
+    enum class Phase { CONFIG, INSTALL, LOADING, PREPARE, DONE, OFFLINE }
 
     data class State(val phase: Phase, val percent: Int, val done: Int = 0, val total: Int = 0)
 
@@ -72,6 +72,16 @@ object MissaStartupLoader {
         if (!active || total <= 0) return
         val pct = 10 + (75 * done.coerceIn(0, total) / total)
         state.value = State(Phase.INSTALL, pct, done, total)
+    }
+
+    /** L'écran est affiché (premier lancement en cours). */
+    fun isActive(): Boolean = active
+
+    /** 4.9.8 : préparation des contenus (copies des pages d'accueil), de 88 à 99 %. */
+    fun onPrepareProgress(done: Int, total: Int) {
+        if (!active || total <= 0 || state.value.phase == Phase.OFFLINE) return
+        val pct = 88 + (11 * done.coerceIn(0, total) / total)
+        state.value = State(Phase.PREPARE, pct, done, total)
     }
 
     fun onLoading() {
@@ -191,6 +201,7 @@ object MissaStartupLoader {
                     Phase.CONFIG -> activity.getString(R.string.missa_startup_step_config)
                     Phase.INSTALL -> activity.getString(R.string.missa_startup_step_install, s.done, s.total)
                     Phase.LOADING -> activity.getString(R.string.missa_startup_step_loading)
+                    Phase.PREPARE -> activity.getString(R.string.missa_startup_step_prepare, s.done, s.total)
                     Phase.DONE -> activity.getString(R.string.missa_startup_step_done)
                     Phase.OFFLINE -> activity.getString(R.string.missa_startup_step_offline)
                 }
