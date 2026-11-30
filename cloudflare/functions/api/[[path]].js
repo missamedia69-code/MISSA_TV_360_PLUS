@@ -1,4 +1,4 @@
-import { issueToken } from "../../lib/gate.js";
+import { issueToken, contentGatingMode, resetContentGatingCache } from "../../lib/gate.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
 //
@@ -85,6 +85,7 @@ export async function onRequest(context) {
     if (path === "/admin/devices" && request.method === "GET") return await adminDevices(request, env);
     if (path === "/admin/device-groups" && request.method === "GET") return await adminDeviceGroups(request, env);
     if (path === "/admin/ban" && request.method === "POST") return await adminBan(request, env);
+    if (path === "/admin/content-gating" && request.method === "POST") return await adminContentGating(request, env);
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
     if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
     return json({ error: "not_found" }, 404);
@@ -112,6 +113,26 @@ async function licence(request, env) {
       .bind(now, model || device.model, deviceId).run();
   }
   await saveDeviceInfo(env, deviceId, body, request, now);
+  // 4.9.8 : protection des contenus active et application trop ancienne pour montrer son
+  // jeton (avant 4.9.3) : elle ne recevrait plus rien. Son écran de blocage s'affiche, avec
+  // pour seule action le lien vers le site pour télécharger la dernière version, et la
+  // fenêtre de mise à jour marquée « importante ».
+  if (isTooOldForToken(body.version) && (await contentGatingMode(env)) === "on") {
+    const v = await versionInfo(env);
+    return json({
+      enforced: true,
+      state: "blocked",
+      code: device.code,
+      trialEndsAt: 0,
+      expiresAt: 0,
+      graceEndsAt: 0,
+      serverTime: now,
+      payUrl: SITE_URL,
+      plans: [],
+      updateRequired: true,
+      update: v ? { version: String(v.version), versionCode: Number(v.versionCode) || 0, reminderAt: now, important: true } : null,
+    });
+  }
   // Notification KPay perdue ? On demande l'état des paiements récents directement à KPay.
   await reconcilePending(env, deviceId, now);
   const st = await deviceState(env, deviceId, now, request);
@@ -133,6 +154,34 @@ async function licence(request, env) {
     }
   }
   return json(st);
+}
+
+/** Version de l'appli antérieure à 4.9.3 (pas de jeton d'accès) ; version inconnue : non. */
+const MIN_TOKEN_VERSION = [4, 9, 3];
+function isTooOldForToken(version) {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version || ""));
+  if (!m) return false;
+  const v = [Number(m[1]), Number(m[2]), Number(m[3])];
+  for (let i = 0; i < 3; i++) {
+    if (v[i] !== MIN_TOKEN_VERSION[i]) return v[i] < MIN_TOKEN_VERSION[i];
+  }
+  return false;
+}
+
+/**
+ * 4.9.8 : MISSA Admin règle la protection des contenus : « on » (refuser sans jeton),
+ * « log » (servir à tous et compter : retour en arrière en cas de problème).
+ */
+async function adminContentGating(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request);
+  const mode = body.mode === "on" ? "on" : body.mode === "log" ? "log" : null;
+  if (!mode) return json({ error: "bad_request" }, 400);
+  await env.DB.prepare(
+    "INSERT INTO settings (key, value) VALUES ('content_gating', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).bind(mode).run();
+  resetContentGatingCache();
+  return json({ ok: true, mode });
 }
 
 /**
@@ -1230,8 +1279,7 @@ async function contentAccess(env, now) {
     ).bind(since).all()).results || [];
     const withToken = rows.filter((r) => r.ok === 1).reduce((a, r) => a + r.n, 0);
     const without = rows.filter((r) => r.ok === 0).reduce((a, r) => a + r.n, 0);
-    const mode = ["on", "off"].includes(String(env.CONTENT_GATING || "").toLowerCase())
-      ? String(env.CONTENT_GATING).toLowerCase() : "log";
+    const mode = await contentGatingMode(env);
     return { withToken, without, mode };
   } catch (e) {
     return { withToken: 0, without: 0, mode: "log" };

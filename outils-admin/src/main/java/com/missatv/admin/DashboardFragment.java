@@ -181,6 +181,42 @@ public class DashboardFragment extends BaseFragment {
                 Fmt.n(with) + " avec, " + Fmt.n(without) + " sans · mode « " + access.optString("mode") + " »",
                 with + without > 0 && with * 100 / Math.max(1, with + without) >= 95 ? Ui.GREEN : Ui.ACCENT);
             content.addView(tile);
+
+            // 4.9.8 : activer / désactiver la protection (retour en arrière en un geste).
+            boolean on = "on".equals(access.optString("mode"));
+            com.google.android.material.button.MaterialButton toggle =
+                new com.google.android.material.button.MaterialButton(c);
+            toggle.setAllCaps(false);
+            toggle.setText(on ? "Désactiver la protection (mode observation)" : "Activer la protection (refuser sans jeton)");
+            toggle.setOnClickListener(v -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(c)
+                .setTitle(on ? "Désactiver la protection ?" : "Activer la protection ?")
+                .setMessage(on
+                    ? "Les contenus seront de nouveau servis à tous, avec ou sans jeton (les demandes restent comptées). À utiliser en cas de problème."
+                    : "Les contenus (chaînes, extensions, jeux) ne seront plus servis sans jeton valide. Les versions antérieures à 4.9.3 verront « téléchargez la dernière version ».")
+                .setPositiveButton(on ? "Désactiver" : "Activer", (d, w) -> setGating(on ? "log" : "on"))
+                .setNegativeButton("Annuler", null)
+                .show());
+            content.addView(toggle);
         }
+    }
+
+    private void setGating(String mode) {
+        Api.post(requireContext(), "/admin/content-gating", "{\"mode\":\"" + mode + "\"}", new Api.Callback() {
+            @Override
+            public void ok(byte[] body) {
+                if (!isAdded()) return;
+                android.widget.Toast.makeText(requireContext(),
+                    "on".equals(mode) ? "Protection activée." : "Protection désactivée (mode observation).",
+                    android.widget.Toast.LENGTH_LONG).show();
+                refresh();
+            }
+
+            @Override
+            public void fail(int status, String message) {
+                if (!isAdded()) return;
+                android.widget.Toast.makeText(requireContext(),
+                    status == 404 ? "Serveur pas encore à jour." : message, android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }

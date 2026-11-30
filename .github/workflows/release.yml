@@ -286,6 +286,23 @@ jobs:
             ${{ env.APK_NAME }}.sha256
           body_path: notes.md
 
+      # 4.9.8 : à la première publication d'une version qui sait toujours montrer son jeton
+      # d'accès, la protection des contenus s'active toute seule (contenus refusés sans jeton ;
+      # les versions antérieures à 4.9.3 voient « téléchargez la dernière version »).
+      # INSERT OR IGNORE : si le responsable l'a remise sur « log » depuis MISSA Admin, une
+      # publication suivante ne la réactive pas d'office.
+      - name: Activer la protection des contenus
+        if: github.event.inputs.test != 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@3 d1 execute missatv --remote --command \
+            "INSERT OR IGNORE INTO settings (key, value) VALUES ('content_gating', 'on')"
+          echo "Protection des contenus : activée (ou laissée telle que réglée dans MISSA Admin)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Retirer les anciennes versions de l'application
         if: github.event.inputs.test != 'true'
         # Une seule version de l'application en ligne : la nouvelle. Les autres publications

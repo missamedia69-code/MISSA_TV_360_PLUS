@@ -34,14 +34,25 @@ object MissaContentAccess {
         token(ctx)?.let { conn.setRequestProperty(HEADER, it) }
     }
 
+    private val refreshLock = Any()
+
     private fun token(ctx: Context): String? {
         MissaLicence.contentToken(ctx)?.let { return it }
         // Pas de réseau sur le fil de l'interface : on envoie la demande sans jeton.
         if (Looper.myLooper() == Looper.getMainLooper()) return null
-        val now = System.currentTimeMillis()
-        if (now - lastRefresh < 60_000) return null
-        lastRefresh = now
-        runCatching { runBlocking { MissaLicence.refresh(ctx) } }
-        return MissaLicence.contentToken(ctx)
+        // 4.9.8 : au démarrage, plusieurs contenus sont demandés en même temps (chaînes,
+        // configuration des extensions, jeux). Avant, la première demande allait chercher le
+        // jeton et les autres partaient SANS jeton (au plus une demande de jeton par minute) :
+        // refusées dès que la protection des contenus est active. Maintenant elles attendent
+        // le jeton en cours de demande, puis le reprennent.
+        synchronized(refreshLock) {
+            MissaLicence.contentToken(ctx)?.let { return it }
+            val now = System.currentTimeMillis()
+            // Après un échec (serveur injoignable), pas plus d'un essai par minute.
+            if (now - lastRefresh < 60_000) return null
+            lastRefresh = now
+            runCatching { runBlocking { MissaLicence.refresh(ctx) } }
+            return MissaLicence.contentToken(ctx)
+        }
     }
 }

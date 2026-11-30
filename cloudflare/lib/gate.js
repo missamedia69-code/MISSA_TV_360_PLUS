@@ -63,9 +63,37 @@ export async function verifyToken(env, token, nowMs = Date.now()) {
   return diff === 0;
 }
 
-function mode(env) {
-  const v = String(env.CONTENT_GATING || "log").toLowerCase();
-  return v === "on" || v === "off" ? v : "log";
+function normMode(v) {
+  v = String(v || "").toLowerCase();
+  return v === "on" || v === "off" || v === "log" ? v : null;
+}
+
+let cachedMode = null;
+let cachedModeAt = 0;
+
+/**
+ * 4.9.8 : mode de protection. Le réglage gardé dans la base (settings.content_gating) prime :
+ * il est mis à « on » automatiquement à la publication d'une version (release.yml), et MISSA
+ * Admin peut le changer (retour à « log » en un geste en cas de problème). Sans réglage dans
+ * la base : variable CONTENT_GATING, sinon « log ». Relu au plus toutes les 60 s.
+ */
+export async function contentGatingMode(env) {
+  const now = Date.now();
+  if (cachedMode && now - cachedModeAt < 60_000) return cachedMode;
+  let m = null;
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'content_gating'").first();
+    m = row ? normMode(row.value) : null;
+  } catch (e) {
+    console.error("content_gating", e);
+  }
+  cachedMode = m || normMode(env.CONTENT_GATING) || "log";
+  cachedModeAt = now;
+  return cachedMode;
+}
+
+export function resetContentGatingCache() {
+  cachedMode = null;
 }
 
 async function count(env, kind, ok) {
@@ -85,8 +113,9 @@ async function count(env, kind, ok) {
  * Renvoie null si la demande peut être servie, sinon la réponse de refus.
  */
 export async function guard(request, env, kind) {
-  const m = mode(env);
-  if (m === "off" || !env.DB) return null;
+  if (!env.DB) return null;
+  const m = await contentGatingMode(env);
+  if (m === "off") return null;
   const token = request.headers.get("x-missa-token") || new URL(request.url).searchParams.get("t");
   const ok = token ? await verifyToken(env, token).catch(() => false) : false;
   await count(env, kind, ok);
