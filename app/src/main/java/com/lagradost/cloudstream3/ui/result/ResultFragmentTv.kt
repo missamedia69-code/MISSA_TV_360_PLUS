@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.result
 
+import androidx.fragment.app.activityViewModels
 import android.animation.Animator
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -75,7 +76,7 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
 
     // 4.9.8 : repli des « Contenus similaires » sur le catalogue des univers quand l'extension
     // n'en fournit pas (la rangée du bas ne reste plus vide).
-    private val universeViewModel: com.lagradost.cloudstream3.ui.universe.MediaUniverseViewModel by androidx.fragment.app.activityViewModels()
+    private val universeViewModel: com.lagradost.cloudstream3.ui.universe.MediaUniverseViewModel by activityViewModels()
     private var lastPageData: ResultData? = null
     private var extensionRecommendations: List<SearchResponse>? = null
 
