@@ -81,6 +81,8 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
     private var extensionRecommendations: List<SearchResponse>? = null
 
     private fun refreshRecommendations() {
+        // Match, combat, chaîne : pas de « Contenus similaires ».
+        if (viewModel.isSportOrLive()) return setRecommendations(null, null)
         val rec = extensionRecommendations
         if (!rec.isNullOrEmpty()) {
             setRecommendations(rec, null)

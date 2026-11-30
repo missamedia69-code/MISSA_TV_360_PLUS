@@ -861,6 +861,7 @@
     <string name="universe_all_sources">Sources : Toutes (%1$d)</string>
     <string name="universe_source_with_count">%1$s · %2$d titres</string>
     <string name="universe_source_no_content_yet">%1$s · aucun contenu ici pour le moment</string>
+    <string name="universe_source_search_only">%1$s · recherche seulement (pas de page d\'accueil)</string>
     <string name="universe_multi_selected_sources">Sources (%1$d)</string>
     <string name="universe_single_source">Source : %1$s</string>
     <string name="universe_choose_source">Filtrer par source en arrière-plan</string>
@@ -1690,4 +1691,8 @@ Moteur : %5$s (%6$s)</string>
     <string name="missa_sports_filter_streams">Avec lien (%d)</string>
     <string name="missa_sports_possible_streams">Diffusions possibles</string>
     <string name="missa_sports_hold_hint">Appui long : choisir un autre lien</string>
+    <plurals name="missa_player_sources_found">
+        <item quantity="one">Préparation de la lecture… %d source trouvée</item>
+        <item quantity="other">Préparation de la lecture… %d sources trouvées</item>
+    </plurals>
 </resources>

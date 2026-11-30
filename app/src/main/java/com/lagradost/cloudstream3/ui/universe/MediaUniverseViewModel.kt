@@ -2716,9 +2716,15 @@ class MediaUniverseViewModel : ViewModel() {
                 }
             }
 
-            // EXT-GROUPS : ce que l'utilisateur a réglé explicitement passe TOUJOURS en premier
+            // EXT-GROUPS : ce que l'utilisateur a réglé explicitement passe TOUJOURS en premier.
+            // 4.9.8 : et parmi elles, celles de l'univers ouvert d'abord. Au-delà de
+            // MAX_PROVIDERS_TO_HARVEST extensions réglées (40, 16 sur appareil léger), les
+            // dernières installées n'étaient jamais chargées : elles restaient « vides » même
+            // dans leur propre univers.
+            val focusNow = focusUniverse
             val assigned = allCompatible
                 .filter { MissaExtensionGroups.hasAssignment(it) }
+                .sortedBy { if (focusNow != "home" && isInFocus(it, focusNow)) 0 else 1 }
                 .map { it to true }
             val assignedNames = assigned.map { it.first.name }.toSet()
 

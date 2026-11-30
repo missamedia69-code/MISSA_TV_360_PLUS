@@ -459,6 +459,17 @@ class ResultViewModel2 : ViewModel() {
 
     /** 4.9.8 : nature de la fiche ouverte (film, série…), pour les « Contenus similaires ». */
     fun currentType(): TvType? = currentResponse?.type
+
+    /**
+     * 4.9.8 : fiche de sport ou de direct (match, combat, chaîne) : type Live, ou extension
+     * réglée seulement sur Sports / TV Direct. Pas de « Contenus similaires » pour celles-là.
+     */
+    fun isSportOrLive(): Boolean {
+        val r = currentResponse ?: return false
+        if (r.type == TvType.Live) return true
+        val groups = com.lagradost.cloudstream3.ui.universe.MissaExtensionGroups.resolveForApiName(r.apiName)
+        return !groups.isNullOrEmpty() && groups.all { it == "sports" || it == "live_tv" }
+    }
     var EPISODE_RANGE_SIZE: Int = 20
     fun clear() {
         currentResponse = null

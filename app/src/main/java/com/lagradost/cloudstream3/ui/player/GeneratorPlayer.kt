@@ -2884,15 +2884,16 @@ class GeneratorPlayer : FullScreenPlayer() {
             val turnVisible = usableLinks > 0 && viewModel.generator?.canSkipLoading == true
             val wasGone = binding.overlayLoadingSkipButton.isGone
 
+            // 4.9.8 : plus de bouton « Passer le chargement » (il prêtait à confusion : la
+            // lecture démarre déjà toute seule quelques secondes après la première source). À sa
+            // place, un simple texte d'état, sans contour ni icône, qu'on ne peut pas toucher.
             binding.overlayLoadingSkipButton.apply {
-                isVisible = turnVisible
-
-                if (usableLinks == 0) {
-                    setText(R.string.skip_loading)
-                } else {
-                    @SuppressLint("SetTextI18n")
-                    text = "${context.getString(R.string.skip_loading)} (${usableLinks})"
-                }
+                isVisible = usableLinks > 0
+                isClickable = false
+                isFocusable = false
+                icon = null
+                strokeWidth = 0
+                text = resources.getQuantityString(R.plurals.missa_player_sources_found, usableLinks, usableLinks)
             }
 
             safe {
@@ -2916,9 +2917,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
             }
 
-            if (turnVisible && wasGone) {
-                binding.overlayLoadingSkipButton.requestFocus()
-            }
+            @Suppress("UNUSED_VARIABLE") val unused = turnVisible && wasGone
         }
     }
 }

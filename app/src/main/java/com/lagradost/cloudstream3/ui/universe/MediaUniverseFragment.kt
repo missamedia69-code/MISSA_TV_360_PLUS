@@ -517,6 +517,10 @@ class MediaUniverseFragment : Fragment(), UniverseScreenAdapter.Callbacks {
                     when {
                         n == null -> src
                         n > 0 -> ctx.getString(R.string.universe_source_with_count, src, n)
+                        // 4.9.8 : extension sans page d'accueil : rien à montrer dans un univers,
+                        // elle ne sert qu'à la recherche (ce n'est pas un problème de chargement).
+                        com.lagradost.cloudstream3.APIHolder.getApiFromNameNull(src)?.hasMainPage == false ->
+                            ctx.getString(R.string.universe_source_search_only, src)
                         MissaExtensionGroups.resolveForApiName(src)?.contains(universeId) == true ->
                             ctx.getString(R.string.universe_source_no_content_yet, src)
                         else -> src

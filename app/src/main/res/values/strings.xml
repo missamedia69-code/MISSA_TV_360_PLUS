@@ -905,6 +905,7 @@
     <string name="universe_all_sources">Sources: All (%1$d)</string>
     <string name="universe_source_with_count">%1$s · %2$d titles</string>
     <string name="universe_source_no_content_yet">%1$s · no content here yet</string>
+    <string name="universe_source_search_only">%1$s · search only (no home page)</string>
     <string name="universe_multi_selected_sources">Sources (%1$d)</string>
     <string name="universe_single_source">Source: %1$s</string>
     <string name="universe_choose_source">Filter by background source</string>
@@ -1731,4 +1732,8 @@ Engine: %5$s (%6$s)</string>
     <string name="missa_sports_filter_streams">With link (%d)</string>
     <string name="missa_sports_possible_streams">Possible streams</string>
     <string name="missa_sports_hold_hint">Long press: choose another link</string>
+    <plurals name="missa_player_sources_found">
+        <item quantity="one">Getting ready to play… %d source found</item>
+        <item quantity="other">Getting ready to play… %d sources found</item>
+    </plurals>
 </resources>
