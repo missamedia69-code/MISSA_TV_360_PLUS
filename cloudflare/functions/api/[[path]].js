@@ -1200,7 +1200,8 @@ function isAdmin(request, env) {
 /**
  * 4.9.8 : date de départ des statistiques (settings.stats_since, posée à la première
  * publication par release.yml). Les comptes de MISSA Admin ne gardent que les appareils
- * installés depuis, plus les abonnés en cours (le premier client compte toujours), ainsi que
+ * installés depuis, plus tous les clients (abonnement en cours ou expiré, ou tentative de
+ * paiement depuis cette date), ainsi que
  * les téléchargements et plantages depuis cette date. Rien n'est effacé : les anciens appareils
  * gardent leur essai déjà utilisé. Les nombres sont insérés dans le SQL (entiers calculés ici).
  */
@@ -1212,10 +1213,13 @@ async function statsScope(env, now) {
   } catch (e) {
     console.error("stats_since", e);
   }
-  const t = Math.floor(now);
   return {
     since,
-    devices: `(SELECT * FROM devices WHERE first_seen >= ${since} OR subscription_id IN (SELECT id FROM subscriptions WHERE expires_at > ${t}))`,
+    // Un client reste visible même installé avant cette date : abonnement en cours ou expiré,
+    // ou tentative de paiement depuis cette date (sinon un ancien abonné qui revient payer
+    // disparaît de MISSA Admin, et « Abonnement expiré » reste à 0).
+    devices: `(SELECT * FROM devices WHERE first_seen >= ${since} OR subscription_id IS NOT NULL ` +
+      `OR id IN (SELECT device_id FROM payments WHERE created_at >= ${since}))`,
     downloads: `(SELECT * FROM downloads WHERE at >= ${since})`,
     variants: `(SELECT * FROM download_variants WHERE at >= ${since})`,
     crashes: `(SELECT * FROM crashes WHERE at >= ${since})`,
