@@ -1153,15 +1153,33 @@ async function adminTicketUpdate(request, env) {
 
 // L'application envoie, au démarrage qui suit, la trace d'un plantage (ou la raison d'un arrêt
 // forcé par Android : manque de mémoire, blocage). Aucun identifiant d'appareil n'est envoyé.
-const CRASH_KINDS = ["java", "memoire", "natif", "bloquee", "autre"];
+const CRASH_KINDS = ["java", "memoire", "natif", "bloquee", "arriere_plan", "autre"];
 const CRASH_KEEP = 1000;
+
+/**
+ * Un arrêt « mémoire » (raison 3, manque de mémoire) d'une appli qui était en arrière-plan
+ * (importance 400 ou plus : rangée en cache par Android) n'est pas un plantage vu par
+ * l'utilisateur : Android libère la place pour une autre appli, c'est son fonctionnement
+ * normal. À l'arrivée, ces arrêts ne sont plus enregistrés (l'appli ne les envoie plus,
+ * les anciennes versions si) ; à la lecture, les anciens rapports déjà en base sont rangés
+ * à part (« arriere_plan ») et ne comptent pas dans l'alerte.
+ */
+function crashKind(kind, trace) {
+  if (kind !== "memoire") return kind;
+  const t = String(trace || "");
+  const m = /Importance : (\d+)/.exec(t);
+  return /\(raison 3\)/.test(t) && m && Number(m[1]) >= 400 ? "arriere_plan" : kind;
+}
 
 async function crashReport(request, env) {
   const body = await readJson(request);
   const clip = (v, n) => String(v == null ? "" : v).slice(0, n);
   const trace = clip(body.trace, 12000).trim();
   if (!trace) return json({ error: "bad_request" }, 400);
-  const kind = CRASH_KINDS.includes(body.kind) ? body.kind : "autre";
+  const kind = crashKind(CRASH_KINDS.includes(body.kind) ? body.kind : "autre", trace);
+  // Fermeture en arrière-plan (anciennes versions de l'appli, qui l'envoient encore) : pas
+  // un plantage, rien n'est écrit dans la base. Réponse « ok » pour que l'appli ne réessaie pas.
+  if (kind === "arriere_plan") return json({ ok: true, ignored: true });
   const now = Date.now();
   // Garde-fou : au plus 300 rapports par heure pour tout le serveur.
   const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM crashes WHERE at > ?").bind(now - 3600000).first();
@@ -1183,16 +1201,18 @@ async function adminCrashes(request, env) {
   const { results } = await env.DB.prepare(
     `SELECT id, at, version, android, model, kind, screen, trace FROM ${sc.crashes} crashes ORDER BY at DESC LIMIT 100`
   ).all();
-  const byKind = await env.DB.prepare(
-    `SELECT kind, COUNT(*) AS n FROM ${sc.crashes} crashes WHERE at > ? GROUP BY kind ORDER BY n DESC`
-  ).bind(since).all();
   // 4.9.8 : plantages regroupés par cause probable (« 12 fois, 3 modèles, depuis 4.9.7 »),
   // et comparaison des 7 derniers jours aux 7 précédents (alerte quand ça augmente).
   const recent = await env.DB.prepare(
     `SELECT at, version, model, kind, screen, trace FROM ${sc.crashes} crashes WHERE at > ? ORDER BY at DESC LIMIT 1000`
   ).bind(since).all();
+  const crashes = (results || []).map((c) => ({ ...c, kind: crashKind(c.kind, c.trace) }));
+  const rows = (recent.results || []).map((c) => ({ ...c, kind: crashKind(c.kind, c.trace) }));
+  const kindCount = new Map();
+  for (const c of rows) kindCount.set(c.kind, (kindCount.get(c.kind) || 0) + 1);
+  const byKind = [...kindCount].map(([kind, n]) => ({ kind, n })).sort((a, b) => b.n - a.n);
   const groups = new Map();
-  for (const c of recent.results || []) {
+  for (const c of rows) {
     const sig = crashSignature(c);
     let g = groups.get(sig);
     if (!g) {
@@ -1212,9 +1232,11 @@ async function adminCrashes(request, env) {
     first: g.first, last: g.last,
   }));
   const now = Date.now();
-  const last7 = (recent.results || []).filter((c) => c.at > now - 7 * DAY).length;
-  const prev7 = (recent.results || []).filter((c) => c.at <= now - 7 * DAY && c.at > now - 14 * DAY).length;
-  return json({ crashes: results || [], byKind: byKind.results || [], groups: grouped, last7, prev7, rising: last7 >= 5 && last7 > prev7 * 1.5 });
+  // Les fermetures en arrière-plan ne comptent pas dans l'alerte.
+  const real = rows.filter((c) => c.kind !== "arriere_plan");
+  const last7 = real.filter((c) => c.at > now - 7 * DAY).length;
+  const prev7 = real.filter((c) => c.at <= now - 7 * DAY && c.at > now - 14 * DAY).length;
+  return json({ crashes, byKind, groups: grouped, last7, prev7, rising: last7 >= 5 && last7 > prev7 * 1.5 });
 }
 
 /**
