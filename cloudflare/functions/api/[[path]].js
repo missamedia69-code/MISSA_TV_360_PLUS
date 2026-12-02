@@ -69,6 +69,7 @@ export async function onRequest(context) {
     if (path === "/kpay-webhook" && request.method === "POST") return await webhook(request, env);
     if (path === "/sebpay-webhook" && request.method === "POST") return await sebpayWebhook(request, env);
     if (path === "/admin/grant" && request.method === "POST") return await adminGrant(request, env);
+    if (path === "/admin/sebpay-customers" && request.method === "POST") return await adminSebpayCustomers(request, env);
     if (path === "/admin/stats" && request.method === "GET") return await adminStats(request, env);
     if (path === "/admin/devices.csv" && request.method === "GET") return await adminDevicesCsv(request, env);
     if (path === "/admin/details" && request.method === "GET") return await adminDetails(request, env);
@@ -319,9 +320,17 @@ async function adminDevices(request, env) {
     if (g) { const [w, a] = g(now, trial, last); where.push(w); args.push(...a); }
   }
   if (q) {
-    where.push("(d.code LIKE ? OR d.model LIKE ?)");
+    // Code, modèle, ou client payeur (nom, e-mail, téléphone, sans tenir compte des espaces).
+    const digits = q.replace(/\D/g, "");
+    where.push("(d.code LIKE ? OR d.model LIKE ? OR d.id IN (SELECT device_id FROM payment_customers WHERE " +
+      "name LIKE ? OR email LIKE ?" + (digits.length >= 4 ? " OR REPLACE(REPLACE(REPLACE(phone, ' ', ''), '+', ''), '-', '') LIKE ?" : "") +
+      ") OR s.owner_code IN (SELECT dd.code FROM devices dd JOIN payment_customers pc ON pc.device_id = dd.id WHERE " +
+      "pc.name LIKE ? OR pc.email LIKE ?" + (digits.length >= 4 ? " OR REPLACE(REPLACE(REPLACE(pc.phone, ' ', ''), '+', ''), '-', '') LIKE ?" : "") + "))");
     const code = q.toUpperCase().replace(/[^A-Z0-9-]/g, "");
     args.push((code.startsWith("MISSA-") ? code : "%" + code) + "%", "%" + q + "%");
+    const cust = ["%" + q + "%", "%" + q + "%"];
+    if (digits.length >= 4) cust.push("%" + digits + "%");
+    args.push(...cust, ...cust);
   }
   const sqlWhere = where.length ? " WHERE " + where.join(" AND ") : "";
   const from = ` FROM ${sc.devices} d LEFT JOIN subscriptions s ON s.id = d.subscription_id ` +
@@ -332,6 +341,10 @@ async function adminDevices(request, env) {
       "SELECT d.code, d.model, d.first_seen, d.last_seen, d.subscription_id, s.expires_at, s.owner_code, " +
       `p.last_ping, ${ver} AS version, i.android, i.country, ` +
       "(SELECT 1 FROM device_bans b WHERE b.id = d.id) AS banned, " +
+      // Dernier client payeur de cet appareil, ou de l'appareil qui a payé l'abonnement.
+      "(SELECT json_object('name', c.name, 'email', c.email, 'phone', c.phone, 'at', c.at) FROM payment_customers c " +
+      "WHERE c.device_id = d.id OR c.device_id = (SELECT o.id FROM devices o WHERE o.code = s.owner_code) " +
+      "ORDER BY c.at DESC LIMIT 1) AS customer, " +
       `(SELECT COUNT(*) FROM ${sc.devices} d2 WHERE d.subscription_id IS NOT NULL AND d2.subscription_id = d.subscription_id) AS linked` +
       from + sqlWhere + " ORDER BY d.first_seen DESC LIMIT 50 OFFSET ?"
     ).bind(...args, offset).all();
@@ -350,12 +363,24 @@ async function adminDevices(request, env) {
         banned: !!r.banned,
         tracked: !!r.last_ping,
         trialEndsAt: r.first_seen + trial,
+        customer: parseCustomer(r.customer),
       };
     });
     return json({ total: count ? count.n : 0, offset, items, serverTime: now });
   } catch (e) {
     console.error("admin devices", e);
     return json({ error: "server" }, 500);
+  }
+}
+
+/** Client payeur lu en JSON dans la base, ou null. */
+function parseCustomer(raw) {
+  if (!raw) return null;
+  try {
+    const c = JSON.parse(raw);
+    return { name: c.name || "", email: c.email || "", phone: c.phone || "", at: c.at || 0 };
+  } catch {
+    return null;
   }
 }
 
@@ -776,16 +801,25 @@ async function sebpayPay(request, env, code, planId, plan) {
  * session pour les paiements MTB-). SebPay revérifie auprès de l'opérateur un paiement encore
  * en attente avant de répondre : c'est cette lecture qui fait foi, jamais le webhook seul.
  */
-async function sebpayCheck(env, payment) {
-  const res = await fetch(`${sebpayBase(env)}/checkout/sessions/${encodeURIComponent(payment.kpay_ref)}`,
+async function sebpayRead(env, payment) {
+  // Identifiant de session (cs_…) tant que le paiement est en attente ; après validation, la
+  // référence SebPay de la transaction le remplace : on relit alors par notre référence.
+  const ref = /^cs_/.test(String(payment.kpay_ref || "")) ? payment.kpay_ref : payment.external_id;
+  const res = await fetch(`${sebpayBase(env)}/checkout/sessions/${encodeURIComponent(ref)}`,
     { headers: sebpayHeaders(env) });
   if (!res.ok) return null;
-  const data = sebpayData(await res.json().catch(() => ({}))) || {};
+  return sebpayData(await res.json().catch(() => ({}))) || {};
+}
+
+async function sebpayCheck(env, payment) {
+  const data = await sebpayRead(env, payment);
+  if (!data) return null;
   if (data.external_reference && data.external_reference !== payment.external_id) return null;
   const session = String(data.status || "").toLowerCase();
   const tx = String(data.transaction_status || "").toLowerCase();
   if (tx === "approved") {
     await applyCompleted(env, payment.external_id, payment.amount, data.transaction_id ? String(data.transaction_id) : null);
+    await saveCustomer(env, payment.external_id, sebpayCustomer(data));
     return "COMPLETED";
   }
   // Un essai refusé (transaction rejected) ne clôt pas la session : le client peut réessayer
@@ -846,6 +880,10 @@ async function sebpayWebhook(request, env) {
     `SELECT external_id, kpay_ref, amount FROM payments
      WHERE external_id = ? AND status IN ('PENDING', 'FAILED', 'CANCELLED') AND kpay_ref IS NOT NULL`
   ).bind(ref).first();
+  // Numéro du payeur, envoyé dans le webhook (signé) : gardé même si la session ne le redonne pas.
+  if (String(ev.status || "").toLowerCase() === "approved") {
+    await saveCustomer(env, ref, sebpayCustomer(ev)).catch((e) => console.error("SebPay client", e));
+  }
   if (p) {
     try {
       const st = await sebpayCheck(env, p);
@@ -855,6 +893,87 @@ async function sebpayWebhook(request, env) {
     }
   }
   return new Response("OK");
+}
+
+// ---------------------------------------------------------------- clients payeurs
+
+/** Texte propre et court, ou null. */
+function cleanField(v, max) {
+  if (v == null || typeof v === "object") return null;
+  const t = String(v).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  return t ? t.slice(0, max) : null;
+}
+
+/**
+ * Nom, e-mail et téléphone saisis par le client sur la page SebPay, d'après une session de
+ * checkout ou un webhook (champs customer_*, ou objet customer / payer / transaction).
+ */
+function sebpayCustomer(data) {
+  const out = { name: null, email: null, phone: null };
+  const scan = (o) => {
+    if (!o || typeof o !== "object") return;
+    out.name = out.name || cleanField(o.customer_name || o.payer_name || o.full_name, 120) ||
+      cleanField([o.first_name || o.firstname, o.last_name || o.lastname].filter(Boolean).join(" "), 120);
+    out.email = out.email || cleanField(o.customer_email || o.payer_email, 160);
+    out.phone = out.phone || cleanField(o.customer_phone || o.payer_phone || o.phone_number || o.msisdn, 40);
+  };
+  scan(data);
+  for (const k of ["customer", "payer", "client", "transaction", "last_transaction"]) {
+    const o = data && data[k];
+    if (o && typeof o === "object") {
+      scan(o);
+      out.name = out.name || cleanField(o.name, 120);
+      out.email = out.email || cleanField(o.email, 160);
+      out.phone = out.phone || cleanField(o.phone, 40);
+    }
+  }
+  if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) out.email = null;
+  if (out.phone && !/\d{6,}/.test(out.phone.replace(/[\s.-]/g, ""))) out.phone = null;
+  return out;
+}
+
+/** Enregistre (ou complète) le client d'un paiement. Ne remplace jamais une valeur par du vide. */
+async function saveCustomer(env, externalId, c) {
+  if (!c || (!c.name && !c.email && !c.phone)) return;
+  await env.DB.prepare(
+    `INSERT INTO payment_customers (external_id, device_id, name, email, phone, at)
+     SELECT external_id, device_id, ?, ?, ?, ? FROM payments WHERE external_id = ?
+     ON CONFLICT(external_id) DO UPDATE SET
+       name = COALESCE(excluded.name, payment_customers.name),
+       email = COALESCE(excluded.email, payment_customers.email),
+       phone = COALESCE(excluded.phone, payment_customers.phone)`
+  ).bind(c.name, c.email, c.phone, Date.now(), externalId).run();
+}
+
+/**
+ * Administration : relit chez SebPay les paiements réussis dont le client n'est pas encore
+ * connu (paiements faits avant l'enregistrement des clients), 30 au plus par appel.
+ */
+async function adminSebpayCustomers(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  if (!sebpayReady(env)) return json({ error: "payments_not_configured" }, 503);
+  const { results } = await env.DB.prepare(
+    `SELECT p.external_id, p.kpay_ref FROM payments p
+     LEFT JOIN payment_customers c ON c.external_id = p.external_id
+     WHERE p.status = 'COMPLETED' AND p.external_id LIKE 'MTB-%'
+       AND (c.external_id IS NULL OR c.name IS NULL OR c.email IS NULL OR c.phone IS NULL)
+     ORDER BY p.created_at DESC LIMIT 30`
+  ).all();
+  let saved = 0;
+  const fields = new Set();
+  for (const p of results || []) {
+    try {
+      const data = await sebpayRead(env, p);
+      if (!data) continue;
+      Object.keys(data).forEach((k) => fields.add(k));
+      const c = sebpayCustomer(data);
+      if (c.name || c.email || c.phone) { await saveCustomer(env, p.external_id, c); saved++; }
+    } catch (e) {
+      console.error("SebPay client (rattrapage)", e);
+    }
+  }
+  // Noms des champs renvoyés par SebPay (jamais leurs valeurs) : pour vérifier la lecture.
+  return json({ checked: (results || []).length, saved, fields: [...fields].sort() });
 }
 
 // ---------------------------------------------------------------- téléchargements
@@ -1472,16 +1591,21 @@ async function adminDevicesCsv(request, env) {
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
   const now = Date.now();
   const { results } = await env.DB.prepare(
-    "SELECT d.code, d.model, d.first_seen, d.last_seen, s.expires_at, s.owner_code " +
+    "SELECT d.code, d.model, d.first_seen, d.last_seen, s.expires_at, s.owner_code, " +
+    "(SELECT json_object('name', c.name, 'email', c.email, 'phone', c.phone, 'at', c.at) FROM payment_customers c " +
+    "WHERE c.device_id = d.id OR c.device_id = (SELECT o.id FROM devices o WHERE o.code = s.owner_code) " +
+    "ORDER BY c.at DESC LIMIT 1) AS customer " +
     "FROM devices d LEFT JOIN subscriptions s ON s.id = d.subscription_id ORDER BY d.first_seen DESC"
   ).all();
   const date = (ms) => (ms ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) : "");
   const cell = (v) => {
-    const t = String(v == null ? "" : v);
+    let t = String(v == null ? "" : v);
+    // Texte saisi par un client (nom...) : jamais interprété comme une formule par Excel.
+    if (/^[=@\t\r]|^[+-](?!\d)/.test(t)) t = "'" + t;
     return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
   const lines = [["N°", "Code appareil", "Modèle", "Première ouverture (UTC)", "Dernière ouverture (UTC)",
-    "État", "Abonné jusqu'au (UTC)", "Abonnement de"].join(";")];
+    "État", "Abonné jusqu'au (UTC)", "Abonnement de", "Client", "E-mail", "Téléphone"].join(";")];
   const trial = trialMs(env);
   (results || []).forEach((r, i) => {
     let state;
@@ -1490,7 +1614,9 @@ async function adminDevicesCsv(request, env) {
     else if (!r.expires_at && r.first_seen + trial > now) state = "essai";
     else state = "bloqué";
     lines.push([(results.length - i), r.code, r.model, date(r.first_seen), date(r.last_seen), state,
-      date(r.expires_at), r.owner_code && r.owner_code !== r.code ? r.owner_code : ""].map(cell).join(";"));
+      date(r.expires_at), r.owner_code && r.owner_code !== r.code ? r.owner_code : "",
+      ...(() => { const c = parseCustomer(r.customer) || {}; return [c.name || "", c.email || "", c.phone || ""]; })()]
+      .map(cell).join(";"));
   });
   // BOM UTF-8 + « ; » : Excel en français ouvre le fichier directement avec les accents.
   return new Response("\ufeff" + lines.join("\r\n") + "\r\n", {

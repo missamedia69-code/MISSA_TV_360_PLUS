@@ -156,3 +156,15 @@ CREATE TABLE IF NOT EXISTS device_bans (
   at    INTEGER NOT NULL,
   note  TEXT
 );
+
+-- Client qui a payé (nom, e-mail, téléphone saisis sur la page SebPay), un enregistrement par
+-- paiement réussi. Sert au support : retrouver et contacter un abonné.
+CREATE TABLE IF NOT EXISTS payment_customers (
+  external_id  TEXT PRIMARY KEY,         -- paiement (payments.external_id)
+  device_id    TEXT NOT NULL,            -- appareil qui a payé
+  name         TEXT,
+  email        TEXT,
+  phone        TEXT,
+  at           INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS payment_customers_device ON payment_customers(device_id, at);

@@ -70,6 +70,18 @@ automatiquement.
 KPay (ancien prestataire, paiements `MTV-…`) reste dans le code et ne sert que si les
 clés SebPay sont absentes.
 
+## Clients payeurs
+
+À chaque paiement SebPay réussi, le serveur garde le nom, l'e-mail et le téléphone saisis
+par le client sur la page SebPay (table `payment_customers`), rattachés à l'appareil. Ils
+s'affichent dans MISSA Admin (2.5 et plus) sur la fiche de l'appareil, et dans l'export CSV.
+Recherche par nom, numéro ou e-mail. Les paiements faits avant cet enregistrement se
+complètent avec :
+
+```bash
+curl -X POST https://missatv.pages.dev/api/admin/sebpay-customers -H "Authorization: Bearer VOTRE_MISSA_ADMIN_TOKEN"
+```
+
 ## Support : offrir des jours à un client
 
 ```bash

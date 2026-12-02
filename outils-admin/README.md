@@ -17,6 +17,9 @@ site (`/api/admin/...`, mêmes données que la page /admin/).
   en essai, essai terminé sans payer, abonnés, expirent sous 7 jours, expirés, silencieux,
   désinstallés probables, sans suivi quotidien, bloqués par vous), fiche de chaque appareil,
   **bloquer / débloquer** un appareil (l'appli affiche alors un message de blocage).
+- **Clients** (2.5) : sur chaque appareil abonné, le client qui a payé (nom, téléphone, e-mail
+  saisis sur la page SebPay), recherche par nom, numéro ou e-mail, et contact en un appui
+  (WhatsApp, appel, e-mail).
 - **Plantages** : alerte quand ils augmentent, regroupés par cause probable (nombre, modèles,
   versions), résumé sur 14 jours par type, liste, trace complète (copiable).
 - **Accueil** : parcours sur 30 jours (téléchargements → installations → encore utilisée après

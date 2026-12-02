@@ -3,6 +3,8 @@ package com.missatv.admin;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -28,6 +30,8 @@ import java.util.List;
  * Liste des appareils (2.2) : code, modèle, Android, pays, version de l'appli, dates, état de
  * l'abonnement. Catégories avec leur nombre (4.9.8) et recherche par code ou modèle ; 50 par
  * page. Toucher un appareil : fiche, copier le code, offrir des jours, bloquer / débloquer.
+ * 2.5 : client payeur (nom, e-mail, téléphone saisis sur la page SebPay), recherche par nom,
+ * numéro ou e-mail, et contact par WhatsApp, appel ou e-mail.
  */
 public class DevicesFragment extends BaseFragment {
 
@@ -176,7 +180,7 @@ public class DevicesFragment extends BaseFragment {
         EditText search = new EditText(c);
         search.setSingleLine();
         search.setText(query);
-        search.setHint("Rechercher un code (MISSA-…) ou un modèle");
+        search.setHint("Code (MISSA-…), modèle, nom, numéro ou e-mail du client");
         search.setHintTextColor(Ui.DIM);
         search.setTextColor(Ui.TEXT);
         search.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -278,6 +282,18 @@ public class DevicesFragment extends BaseFragment {
             in.addView(st);
         }
 
+        JSONObject cust = d.optJSONObject("customer");
+        if (cust != null) {
+            StringBuilder who = new StringBuilder("👤 ");
+            String name = cust.optString("name");
+            who.append(name.isEmpty() ? "Client" : name);
+            if (!cust.optString("phone").isEmpty()) who.append(" · ").append(cust.optString("phone"));
+            if (!cust.optString("email").isEmpty()) who.append(" · ").append(cust.optString("email"));
+            TextView cu = Ui.text(c, who.toString(), 13f, Ui.TEXT, false);
+            cu.setPadding(0, Ui.dp(c, 4), 0, 0);
+            in.addView(cu);
+        }
+
         card.setOnClickListener(v -> actions(d));
         return card;
     }
@@ -286,12 +302,32 @@ public class DevicesFragment extends BaseFragment {
         Context c = requireContext();
         String code = d.optString("code");
         boolean banned = d.optBoolean("banned");
-        String[] options = {"Fiche de l'appareil", "Copier le code", "Offrir des jours",
-            banned ? "Débloquer cet appareil" : "Bloquer cet appareil"};
+        JSONObject cust = d.optJSONObject("customer");
+        String phone = cust == null ? "" : cust.optString("phone");
+        String email = cust == null ? "" : cust.optString("email");
+        List<String> options = new ArrayList<>();
+        options.add("Fiche de l'appareil");
+        options.add("Copier le code");
+        options.add("Offrir des jours");
+        options.add(banned ? "Débloquer cet appareil" : "Bloquer cet appareil");
+        if (!phone.isEmpty()) {
+            options.add("Écrire sur WhatsApp (" + phone + ")");
+            options.add("Appeler le " + phone);
+        }
+        if (!email.isEmpty()) options.add("Envoyer un e-mail (" + email + ")");
         new MaterialAlertDialogBuilder(c)
             .setTitle(code)
-            .setItems(options, (dialog, which) -> {
-                if (which == 0) {
+            .setItems(options.toArray(new String[0]), (dialog, which) -> {
+                String choice = options.get(which);
+                if (choice.startsWith("Écrire sur WhatsApp")) {
+                    open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + intlDigits(phone))));
+                } else if (choice.startsWith("Appeler")) {
+                    open(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:+" + intlDigits(phone))));
+                } else if (choice.startsWith("Envoyer un e-mail")) {
+                    Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + email));
+                    i.putExtra(Intent.EXTRA_SUBJECT, "MISSA TV 360 PLUS — votre abonnement (" + code + ")");
+                    open(i);
+                } else if (which == 0) {
                     showDetails(d);
                 } else if (which == 1) {
                     ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -304,6 +340,22 @@ public class DevicesFragment extends BaseFragment {
                 }
             })
             .show();
+    }
+
+    /** Numéro au format international, sans « + » ; 9 chiffres locaux : Cameroun (237). */
+    private static String intlDigits(String phone) {
+        String digits = phone.replaceAll("[^0-9]", "");
+        if (digits.startsWith("00")) digits = digits.substring(2);
+        if (digits.length() == 9) digits = "237" + digits;
+        return digits;
+    }
+
+    private void open(Intent i) {
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Aucune application pour ouvrir ce contact.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** 4.9.8 : tout ce que le serveur sait de l'appareil, sur un écran. */
@@ -327,6 +379,14 @@ public class DevicesFragment extends BaseFragment {
         if (expires > 0) t.append(expires > now ? "Abonné jusqu'au " : "Abonnement terminé le ").append(Fmt.dateTime(expires)).append('\n');
         if (!d.optString("ownerCode").isEmpty()) t.append("Abonnement payé par : ").append(d.optString("ownerCode")).append('\n');
         if (d.optInt("linked") > 1) t.append("Appareils sur cet abonnement : ").append(d.optInt("linked")).append('\n');
+        JSONObject cust = d.optJSONObject("customer");
+        if (cust != null) {
+            t.append("\nClient (page de paiement SebPay)\n");
+            if (!cust.optString("name").isEmpty()) t.append("Nom : ").append(cust.optString("name")).append('\n');
+            if (!cust.optString("phone").isEmpty()) t.append("Téléphone : ").append(cust.optString("phone")).append('\n');
+            if (!cust.optString("email").isEmpty()) t.append("E-mail : ").append(cust.optString("email")).append('\n');
+            if (cust.optLong("at") > 0) t.append("Dernier paiement : ").append(Fmt.dateTime(cust.optLong("at"))).append('\n');
+        }
         t.append('\n');
         if (lastOpen > 0) t.append("Dernière ouverture : ").append(Fmt.ago(lastOpen, now)).append('\n');
         t.append("Dernier signe de vie : ").append(Fmt.ago(last, now)).append('\n');
