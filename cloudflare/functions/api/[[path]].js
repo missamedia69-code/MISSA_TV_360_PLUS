@@ -667,8 +667,23 @@ async function extend(env, deviceId, durationMs, now) {
 
 // ---------------------------------------------------------------- SebPay
 
+/** Clé SebPay nettoyée (espaces, retours à la ligne ou guillemets collés par erreur). */
+function sebpayKey(env, name) {
+  return String(env[name] || "").replace(/^[\s"']+|[\s"']+$/g, "");
+}
+
 function sebpayReady(env) {
-  return !!(env.SEBPAY_PUBLIC_KEY && env.SEBPAY_SECRET_KEY);
+  return !!(sebpayKey(env, "SEBPAY_PUBLIC_KEY") && sebpayKey(env, "SEBPAY_SECRET_KEY"));
+}
+
+/** Forme d'une clé, sans son contenu : pour repérer une clé mal copiée. */
+function keyShape(v) {
+  return {
+    prefix: (v.match(/^(pk|sk|whsec)_(live|test)_/) || [""])[0] || v.slice(0, 3),
+    length: v.length,
+    masked: /…|\.\.\./.test(v),
+    spaces: /\s/.test(v),
+  };
 }
 
 function kpayReady(env) {
@@ -676,7 +691,7 @@ function kpayReady(env) {
 }
 
 function sebpayLive(env) {
-  return String(env.SEBPAY_PUBLIC_KEY || "").startsWith("pk_live_");
+  return sebpayKey(env, "SEBPAY_PUBLIC_KEY").startsWith("pk_live_");
 }
 
 function sebpayBase(env) {
@@ -687,8 +702,8 @@ function sebpayBase(env) {
 
 function sebpayHeaders(env) {
   return {
-    "X-Public-Key": env.SEBPAY_PUBLIC_KEY,
-    "X-Secret-Key": env.SEBPAY_SECRET_KEY,
+    "X-Public-Key": sebpayKey(env, "SEBPAY_PUBLIC_KEY"),
+    "X-Secret-Key": sebpayKey(env, "SEBPAY_SECRET_KEY"),
     "Content-Type": "application/json",
     Accept: "application/json",
   };
@@ -741,6 +756,10 @@ async function sebpayPay(request, env, code, planId, plan) {
         code: typeof errors.code === "string" ? errors.code.slice(0, 60) : null,
         message: typeof body.message === "string" ? body.message.slice(0, 200) : null,
         live: sebpayLive(env),
+        keys: res.status === 401 ? {
+          public: keyShape(sebpayKey(env, "SEBPAY_PUBLIC_KEY")),
+          secret: keyShape(sebpayKey(env, "SEBPAY_SECRET_KEY")),
+        } : undefined,
       },
     }, 502);
   }
@@ -817,7 +836,7 @@ async function sebpayWebhook(request, env) {
   if (!/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 300) {
     return new Response("stale", { status: 403 });
   }
-  const expected = await hmacHex(env.SEBPAY_WEBHOOK_SECRET, `${ts}.${raw}`);
+  const expected = await hmacHex(sebpayKey(env, "SEBPAY_WEBHOOK_SECRET"), `${ts}.${raw}`);
   if (!sigs.some((s) => timingSafeEqual(s, expected))) return new Response("invalid signature", { status: 403 });
   let ev;
   try { ev = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
