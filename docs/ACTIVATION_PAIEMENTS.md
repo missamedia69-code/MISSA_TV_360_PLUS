@@ -34,11 +34,6 @@ Le serveur (dossier `cloudflare/`) est publié avec le site par le workflow
 « Site vitrine (Cloudflare Pages) ». La base de données D1 `missatv` est créée
 automatiquement.
 
-SasPay n'est plus utilisé (décembre 2026) : le serveur ignore ses clés, même si elles
-restent enregistrées. Vous pouvez supprimer les secrets `SASPAY_SECRET_KEY` et
-`SASPAY_WEBHOOK_SECRET` sur GitHub et sur Cloudflare, et désactiver le webhook dans le
-tableau de bord SasPay.
-
 1. **SebPay** (`https://app.sebpay.africa`), page **API développeur** :
    - générez vos clés : clé publique `pk_test_…` / clé secrète `sk_test_…` sur le serveur
      de test (sandbox), puis `pk_live_…` / `sk_live_…` sur le live (KYC validé exigé).

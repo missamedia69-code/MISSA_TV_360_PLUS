@@ -37,7 +37,7 @@ const MAX_DEVICES = 2;
 const DEVICE_STALE_MS = 30 * DAY;
 const KPAY_BASE = "https://admin.kpay.site/api/v1";
 // SebPay : deux serveurs séparés, choisis d'après la clé publique (pk_live_ → réel, sinon
-// bac à sable). SasPay (paiements MTS-) n'est plus utilisé.
+// bac à sable).
 const SEBPAY_LIVE = "https://newapi.sebpay.bj/api/v1";
 const SEBPAY_SANDBOX = "https://api.sandbox.sebpay.bj/api/v1";
 // Les paiements SebPay ont un identifiant qui commence par MTB-, ceux de KPay par MTV-.

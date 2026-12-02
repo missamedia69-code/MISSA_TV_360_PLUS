@@ -137,6 +137,15 @@ jobs:
               echo "$NAME : absent (ignoré)"
             fi
           done
+          # Anciens prestataires débranchés : leurs secrets sont retirés de Cloudflare
+          # (sans effet s'ils n'y sont plus).
+          for NAME in SASPAY_SECRET_KEY SASPAY_WEBHOOK_SECRET; do
+            if npx --yes wrangler@3 pages secret delete "$NAME" --project-name="$PROJECT" >/dev/null 2>&1; then
+              echo "$NAME : retiré de Cloudflare"
+            else
+              echo "$NAME : déjà absent"
+            fi
+          done
 
       # Jeux sur Cloudflare R2 (10 Go gratuits, téléchargements gratuits). Prérequis, une fois :
       # activer R2 sur le compte Cloudflare et donner à CLOUDFLARE_API_TOKEN la permission
