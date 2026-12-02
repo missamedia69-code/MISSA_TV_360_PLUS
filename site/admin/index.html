@@ -468,7 +468,7 @@
         });
       }).catch(function () { sayTk("Pas de connexion au serveur.", "err"); });
   }
-  var CRASH_KINDS = { java: "Erreur", memoire: "Mémoire", natif: "Natif", bloquee: "Bloquée", autre: "Autre" };
+  var CRASH_KINDS = { java: "Erreur", memoire: "Mémoire", natif: "Natif", bloquee: "Bloquée", arriere_plan: "Arrière-plan", autre: "Autre" };
   function sayCr(text, kind) { var m = $("crmsg"); m.textContent = text; m.className = "msg" + (kind ? " " + kind : ""); }
   function loadCrashes() {
     if (!token()) { sayCr("Entrez d'abord le mot de passe administrateur.", "err"); return; }
