@@ -10,6 +10,14 @@ on:
       - main
       - master
       - branding-miissa-tv-360
+    # Pull request qui ne touche pas l'application : pas de construction (voir pull_request.yml).
+    paths-ignore:
+      - 'cloudflare/**'
+      - 'site/**'
+      - 'docs/**'
+      - 'outils-admin/**'
+      - 'outils-site/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:
@@ -74,7 +82,7 @@ jobs:
           name: missa-tv-360-prerelease-debug
           path: app/build/outputs/apk/prerelease/debug/*.apk
           if-no-files-found: error
-          retention-days: 2
+          retention-days: 1
 
       # PERF A1 : une application debuggable tourne sans les optimisations d'ART. Les mesures
       # de fluidité faites sur l'APK debug sous-estiment donc les performances réelles. On
@@ -117,7 +125,7 @@ jobs:
           # L'APK complet seulement : les APK par processeur rempliraient le quota de stockage.
           path: app/build/outputs/apk/prerelease/release/*universal*.apk
           if-no-files-found: error
-          retention-days: 2
+          retention-days: 1
 
   # PERF A13 : aucun lint ne tournait en CI (checkReleaseBuilds est à false et rien
   # d'autre ne le lançait). On l'ajoute sur son propre job, pour ne pas rallonger la
@@ -158,4 +166,4 @@ jobs:
           name: missa-tv-360-lint-report
           path: app/build/reports/lint-results-prereleaseDebug.html
           if-no-files-found: warn
-          retention-days: 2
+          retention-days: 1

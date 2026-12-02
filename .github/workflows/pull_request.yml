@@ -1,6 +1,16 @@
 name: Artifact Build
 
-on: [pull_request]
+# Seulement quand l'application change : une pull request qui ne touche que le serveur, le
+# site, la doc ou MISSA Admin ne reconstruit pas l'application (minutes et stockage GitHub).
+on:
+  pull_request:
+    paths-ignore:
+      - 'cloudflare/**'
+      - 'site/**'
+      - 'docs/**'
+      - 'outils-admin/**'
+      - 'outils-site/**'
+      - '**/*.md'
 
 permissions:
   contents: read
@@ -59,3 +69,6 @@ jobs:
       with:
         name: pull-request-build
         path: "app/build/outputs/apk/prerelease/debug/*.apk"
+        # Gardé 1 jour : 85 Mo par pull request, gardés 90 jours par défaut, ont rempli le
+        # stockage GitHub Actions (500 Mo inclus) en décembre 2026.
+        retention-days: 1
