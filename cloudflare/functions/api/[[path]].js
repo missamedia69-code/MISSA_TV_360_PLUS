@@ -732,7 +732,17 @@ async function sebpayPay(request, env, code, planId, plan) {
   const data = sebpayData(body) || {};
   if (!res.ok || !data.checkout_url || !data.id) {
     console.error("SebPay checkout", res.status, JSON.stringify(body));
-    return json({ error: "payment_provider_error" }, 502);
+    // Code d'erreur SebPay (jamais de clé) : visible dans la réponse pour le diagnostic.
+    const errors = body && typeof body.errors === "object" && body.errors ? body.errors : {};
+    return json({
+      error: "payment_provider_error",
+      provider: {
+        status: res.status,
+        code: typeof errors.code === "string" ? errors.code.slice(0, 60) : null,
+        message: typeof body.message === "string" ? body.message.slice(0, 200) : null,
+        live: sebpayLive(env),
+      },
+    }, 502);
   }
   await env.DB.prepare(
     `INSERT INTO payments (external_id, device_id, plan, amount, currency, kpay_ref, status, is_test, created_at)
