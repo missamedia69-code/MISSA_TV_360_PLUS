@@ -18,7 +18,7 @@ import java.util.UUID
  * Essai de 24 h et abonnement.
  *
  * C'est le serveur (missatv.pages.dev/api, voir cloudflare/) qui décide : il note la date du
- * premier contact de l'appareil, l'abonnement payé via SasPay et sa date de fin. L'appli garde
+ * premier contact de l'appareil, l'abonnement payé via SebPay et sa date de fin. L'appli garde
  * sa dernière réponse pour fonctionner hors connexion pendant [OFFLINE_MS].
  *
  * Tant que le serveur n'a jamais répondu « enforced », rien n'est bloqué : une appli publiée

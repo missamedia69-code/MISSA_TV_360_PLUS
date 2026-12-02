@@ -1,4 +1,4 @@
-# Essai de 24 h, abonnement et paiements KPay
+# Essai de 24 h, abonnement et paiements SebPay
 
 ## Comment ça marche
 
@@ -12,9 +12,11 @@
    Les deux ouvrent `https://missatv.pages.dev/activer/?code=…`.
 3. **Paiement** : de **1 à 9 mois** à 1 000 FCFA le mois (30 jours par mois payé), ou
    **1 an** (365 jours) pour 10 000 FCFA ; au-delà de 9 mois, c'est la formule 1 an. Le
-   client paie sur la page sécurisée de KPay (Mobile Money des pays couverts par KPay, ou
-   carte). Un nouveau paiement s'ajoute à la date de fin de l'abonnement en cours.
-4. **Activation automatique** : KPay prévient le serveur (notification signée), l'écran de
+   client paie sur la page sécurisée de SebPay (il choisit son pays, son opérateur Mobile
+   Money et saisit son numéro ; après un refus, il peut réessayer sur la même page pendant
+   30 minutes). Un nouveau paiement s'ajoute à la date de fin de l'abonnement en cours.
+4. **Activation automatique** : SebPay prévient le serveur (webhook signé), le serveur
+   relit la session chez SebPay avant d'activer (le webhook seul ne suffit pas), l'écran de
    blocage vérifie toutes les 5 s et se ferme tout seul.
 5. **2 appareils par abonnement** : sur la page « Activer » du 2ᵉ appareil, rubrique
    « J'ai déjà un abonnement », on entre le code de l'appareil qui a payé. Un appareil
@@ -32,26 +34,46 @@ Le serveur (dossier `cloudflare/`) est publié avec le site par le workflow
 « Site vitrine (Cloudflare Pages) ». La base de données D1 `missatv` est créée
 automatiquement.
 
-1. **KPay** : dans votre tableau de bord, application MISSA TV :
-   - URL de notification (callback des dépôts ou URL générique) :
-     `https://missatv.pages.dev/api/kpay-webhook`
-   - notez la clé publique (`kpay_test_…` puis `kpay_live_…` après la vérification
-     d'identité), la clé secrète et le secret de signature des webhooks.
+SasPay n'est plus utilisé (décembre 2026) : le serveur ignore ses clés, même si elles
+restent enregistrées. Vous pouvez supprimer les secrets `SASPAY_SECRET_KEY` et
+`SASPAY_WEBHOOK_SECRET` sur GitHub et sur Cloudflare, et désactiver le webhook dans le
+tableau de bord SasPay.
+
+1. **SebPay** (`https://app.sebpay.africa`), page **API développeur** :
+   - générez vos clés : clé publique `pk_test_…` / clé secrète `sk_test_…` sur le serveur
+     de test (sandbox), puis `pk_live_…` / `sk_live_…` sur le live (KYC validé exigé).
+     La clé secrète n'est affichée qu'une fois : copiez-la aussitôt ;
+   - générez le **secret de signature des webhooks** (`whsec_…`), affiché une seule fois ;
+   - rien d'autre à demander : le checkout hébergé n'a besoin ni d'autorisation « API
+     directe », ni d'adresse IP déclarée. L'adresse du webhook
+     (`https://missatv.pages.dev/api/sebpay-webhook`) est envoyée par le serveur à chaque
+     paiement ;
+   - si vous limitez la clé publique à certains sites, ce n'est pas gênant : le serveur
+     envoie toujours les deux clés.
 2. **GitHub → Settings → Secrets and variables → Actions → New repository secret** :
    | Nom | Valeur |
    |---|---|
-   | `KPAY_API_KEY` | clé publique KPay |
-   | `KPAY_SECRET_KEY` | clé secrète KPay |
-   | `KPAY_WEBHOOK_SECRET` | secret de signature des webhooks KPay |
+   | `SEBPAY_PUBLIC_KEY` | clé publique SebPay (`pk_test_…` ou `pk_live_…`) |
+   | `SEBPAY_SECRET_KEY` | clé secrète SebPay (`sk_test_…` ou `sk_live_…`) |
+   | `SEBPAY_WEBHOOK_SECRET` | secret de signature des webhooks (`whsec_…`) |
    | `MISSA_ADMIN_TOKEN` | (facultatif) un long mot de passe à vous, pour offrir des jours |
-3. **Tester** avec les clés `kpay_test_…` : onglet **Actions → Site vitrine (Cloudflare
+
+   Le serveur choisit tout seul le serveur SebPay d'après la clé publique : `pk_live_…` →
+   `https://newapi.sebpay.bj/api/v1`, sinon la sandbox `https://api.sandbox.sebpay.bj/api/v1`.
+   Le secret facultatif `SEBPAY_API_URL` remplace cette
+   adresse si SebPay vous en donne une autre.
+3. **Tester** avec les clés de test : onglet **Actions → Site vitrine (Cloudflare
    Pages) → Run workflow**, puis ouvrez `https://missatv.pages.dev/activer/?code=…` avec le
    code affiché par l'application.
 4. **Activer le blocage** : même écran GitHub, onglet **Variables** → **New repository
    variable** `MISSA_LICENCE_ENFORCED` = `1`, puis relancez le workflow. Pour tout libérer
    (panne, promotion), mettez `0` et relancez.
-5. Passez aux clés `kpay_live_…` quand KPay a validé votre compte (mettez à jour les deux
-   secrets et relancez le workflow).
+5. Passez aux clés live quand SebPay a validé votre KYC : mettez à jour les **trois**
+   secrets (les clés et le secret webhook du live sont différents de ceux du test) et
+   relancez le workflow.
+
+KPay (ancien prestataire, paiements `MTV-…`) reste dans le code et ne sert que si les
+clés SebPay sont absentes.
 
 ## Support : offrir des jours à un client
 
@@ -63,7 +85,7 @@ curl -X POST https://missatv.pages.dev/api/admin/grant -H "Authorization: Bearer
 
 - Relire la politique de confidentialité (FR et EN, section « Essai et abonnement ») : l'application envoie
   désormais au serveur une empreinte de l'appareil et son modèle, et le serveur garde les
-  paiements (référence KPay, montant, date).
+  paiements (référence SebPay, montant, date).
 - Ajouter les conditions d'abonnement (prix, durée, 2 appareils, pas de remboursement ou
   votre règle) dans les conditions d'utilisation.
 
