@@ -12,6 +12,8 @@ Légende : **Critique** (à traiter avant tout), **Élevé**, **Moyen**, **Faibl
 - **Paiements** : notifications KPay et SasPay vérifiées par signature HMAC en temps constant,
   horodatage SasPay limité à 5 min (pas de rejeu), et état du paiement **relu auprès de
   SasPay** avant d'activer quoi que ce soit. Prix fixés par le serveur, jamais par l'appli.
+  *(Décembre 2026 : SasPay a été remplacé par SebPay, avec les mêmes protections : signature
+  HMAC, horodatage limité à 5 min, session relue chez SebPay avant d'activer.)*
 - **Administration** : jeton comparé en temps constant ; la page /admin/ et MISSA Admin
   affichent les données des utilisateurs (modèle, messages, plantages) en texte brut
   (`textContent`), donc pas d'injection de code possible par un faux modèle d'appareil.

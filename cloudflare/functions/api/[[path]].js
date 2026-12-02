@@ -10,9 +10,11 @@ import { issueToken, contentGatingMode, resetContentGatingCache } from "../../li
 //   - quand l'abonnement expire : 1 jour de grâce, puis blocage.
 //
 // Variables (Cloudflare Pages → Settings → Variables and secrets, ou workflow) :
-//   SASPAY_SECRET_KEY               clé secrète SasPay : sk_test_... (essais) ou sk_live_... (réel)
-//   SASPAY_WEBHOOK_SECRET           secret de signature des webhooks SasPay (secret)
-//   KPAY_API_KEY, KPAY_SECRET_KEY   ancien prestataire KPay, utilisé seulement sans clé SasPay
+//   SEBPAY_PUBLIC_KEY               clé publique SebPay : pk_test_... (bac à sable) ou pk_live_... (réel)
+//   SEBPAY_SECRET_KEY               clé secrète SebPay : sk_test_... ou sk_live_... (secret)
+//   SEBPAY_WEBHOOK_SECRET           secret de signature des webhooks SebPay : whsec_... (secret)
+//   SEBPAY_API_URL                  facultatif : autre adresse de l'API SebPay (sinon suit la clé)
+//   KPAY_API_KEY, KPAY_SECRET_KEY   ancien prestataire KPay, utilisé seulement sans clés SebPay
 //   KPAY_WEBHOOK_SECRET             secret de signature des notifications KPay (secret)
 //   LICENCE_ENFORCED                "1" pour activer le blocage dans l'appli ; sinon tout est libre
 //   ADMIN_TOKEN                     facultatif : page /admin/ (jours offerts, statistiques, export)
@@ -34,11 +36,12 @@ const MAX_DEVICES = 2;
 // (changement de TV ou de téléphone sans passer par le support).
 const DEVICE_STALE_MS = 30 * DAY;
 const KPAY_BASE = "https://admin.kpay.site/api/v1";
-// SasPay : l'environnement suit la clé (sk_live_ → réel, sinon bac à sable).
-const SASPAY_LIVE = "https://api.saspay.me/api/v1";
-const SASPAY_SANDBOX = "https://sandbox-api.saspay.me/api/v1";
-// Les paiements SasPay ont un identifiant qui commence par MTS-, ceux de KPay par MTV-.
-const SASPAY_PREFIX = "MTS-";
+// SebPay : deux serveurs séparés, choisis d'après la clé publique (pk_live_ → réel, sinon
+// bac à sable).
+const SEBPAY_LIVE = "https://newapi.sebpay.bj/api/v1";
+const SEBPAY_SANDBOX = "https://api.sandbox.sebpay.bj/api/v1";
+// Les paiements SebPay ont un identifiant qui commence par MTB-, ceux de KPay par MTV-.
+const SEBPAY_PREFIX = "MTB-";
 
 // De 1 à 9 mois : 1 000 FCFA par mois (30 jours). Au-delà, c'est l'année : 10 000 FCFA
 // pour 365 jours (le prix de 10 mois pour 12).
@@ -64,7 +67,7 @@ export async function onRequest(context) {
     if (path === "/pay" && request.method === "POST") return cors(await pay(request, env));
     if (path === "/link" && request.method === "POST") return cors(await link(request, env));
     if (path === "/kpay-webhook" && request.method === "POST") return await webhook(request, env);
-    if (path === "/saspay-webhook" && request.method === "POST") return await saspayWebhook(request, env);
+    if (path === "/sebpay-webhook" && request.method === "POST") return await sebpayWebhook(request, env);
     if (path === "/admin/grant" && request.method === "POST") return await adminGrant(request, env);
     if (path === "/admin/stats" && request.method === "GET") return await adminStats(request, env);
     if (path === "/admin/devices.csv" && request.method === "GET") return await adminDevicesCsv(request, env);
@@ -491,20 +494,20 @@ async function codeInfo(request, env) {
     state: st.state,
     expiresAt: st.expiresAt,
     trialEndsAt: st.trialEndsAt,
-    paymentsReady: saspayReady(env) || kpayReady(env),
+    paymentsReady: sebpayReady(env) || kpayReady(env),
     plans: Object.fromEntries(Object.entries(PLANS).filter(([k]) => k !== "month").map(([k, p]) => [k, {
       amount: p.amount, currency: p.currency, days: p.days,
     }])),
   });
 }
 
-/** Crée le paiement chez KPay (page de paiement hébergée) et renvoie son adresse. */
+/** Crée le paiement (page de paiement hébergée SebPay, ou KPay sans SebPay) et renvoie son adresse. */
 async function pay(request, env) {
   const body = await readJson(request);
   const code = normCode(body.code);
   const plan = Object.prototype.hasOwnProperty.call(PLANS, body.plan) ? PLANS[body.plan] : null;
   if (!code || !plan) return json({ error: "bad_request" }, 400);
-  if (saspayReady(env)) return await saspayPay(request, env, code, body.plan, plan);
+  if (sebpayReady(env)) return await sebpayPay(request, env, code, body.plan, plan);
   if (!kpayReady(env)) return json({ error: "payments_not_configured" }, 503);
   const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
   if (!device) return json({ error: "unknown_code" }, 404);
@@ -597,12 +600,12 @@ async function webhook(request, env) {
 
 /** Interroge KPay pour les paiements en attente (au plus toutes les 15 s, pendant 2 h). */
 async function reconcilePending(env, deviceId, now) {
-  if (saspayReady(env)) await saspayReconcile(env, deviceId, now);
+  if (sebpayReady(env)) await sebpayReconcile(env, deviceId, now);
   if (!kpayReady(env)) return;
   const { results } = await env.DB.prepare(
     `SELECT external_id, kpay_ref FROM payments
      WHERE device_id = ? AND status = 'PENDING' AND created_at > ? AND last_check < ? AND kpay_ref IS NOT NULL
-       AND external_id NOT LIKE 'MTS-%'
+       AND external_id LIKE 'MTV-%'
      LIMIT 3`
   ).bind(deviceId, now - 2 * 60 * 60 * 1000, now - 15000).all();
   for (const p of results || []) {
@@ -662,149 +665,164 @@ async function extend(env, deviceId, durationMs, now) {
     .bind(now, durationMs, sub.id).run();
 }
 
-// ---------------------------------------------------------------- SasPay
+// ---------------------------------------------------------------- SebPay
 
-function saspayReady(env) {
-  return !!env.SASPAY_SECRET_KEY;
+function sebpayReady(env) {
+  return !!(env.SEBPAY_PUBLIC_KEY && env.SEBPAY_SECRET_KEY);
 }
 
 function kpayReady(env) {
   return !!(env.KPAY_API_KEY && env.KPAY_SECRET_KEY);
 }
 
-function saspayBase(env) {
-  return String(env.SASPAY_SECRET_KEY || "").startsWith("sk_live_") ? SASPAY_LIVE : SASPAY_SANDBOX;
+function sebpayLive(env) {
+  return String(env.SEBPAY_PUBLIC_KEY || "").startsWith("pk_live_");
 }
 
-function saspayHeaders(env) {
+function sebpayBase(env) {
+  const custom = String(env.SEBPAY_API_URL || "").trim().replace(/\/+$/, "");
+  if (/^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(custom)) return custom;
+  return sebpayLive(env) ? SEBPAY_LIVE : SEBPAY_SANDBOX;
+}
+
+function sebpayHeaders(env) {
   return {
-    Authorization: `Bearer ${env.SASPAY_SECRET_KEY}`,
+    "X-Public-Key": env.SEBPAY_PUBLIC_KEY,
+    "X-Secret-Key": env.SEBPAY_SECRET_KEY,
     "Content-Type": "application/json",
     Accept: "application/json",
   };
 }
 
-/** Réponses SasPay : enveloppe { success, data } (on accepte aussi l'objet nu). */
-function saspayData(body) {
+/** Réponses SebPay : enveloppe { success, data } (on accepte aussi l'objet nu). */
+function sebpayData(body) {
   return body && typeof body === "object" && body.data && typeof body.data === "object" ? body.data : body;
 }
 
 /**
- * Crée une session de checkout hébergé : SasPay affiche la page de paiement (le client y
- * choisit son réseau mobile money et saisit son numéro) et renvoie son adresse.
+ * Crée une session de checkout hébergé : SebPay affiche la page de paiement (le client y
+ * choisit son pays, son opérateur, saisit son numéro et l'OTP si besoin) et renvoie son
+ * adresse. Après un refus, le client peut réessayer sur la même page pendant 30 minutes.
  */
-async function saspayPay(request, env, code, planId, plan) {
+async function sebpayPay(request, env, code, planId, plan) {
   const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
   if (!device) return json({ error: "unknown_code" }, 404);
   const now = Date.now();
-  const externalId = SASPAY_PREFIX + randomHex(10);
+  const externalId = SEBPAY_PREFIX + randomHex(10);
   const origin = new URL(request.url).origin;
-  const returnUrl = `${origin}/activer/?code=${encodeURIComponent(code)}&retour=1`;
-  // SasPay exige un nom et un e-mail : l'appli ne les demande pas, on utilise le code de
-  // l'appareil (le client ne reçoit donc pas de reçu par e-mail).
-  const local = code.toLowerCase();
-  const res = await fetch(`${saspayBase(env)}/checkout-sessions/`, {
+  const pageUrl = `${origin}/activer/?code=${encodeURIComponent(code)}`;
+  // Le franc CFA de l'Ouest (XOF) et celui du Centre (XAF) ont la même valeur. SebPay
+  // travaille en XOF : on lui envoie le montant en XOF pour éviter une conversion.
+  const currency = plan.currency === "XAF" ? "XOF" : plan.currency;
+  const res = await fetch(`${sebpayBase(env)}/checkout/sessions`, {
     method: "POST",
-    headers: saspayHeaders(env),
+    headers: sebpayHeaders(env),
     body: JSON.stringify({
-      amount: plan.amount.toFixed(2),
-      currency: plan.currency,
-      country: "CM",
+      amount: plan.amount,
+      currency,
+      redirect_url: `${pageUrl}&retour=1`,
+      cancel_url: pageUrl,
+      callback_url: `${origin}/api/sebpay-webhook`,
+      external_reference: externalId,
       description: `MISSA TV 360 PLUS — abonnement ${plan.label} (${code})`,
-      customer_name: code,
-      customer_email: `${local}@clients.missatv.pages.dev`,
-      return_url: returnUrl,
       metadata: { external_id: externalId, code, plan: planId },
     }),
   });
   const body = await res.json().catch(() => ({}));
-  const data = saspayData(body) || {};
+  const data = sebpayData(body) || {};
   if (!res.ok || !data.checkout_url || !data.id) {
-    console.error("SasPay checkout", res.status, JSON.stringify(body));
+    console.error("SebPay checkout", res.status, JSON.stringify(body));
     return json({ error: "payment_provider_error" }, 502);
   }
   await env.DB.prepare(
     `INSERT INTO payments (external_id, device_id, plan, amount, currency, kpay_ref, status, is_test, created_at)
      VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
   ).bind(externalId, device.id, planId, plan.amount, plan.currency, String(data.id),
-    saspayBase(env) === SASPAY_SANDBOX ? 1 : 0, now).run();
+    sebpayLive(env) ? 0 : 1, now).run();
   return json({ gatewayUrl: data.checkout_url });
 }
 
 /**
- * Relit chez SasPay l'état d'une session de checkout (« kpay_ref » contient l'identifiant de
- * session pour les paiements MTS-). SasPay revérifie lui-même l'état réel avant de répondre.
+ * Relit chez SebPay l'état d'une session de checkout (« kpay_ref » contient l'identifiant de
+ * session pour les paiements MTB-). SebPay revérifie auprès de l'opérateur un paiement encore
+ * en attente avant de répondre : c'est cette lecture qui fait foi, jamais le webhook seul.
  */
-async function saspayCheck(env, payment) {
-  const res = await fetch(`${saspayBase(env)}/checkout-sessions/${encodeURIComponent(payment.kpay_ref)}/status/`,
-    { headers: saspayHeaders(env) });
+async function sebpayCheck(env, payment) {
+  const res = await fetch(`${sebpayBase(env)}/checkout/sessions/${encodeURIComponent(payment.kpay_ref)}`,
+    { headers: sebpayHeaders(env) });
   if (!res.ok) return null;
-  const data = saspayData(await res.json().catch(() => ({}))) || {};
-  const session = String(data.status || "").toUpperCase();
-  const tx = String(data.transaction_status || "").toUpperCase();
-  if (session === "PAID" || tx === "SUCCESS") {
-    await applyCompleted(env, payment.external_id, payment.amount, data.transaction_reference || data.transaction_id);
+  const data = sebpayData(await res.json().catch(() => ({}))) || {};
+  if (data.external_reference && data.external_reference !== payment.external_id) return null;
+  const session = String(data.status || "").toLowerCase();
+  const tx = String(data.transaction_status || "").toLowerCase();
+  if (tx === "approved") {
+    await applyCompleted(env, payment.external_id, payment.amount, data.transaction_id ? String(data.transaction_id) : null);
     return "COMPLETED";
   }
-  // Seule la session décide de l'échec définitif. Un essai refusé (transaction FAILED) laisse
-  // la page de paiement ouverte : le client peut réessayer, avec un autre numéro ou un autre
-  // opérateur, et réussir. Avant, le paiement était marqué « échoué » dès le premier refus et
-  // n'était plus relu : un client qui réussissait au 2e essai payait sans être activé.
-  if (["FAILED", "CANCELLED", "EXPIRED"].includes(session)) {
-    await env.DB.prepare("UPDATE payments SET status = ? WHERE external_id = ? AND status = 'PENDING'")
-      .bind(session === "FAILED" ? "FAILED" : "CANCELLED", payment.external_id).run();
-    return session === "FAILED" ? "FAILED" : "CANCELLED";
+  // Un essai refusé (transaction rejected) ne clôt pas la session : le client peut réessayer
+  // sur la même page, avec un autre numéro ou un autre opérateur. Seule l'expiration de la
+  // session (30 minutes, sans paiement en cours) la clôt.
+  if (session === "expired" && tx !== "pending") {
+    await env.DB.prepare("UPDATE payments SET status = 'CANCELLED' WHERE external_id = ? AND status IN ('PENDING', 'FAILED')")
+      .bind(payment.external_id).run();
+    return "CANCELLED";
   }
-  return tx === "FAILED" ? "RETRY" : "PENDING";
+  return tx === "rejected" ? "RETRY" : "PENDING";
 }
 
-/** Paiements SasPay en attente d'un appareil (au plus toutes les 15 s, pendant 2 h). */
-async function saspayReconcile(env, deviceId, now) {
+/** Paiements SebPay en attente d'un appareil (au plus toutes les 15 s, pendant 2 h). */
+async function sebpayReconcile(env, deviceId, now) {
   const { results } = await env.DB.prepare(
     `SELECT external_id, kpay_ref, amount FROM payments
      WHERE device_id = ? AND status IN ('PENDING', 'FAILED') AND created_at > ? AND last_check < ?
-       AND kpay_ref IS NOT NULL AND external_id LIKE 'MTS-%'
+       AND kpay_ref IS NOT NULL AND external_id LIKE 'MTB-%'
      ORDER BY created_at DESC LIMIT 3`
   ).bind(deviceId, now - 2 * 60 * 60 * 1000, now - 15000).all();
   for (const p of results || []) {
     await env.DB.prepare("UPDATE payments SET last_check = ? WHERE external_id = ?").bind(now, p.external_id).run();
-    try { await saspayCheck(env, p); } catch (e) { console.error("SasPay status", e); }
+    try { await sebpayCheck(env, p); } catch (e) { console.error("SebPay status", e); }
   }
 }
 
 /**
- * Webhook SasPay (transaction.success / failed / cancelled). Signature vérifiée : HMAC-SHA256
- * de « horodatage.corps brut », horodatage à moins de 5 minutes. Le contenu du webhook ne
- * valide rien à lui seul : on relit chez SasPay l'état des sessions en attente.
+ * Webhook SebPay (checkout.approved, checkout.rejected...). En-tête X-SebPay-Webhook-Signature :
+ * « t=<horodatage>,v1=<HMAC-SHA256 de "t.corps brut"> » (deux v1 pendant 24 h après un
+ * changement de secret). Horodatage à moins de 5 minutes. Le webhook ne valide rien à lui
+ * seul : on relit la session chez SebPay avant d'activer.
  */
-async function saspayWebhook(request, env) {
-  if (!env.SASPAY_WEBHOOK_SECRET || !saspayReady(env)) return new Response("not configured", { status: 503 });
+async function sebpayWebhook(request, env) {
+  if (!env.SEBPAY_WEBHOOK_SECRET || !sebpayReady(env)) return new Response("not configured", { status: 503 });
   const raw = await request.text();
-  const sig = (request.headers.get("x-webhook-signature") || "").toLowerCase();
-  const ts = request.headers.get("x-webhook-timestamp") || "";
+  const header = request.headers.get("x-sebpay-webhook-signature") || "";
+  let ts = "";
+  const sigs = [];
+  for (const part of header.split(",")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim().toLowerCase();
+    if (k === "t") ts = v;
+    else if (k === "v1") sigs.push(v);
+  }
   if (!/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 300) {
     return new Response("stale", { status: 403 });
   }
-  const expected = await hmacHex(env.SASPAY_WEBHOOK_SECRET, `${ts}.${raw}`);
-  if (!timingSafeEqual(sig, expected)) return new Response("invalid signature", { status: 403 });
+  const expected = await hmacHex(env.SEBPAY_WEBHOOK_SECRET, `${ts}.${raw}`);
+  if (!sigs.some((s) => timingSafeEqual(s, expected))) return new Response("invalid signature", { status: 403 });
   let ev;
   try { ev = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
-  const type = String(ev.event || request.headers.get("x-webhook-event") || "");
-  if (!type.startsWith("transaction.")) return new Response("OK");
-  const txId = ev.data && ev.data.id ? String(ev.data.id) : null;
-  // Le webhook ne contient pas notre identifiant : on relit les sessions récentes en attente.
-  const now = Date.now();
-  const { results } = await env.DB.prepare(
+  const ref = String(ev.external_reference || (ev.metadata && ev.metadata.external_id) || "");
+  if (!ref.startsWith(SEBPAY_PREFIX)) return new Response("OK");
+  const p = await env.DB.prepare(
     `SELECT external_id, kpay_ref, amount FROM payments
-     WHERE status IN ('PENDING', 'FAILED') AND external_id LIKE 'MTS-%' AND kpay_ref IS NOT NULL AND created_at > ?
-     ORDER BY created_at DESC LIMIT 10`
-  ).bind(now - 2 * 60 * 60 * 1000).all();
-  for (const p of results || []) {
+     WHERE external_id = ? AND status IN ('PENDING', 'FAILED', 'CANCELLED') AND kpay_ref IS NOT NULL`
+  ).bind(ref).first();
+  if (p) {
     try {
-      const st = await saspayCheck(env, p);
-      if (st === "COMPLETED" && txId) console.log("SasPay payé", p.external_id, txId);
+      const st = await sebpayCheck(env, p);
+      if (st === "COMPLETED") console.log("SebPay payé", p.external_id, ev.transaction_id || "");
     } catch (e) {
-      console.error("SasPay webhook check", e);
+      console.error("SebPay webhook check", e);
     }
   }
   return new Response("OK");
