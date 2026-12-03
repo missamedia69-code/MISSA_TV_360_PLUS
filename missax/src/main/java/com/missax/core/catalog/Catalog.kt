@@ -48,6 +48,7 @@ object Catalog {
 
     private lateinit var file: File
     private var job: Job? = null
+    private var harvestJob: Job? = null
     private var lastKey: String? = null
     private var lastAt = 0L
 
@@ -61,14 +62,16 @@ object Catalog {
                 _state.value = State(it, updatedAt = file.lastModified())
                 Log.i(TAG, "Cache : ${it.size} rangées en ${System.currentTimeMillis() - t0} ms")
             }
-            Extensions.state.debounce(1500).collectLatest { ext ->
+            // Une récolte en cours n'est remplacée que si la liste des sources a changé.
+            Extensions.state.debounce(1500).collect { ext ->
                 val usable = ext.providers.filter { it.hasMainPage }
-                if (usable.isEmpty()) return@collectLatest
+                if (usable.isEmpty()) return@collect
                 val key = usable.map { it.name }.sorted().joinToString()
                 val stale = System.currentTimeMillis() - lastAt > REFRESH_AFTER_MS
-                if (key != lastKey || stale) {
+                if (key != lastKey || (stale && harvestJob?.isActive != true)) {
                     lastKey = key
-                    harvest(usable)
+                    harvestJob?.cancel()
+                    harvestJob = XApp.scope.launch { harvest(usable) }
                 }
             }
         }
@@ -77,11 +80,17 @@ object Catalog {
     /** Relance la récolte (bouton « Actualiser »). */
     fun refresh() {
         val usable = Extensions.state.value.providers.filter { it.hasMainPage }
-        if (usable.isEmpty() || _state.value.refreshing) return
-        XApp.scope.launch { harvest(usable) }
+        if (usable.isEmpty() || harvestJob?.isActive == true) return
+        harvestJob = XApp.scope.launch { harvest(usable) }
     }
 
-    private suspend fun harvest(providers: List<MainAPI>) {
+    private suspend fun harvest(providers: List<MainAPI>) = try {
+        harvestRows(providers)
+    } finally {
+        if (_state.value.refreshing) _state.value = _state.value.copy(refreshing = false)
+    }
+
+    private suspend fun harvestRows(providers: List<MainAPI>) {
         _state.value = _state.value.copy(refreshing = true)
         // Toutes les sections de toutes les sources en parallèle (au plus PARALLEL à la fois) :
         // une source lente ne retarde plus les autres.
@@ -122,7 +131,10 @@ object Catalog {
         return page.items.mapNotNull { list ->
             val items = list.list.map { XItem.from(it) }.filter { it.name.isNotBlank() }
             if (items.isEmpty()) return@mapNotNull null
-            XRow(list.name.ifBlank { section.name.ifBlank { api.name } }, api.name, list.isHorizontalImages, items)
+            XRow(
+                list.name.ifBlank { section.name.ifBlank { api.name } }, api.name, list.isHorizontalImages, items,
+                types = api.supportedTypes, universes = Extensions.universesOf(api),
+            )
         }
     }
 

@@ -3,23 +3,25 @@ package com.missax.ui
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.lagradost.cloudstream3.AnimeLoadResponse
-import com.lagradost.cloudstream3.LiveStreamLoadResponse
-import com.lagradost.cloudstream3.LoadResponse
-import com.lagradost.cloudstream3.MovieLoadResponse
-import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.missax.XApp
 import com.missax.core.catalog.Details
 import com.missax.core.catalog.XItem
+import com.missax.core.db.HistoryEntry
+import com.missax.core.db.Library
+import com.missax.core.player.Ep
 import com.missax.core.player.Links
+import com.missax.core.player.PlayMeta
 import com.missax.core.universe.Tile
-import com.missax.core.youtube.YouTube
+import com.missax.core.universe.XUniverse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Lancements de lecture communs (vignettes, carrousel, fiche). */
+/** Lancements de lecture communs (vignettes, carrousel, fiche, « Reprendre »). */
 object Play {
+
+    /** Univers où la lecture commence (la rangée « Reprendre » de cet univers la montrera). */
+    val universe: String get() = if (Nav.page == Page.UNIVERSE) Nav.universe.id else XUniverse.HOME.id
 
     /** Vignette : les vidéos YouTube se lisent tout de suite, le reste ouvre la fiche. */
     fun open(context: Context, tile: Tile) {
@@ -30,39 +32,62 @@ object Play {
         if (item.isYouTube) youtube(context, item) else Nav.open(Screen.Detail(item))
     }
 
+    /** Vidéo YouTube, reprise à la position enregistrée. */
     fun youtube(context: Context, item: XItem) {
-        val id = YouTube.videoId(item.url) ?: return
-        Links.playYouTube(context.applicationContext, id, item.name)
+        val app = context.applicationContext
+        val where = universe
         Nav.open(Screen.Player())
+        XApp.scope.launch {
+            val start = Library.position(item.apiName, item.url)?.takeIf { !it.watched }?.positionMs ?: 0L
+            val meta = PlayMeta(item, where, item.url, item.name, startMs = start, episodes = listOf(Ep(item.url, item.name)))
+            withContext(Dispatchers.Main) { Links.play(app, null, meta) }
+        }
     }
 
-    /** Ce que « Regarder » lit d'une fiche : le film, le direct ou le premier épisode. */
-    fun firstData(data: LoadResponse): Pair<String, String>? = when (data) {
-        is MovieLoadResponse -> data.dataUrl to data.name
-        is LiveStreamLoadResponse -> data.dataUrl to data.name
-        is TvSeriesLoadResponse -> data.episodes.minWithOrNull(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
-            ?.let { it.data to episodeTitle(data.name, it) }
-        is AnimeLoadResponse -> data.episodes.values.maxByOrNull { it.size }
-            ?.minWithOrNull(compareBy({ it.season ?: 1 }, { it.episode ?: 0 }))
-            ?.let { it.data to episodeTitle(data.name, it) }
-        else -> null
+    /** Lit [ep] de [item] (fiche) en reprenant à sa position enregistrée. */
+    fun episode(context: Context, item: XItem, ep: Ep, episodes: List<Ep>, fromStart: Boolean = false) {
+        val app = context.applicationContext
+        val api = Details.api(item) ?: return
+        val where = universe
+        Nav.open(Screen.Player())
+        XApp.scope.launch {
+            val start = if (fromStart) 0L
+            else Library.position(item.apiName, ep.data)?.takeIf { !it.watched }?.positionMs ?: 0L
+            val meta = PlayMeta(item, where, ep.data, ep.title, ep.season, ep.episode, start, episodes)
+            withContext(Dispatchers.Main) { Links.play(app, api, meta) }
+        }
     }
 
-    /** « Regarder » depuis le carrousel : lecture directe, la fiche si rien n'est lisible. */
+    /** « Reprendre la lecture » : bon titre, bon épisode, bonne seconde. */
+    fun resume(context: Context, entry: HistoryEntry) {
+        val item = entry.xItem ?: return
+        val app = context.applicationContext
+        Nav.open(Screen.Player())
+        XApp.scope.launch {
+            val episodes = if (item.isYouTube) emptyList()
+            else Details.load(item, 20_000)?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            val meta = PlayMeta(
+                item, entry.universe, entry.dataUrl, entry.title, entry.season, entry.episode,
+                if (entry.finished) 0L else entry.positionMs, episodes, entry.audio,
+            )
+            withContext(Dispatchers.Main) { Links.play(app, Details.api(item), meta) }
+        }
+    }
+
+    /** « Regarder » depuis le carrousel : reprise, sinon premier épisode ; la fiche si rien n'est lisible. */
     fun watch(context: Context, tile: Tile) {
         val item = tile.item
         if (item.isYouTube) return youtube(context, item)
-        val app = context.applicationContext
         XApp.scope.launch {
-            val data = Details.load(item, 20_000)
-            val api = Details.api(item)
-            val first = data?.let { firstData(it) }
+            Library.historyOf(item)?.takeIf { !it.finished }?.let { entry ->
+                withContext(Dispatchers.Main) { resume(context, entry) }
+                return@launch
+            }
+            val episodes = Details.load(item, 20_000)?.let { PlayMeta.episodesOf(it) }.orEmpty()
             withContext(Dispatchers.Main) {
-                if (api == null || first == null) Nav.openTile(tile)
-                else {
-                    Links.loadAndPlay(app, api, first.first, first.second)
-                    Nav.open(Screen.Player())
-                }
+                val first = episodes.firstOrNull()
+                if (first == null || Details.api(item) == null) Nav.openTile(tile)
+                else episode(context, item, first, episodes)
             }
         }
     }
@@ -74,7 +99,11 @@ object Play {
     }
 }
 
-fun episodeTitle(show: String, ep: com.lagradost.cloudstream3.Episode): String {
-    val number = listOfNotNull(ep.season?.let { "S$it" }, ep.episode?.let { "E$it" }).joinToString("")
-    return listOf(show, number, ep.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+/** « 1:02:15 » ou « 12:34 ». */
+fun formatTime(ms: Long): String {
+    val s = ms / 1000
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }

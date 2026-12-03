@@ -14,6 +14,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.ksp)
 }
 
 val javaTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
@@ -161,6 +162,8 @@ dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.coil.svg) // logos de chaînes en SVG
+    implementation(libs.room.runtime) // favoris, historique, reprise
+    ksp(libs.room.compiler)
     implementation(libs.newpipeextractor) // YouTube : Docs & Live, Enfants, bandes-annonces
 
     // Lecteur unique

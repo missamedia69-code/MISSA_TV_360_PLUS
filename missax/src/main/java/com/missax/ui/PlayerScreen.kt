@@ -1,8 +1,14 @@
 package com.missax.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,12 +45,21 @@ import coil3.compose.AsyncImage
 import com.missax.R
 import com.missax.XKeys
 import com.missax.core.live.Channel
+import com.missax.core.player.Links
 import com.missax.core.player.XPlayer
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/** Fenêtre de l'activité (image dans l'image). */
+object XWindow {
+    var pip by mutableStateOf(false)
+}
 
 /**
- * Lecteur plein écran. En TV en direct : zapping haut / bas (ou CH+ / CH-), numéro de chaîne
- * tapé sur la télécommande, bandeau d'info (numéro, logo, nom, catégorie).
+ * Lecteur plein écran (cahier des charges, section 7).
+ * TV : OK = contrôles ; gauche / droite = ±10 s ; haut / bas en direct = zapping ;
+ * haut (film) ou MENU = menu du lecteur. Téléphone : double tape ±10 s, glisser à gauche
+ * = luminosité, à droite = volume, horizontal = avancer.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -51,17 +68,26 @@ fun PlayerScreen(zap: List<Channel>?) {
     val state by XPlayer.state.collectAsState()
     val live = zap != null
     val channel = if (live) LiveZap.current else null
+    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
 
     var banner by remember { mutableIntStateOf(0) } // incrémenté = bandeau ré-affiché
     var bannerVisible by remember { mutableStateOf(true) }
     var typed by remember { mutableStateOf("") }
     var view by remember { mutableStateOf<PlayerView?>(null) }
+    var controls by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf(false) }
+    var unlockHint by remember { mutableIntStateOf(0) }
+    var flash by remember { mutableStateOf<String?>(null) }
+    var countdown by remember { mutableStateOf<Int?>(null) }
+    var nextCancelled by remember(state.meta?.dataUrl) { mutableStateOf(false) }
 
     LaunchedEffect(banner, channel) {
         bannerVisible = true
         delay(4_000)
         bannerVisible = false
     }
+    LaunchedEffect(flash) { if (flash != null) { delay(900); flash = null } }
     // Numéro tapé : la chaîne change 1,5 s après le dernier chiffre.
     LaunchedEffect(typed) {
         if (typed.isEmpty()) return@LaunchedEffect
@@ -69,18 +95,41 @@ fun PlayerScreen(zap: List<Channel>?) {
         typed.toIntOrNull()?.let { LiveZap.jump(it) }
         typed = ""
     }
+    // Épisode suivant : compte à rebours dans les 15 dernières secondes.
+    LaunchedEffect(state.meta?.dataUrl, nextCancelled) {
+        countdown = null
+        if (live || nextCancelled) return@LaunchedEffect
+        while (true) {
+            delay(1_000)
+            if (XPlayer.state.value.meta?.next == null) continue
+            val dur = XPlayer.duration()
+            val left = dur - XPlayer.position()
+            if (XPlayer.ended() || (dur > 60_000 && left <= 1_000)) {
+                countdown = null
+                Links.playNext(context)
+                return@LaunchedEffect
+            }
+            countdown = if (dur > 60_000 && left <= 15_000) (left / 1000).toInt() else null
+        }
+    }
 
     DisposableEffect(live) {
         XKeys.handler = handler@{ event ->
-            if (event.action != KeyEvent.ACTION_DOWN) return@handler false
+            if (event.action != KeyEvent.ACTION_DOWN || menu) return@handler false
             val controllerShown = view?.isControllerFullyVisible == true
             when (event.keyCode) {
                 KeyEvent.KEYCODE_CHANNEL_UP -> if (live) { LiveZap.step(+1); banner++; true } else false
                 KeyEvent.KEYCODE_CHANNEL_DOWN -> if (live) { LiveZap.step(-1); banner++; true } else false
-                KeyEvent.KEYCODE_DPAD_UP -> if (live && !controllerShown) { LiveZap.step(+1); banner++; true } else false
+                KeyEvent.KEYCODE_DPAD_UP -> when {
+                    controllerShown -> false
+                    live -> { LiveZap.step(+1); banner++; true }
+                    else -> { menu = true; true }
+                }
                 KeyEvent.KEYCODE_DPAD_DOWN -> if (live && !controllerShown) { LiveZap.step(-1); banner++; true } else false
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (!live && !controllerShown) { XPlayer.seekBy(-10_000); true } else false
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(10_000); true } else false
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (!live && !controllerShown) { XPlayer.seekBy(-10_000); flash = "−10 s"; true } else false
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(10_000); flash = "+10 s"; true } else false
+                KeyEvent.KEYCODE_MENU -> { menu = true; true }
+                KeyEvent.KEYCODE_MEDIA_NEXT -> if (!live) Links.playNext(context) else { LiveZap.step(+1); true }
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (live) {
                     typed = (typed + (event.keyCode - KeyEvent.KEYCODE_0)).takeLast(5); true
                 } else false
@@ -98,29 +147,52 @@ fun PlayerScreen(zap: List<Channel>?) {
                     player = XPlayer.player(ctx)
                     keepScreenOn = true
                     setShowSubtitleButton(true)
+                    setShowPreviousButton(false)
+                    setShowNextButton(false)
+                    controllerShowTimeoutMs = 4_000
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                    resizeMode = PlayerPrefs.resizeMode
+                    PlayerPrefs.applySubtitles(this)
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
-                        if (v == android.view.View.VISIBLE) banner++
+                        controls = v == android.view.View.VISIBLE
+                        if (controls) banner++
                     })
                     view = this
                 }
             },
+            update = { it.useController = !locked && !XWindow.pip },
             modifier = Modifier.fillMaxSize(),
             onRelease = { it.player = null },
         )
 
-        if (state.sources.isEmpty() && !state.failed) {
-            CircularProgressIndicator(Modifier.align(Alignment.Center))
-        }
-        if (state.failed) {
-            Text(
-                stringResource(R.string.all_failed), color = Color.White, fontSize = 18.sp,
-                modifier = Modifier.align(Alignment.Center)
-                    .background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(18.dp),
-            )
+        // Gestes du téléphone (contrôles masqués) et écran verrouillé.
+        if (!tv && !XWindow.pip && (!controls || locked)) {
+            Gestures(live, locked, view, onFlash = { flash = it }, onLockedTap = { unlockHint++ })
         }
 
-        if (bannerVisible || typed.isNotEmpty()) {
+        if (state.sources.isEmpty() && !state.failed) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center), color = XColors.Accent)
+        }
+        if (state.failed) {
+            Column(
+                Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.all_failed), color = Color.White, fontSize = 18.sp)
+                if (state.meta != null) XButton(stringResource(R.string.reload_links)) { Links.reload(context) }
+            }
+        }
+        flash?.let {
+            Text(
+                it, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
+        if (XWindow.pip) return@Box
+
+        if ((bannerVisible || typed.isNotEmpty() || controls) && !locked) {
             if (live && channel != null) {
                 ChannelBanner(channel, typed, Modifier.align(Alignment.TopStart))
                 Column(
@@ -140,7 +212,120 @@ fun PlayerScreen(zap: List<Channel>?) {
                 }
             }
         }
+        // Boutons du lecteur (visibles avec les contrôles).
+        if (controls && !locked) {
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (state.meta?.next != null) Pill("⏭  " + stringResource(R.string.next_episode_short), false) { Links.playNext(context) }
+                Pill("⚙  " + stringResource(R.string.player_menu), false) { menu = true }
+                if (!tv) Pill("🔒", false) { locked = true; view?.hideController() }
+            }
+        }
+        if (locked) {
+            var hintVisible by remember { mutableStateOf(true) }
+            LaunchedEffect(unlockHint) { hintVisible = true; delay(3_000); hintVisible = false }
+            if (hintVisible) Pill("🔓  " + stringResource(R.string.unlock), false, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) {
+                locked = false
+            }
+        }
+        countdown?.let { left ->
+            val next = state.meta?.next
+            Column(
+                Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp)
+                    .background(Color(0xDD111111), RoundedCornerShape(12.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(R.string.next_episode, left), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                next?.let { Text(it.title, color = XColors.TextDim, fontSize = 13.sp, maxLines = 1) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    XButton(stringResource(R.string.play_now)) { Links.playNext(context) }
+                    XButton(stringResource(R.string.cancel), primary = false) { nextCancelled = true }
+                }
+            }
+        }
     }
+
+    if (menu) PlayerMenu(live, view) { menu = false }
+}
+
+/** Gestes : double tape ±10 s, luminosité (gauche), volume (droite), glisser pour avancer. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun Gestures(
+    live: Boolean,
+    locked: Boolean,
+    view: PlayerView?,
+    onFlash: (String) -> Unit,
+    onLockedTap: () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(locked, live) {
+                detectTapGestures(
+                    onTap = { if (locked) onLockedTap() else view?.showController() },
+                    onDoubleTap = { off ->
+                        if (locked || live) return@detectTapGestures
+                        if (off.x < size.width / 2) { XPlayer.seekBy(-10_000); onFlash("−10 s") }
+                        else { XPlayer.seekBy(10_000); onFlash("+10 s") }
+                    },
+                )
+            }
+            .pointerInput(locked, live) {
+                if (locked) return@pointerInput
+                var mode = 0 // 1 luminosité, 2 volume, 3 avance
+                var start = Offset.Zero
+                var total = Offset.Zero
+                var startValue = 0f
+                var seekStart = 0L
+                detectDragGestures(
+                    onDragStart = { start = it; total = Offset.Zero; mode = 0 },
+                    onDragEnd = {
+                        if (mode == 3) XPlayer.seekTo(seekStart + (total.x / size.width * 120_000).toLong())
+                        mode = 0
+                    },
+                ) { change, drag ->
+                    change.consume()
+                    total += drag
+                    if (mode == 0 && (abs(total.x) > 24 || abs(total.y) > 24)) {
+                        mode = when {
+                            abs(total.x) > abs(total.y) -> if (live) -1 else 3
+                            start.x < size.width / 2 -> 1
+                            else -> 2
+                        }
+                        startValue = when (mode) {
+                            1 -> activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0 } ?: 0.5f
+                            2 -> audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            else -> 0f
+                        }
+                        seekStart = XPlayer.position()
+                    }
+                    val delta = -total.y / (size.height * 0.8f)
+                    when (mode) {
+                        1 -> {
+                            val v = (startValue + delta).coerceIn(0.01f, 1f)
+                            activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = v } }
+                            onFlash(context.getString(R.string.brightness, (v * 100).toInt()))
+                        }
+                        2 -> {
+                            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            val v = (startValue + delta).coerceIn(0f, 1f)
+                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v * max).toInt(), 0)
+                            onFlash(context.getString(R.string.volume, (v * 100).toInt()))
+                        }
+                        3 -> {
+                            val offset = (total.x / size.width * 120_000).toLong()
+                            val sign = if (offset >= 0) "+" else "−"
+                            onFlash("$sign${formatTime(abs(offset))}  →  ${formatTime((seekStart + offset).coerceAtLeast(0))}")
+                        }
+                    }
+                }
+            },
+    )
 }
 
 @Composable

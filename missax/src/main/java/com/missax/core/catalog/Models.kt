@@ -68,17 +68,26 @@ data class XRow(
     val source: String,
     val horizontal: Boolean,
     val items: List<XItem>,
+    /** Types annoncés par la source et univers réglés pour elle (classement sans attendre les extensions). */
+    val types: Set<TvType> = emptySet(),
+    val universes: Set<String> = emptySet(),
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("t", title).put("s", source).put("h", horizontal)
+        .put("ty", JSONArray().apply { types.forEach { put(it.name) } })
+        .put("un", JSONArray().apply { universes.forEach { put(it) } })
         .put("i", JSONArray().apply { items.forEach { put(it.toJson()) } })
 
     companion object {
         fun fromJson(o: JSONObject): XRow {
             val arr = o.getJSONArray("i")
+            val ty = o.optJSONArray("ty")
+            val un = o.optJSONArray("un")
             return XRow(
                 o.getString("t"), o.getString("s"), o.optBoolean("h"),
                 (0 until arr.length()).map { XItem.fromJson(arr.getJSONObject(it)) },
+                types = ty?.let { a -> (0 until a.length()).mapNotNull { i -> TvType.entries.firstOrNull { it.name == a.getString(i) } }.toSet() }.orEmpty(),
+                universes = un?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty(),
             )
         }
     }

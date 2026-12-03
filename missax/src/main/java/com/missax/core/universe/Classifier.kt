@@ -647,6 +647,60 @@ internal object MediaUniverseClassifier {
         }
     }
 
+    private class Signals(
+        val effectiveType: TvType?,
+        val classificationText: String,
+        val detailText: String,
+        val isManga: Boolean,
+        val isDocumentary: Boolean,
+        val isSports: Boolean,
+    )
+
+    private val lastSignals = ThreadLocal<Pair<Array<Any?>, Signals>>()
+
+    private fun computeSignals(
+        type: TvType?,
+        title: String,
+        tags: Collection<String>,
+        sectionName: String,
+        providerSupportedTypes: Set<TvType>,
+        url: String,
+        episodeCountHint: Int?,
+        isSeriesLoadResponse: Boolean?,
+    ): Signals {
+        val effectiveType = inferEffectiveType(
+            rawType = type,
+            title = title,
+            sectionName = sectionName,
+            providerSupportedTypes = providerSupportedTypes,
+            url = url,
+            tags = tags,
+            episodeCountHint = episodeCountHint,
+            isSeriesLoadResponse = isSeriesLoadResponse
+        )
+        val detailText = buildString {
+            if (sectionName.isNotBlank()) append(sectionName).append(' ')
+            if (tags.isNotEmpty()) append(tags.joinToString(" "))
+        }.trim()
+        val classificationText = "$title $detailText"
+        val isManga = effectiveType in mangaTypes ||
+            mangaKeywords.containsMatchIn(classificationText) ||
+            mangaUrlPathRegex.containsMatchIn(url)
+        val isDocumentary = !podcastKeywords.containsMatchIn(classificationText) &&
+            !radioKeywords.containsMatchIn(classificationText) &&
+            (effectiveType == TvType.Documentary ||
+                (effectiveType != TvType.Music && documentaryKeywords.containsMatchIn(classificationText)))
+        val isSports = isSportsBroadcastOrEvent(
+            effectiveOrRawType = effectiveType,
+            title = title,
+            sectionName = sectionName,
+            tags = tags,
+            url = url,
+            providerSupportedTypes = providerSupportedTypes
+        )
+        return Signals(effectiveType, classificationText, detailText, isManga, isDocumentary, isSports)
+    }
+
     fun matches(
         universeId: String,
         type: TvType?,
@@ -662,41 +716,20 @@ internal object MediaUniverseClassifier {
     ): Boolean {
         if (type == TvType.NSFW || type == TvType.CustomMedia) return false
 
-        val effectiveType = inferEffectiveType(
-            rawType = type,
-            title = title,
-            sectionName = sectionName,
-            providerSupportedTypes = providerSupportedTypes,
-            url = url,
-            tags = tags,
-            episodeCountHint = episodeCountHint,
-            isSeriesLoadResponse = isSeriesLoadResponse
-        )
+        // MISSA X TV : ces signaux ne dépendent pas de l'univers testé ; classifyAllUniverses
+        // teste 11 univers de suite pour le même titre, on ne les calcule qu'une fois.
+        val inputs = arrayOf<Any?>(type, title, tags, contentRating, durationMinutes, sectionName,
+            providerSupportedTypes, url, episodeCountHint, isSeriesLoadResponse)
+        val signals = lastSignals.get()?.takeIf { it.first.contentEquals(inputs) }?.second
+            ?: computeSignals(type, title, tags, sectionName, providerSupportedTypes, url, episodeCountHint, isSeriesLoadResponse)
+                .also { lastSignals.set(inputs to it) }
+        val effectiveType = signals.effectiveType
         if (effectiveType == TvType.NSFW || effectiveType == TvType.CustomMedia) return false
-
-        val detailText = buildString {
-            if (sectionName.isNotBlank()) append(sectionName).append(' ')
-            if (tags.isNotEmpty()) append(tags.joinToString(" "))
-        }.trim()
-        val classificationText = "$title $detailText"
-
-        val isManga = effectiveType in mangaTypes ||
-            mangaKeywords.containsMatchIn(classificationText) ||
-            mangaUrlPathRegex.containsMatchIn(url)
-
-        val isDocumentary = !podcastKeywords.containsMatchIn(classificationText) &&
-            !radioKeywords.containsMatchIn(classificationText) &&
-            (effectiveType == TvType.Documentary ||
-                (effectiveType != TvType.Music && documentaryKeywords.containsMatchIn(classificationText)))
-
-        val isSports = isSportsBroadcastOrEvent(
-            effectiveOrRawType = effectiveType,
-            title = title,
-            sectionName = sectionName,
-            tags = tags,
-            url = url,
-            providerSupportedTypes = providerSupportedTypes
-        )
+        val classificationText = signals.classificationText
+        val detailText = signals.detailText
+        val isManga = signals.isManga
+        val isDocumentary = signals.isDocumentary
+        val isSports = signals.isSports
 
         return when (universeId) {
             "home" -> true
@@ -793,7 +826,7 @@ internal object MediaUniverseClassifier {
     // construction des lignes, enrichissement). On garde donc les résultats déjà calculés.
     // L'heuristique elle-même ne change pas : c'est uniquement un cache devant.
 
-    private const val CLASSIFIER_CACHE_MAX_ENTRIES = 6000
+    private const val CLASSIFIER_CACHE_MAX_ENTRIES = 20_000
 
     /** LRU : les entrées les moins récemment utilisées sortent les premières. */
     private val classifierCache = object : LinkedHashMap<String, Set<String>>(256, 0.75f, true) {
@@ -802,6 +835,28 @@ internal object MediaUniverseClassifier {
     }
 
     private const val CLASSIFIER_KEY_SEPARATOR = '\u0000'
+
+    /** MISSA X TV : sauvegarde du cache (démarrage sans reclasser toute la récolte). */
+    fun exportCache(out: java.io.Writer) = synchronized(classifierCache) {
+        for ((k, v) in classifierCache) {
+            if (k.contains('\n') || k.contains('\u0001')) continue
+            out.write(k)
+            out.write("\u0001")
+            out.write(v.joinToString(","))
+            out.write("\n")
+        }
+    }
+
+    fun importCache(lines: Sequence<String>) = synchronized(classifierCache) {
+        for (line in lines) {
+            val i = line.indexOf('\u0001')
+            if (i <= 0) continue
+            val v = line.substring(i + 1)
+            classifierCache[line.substring(0, i)] = if (v.isEmpty()) emptySet() else v.split(',').toSet()
+        }
+    }
+
+    fun cacheSize() = synchronized(classifierCache) { classifierCache.size }
 
     private fun classifierKey(
         type: TvType?,

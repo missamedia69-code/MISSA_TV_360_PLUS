@@ -1,18 +1,26 @@
 package com.missax
 
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.lagradost.cloudstream3.CommonActivity
-import com.missax.core.Prefs
 import com.missax.core.catalog.Catalog
 import com.missax.core.universe.Universes
 import com.missax.core.youtube.YouTubeCatalog
 import com.missax.core.plugins.Extensions
 import com.missax.core.live.LiveTv
 import com.missax.ui.XRoot
+import com.missax.ui.XWindow
+import com.missax.ui.Nav
+import com.missax.ui.Screen
+import com.missax.core.player.XPlayer
 
 /**
  * La seule activité de MISSA X TV. AppCompatActivity : certaines extensions ouvrent leurs
@@ -26,18 +34,39 @@ class XActivity : AppCompatActivity() {
         enableEdgeToEdge()
         com.missax.ui.LiveZap.appContext = applicationContext
         // Extensions chargées en arrière-plan, une fois l'activité prête (certaines la demandent).
-        Prefs.init(this)
         Extensions.start(this)
         Catalog.start(this)
         LiveTv.start(this)
         YouTubeCatalog.start(this)
-        Universes.start()
+        Universes.start(this)
         setContent { XRoot() }
     }
 
     override fun onResume() {
         super.onResume()
         CommonActivity.setActivityInstance(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        XPlayer.saveProgress()
+    }
+
+    /** Touche Accueil pendant une vidéo : image dans l'image. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= 26 && Nav.current is Screen.Player && XPlayer.isPlaying() &&
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        ) {
+            runCatching {
+                enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        XWindow.pip = isInPictureInPictureMode
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

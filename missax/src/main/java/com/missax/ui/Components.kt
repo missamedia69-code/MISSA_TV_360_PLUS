@@ -110,6 +110,7 @@ fun PosterCard(
     horizontal: Boolean,
     sourceCount: Int = 1,
     width: androidx.compose.ui.unit.Dp? = null,
+    progress: Float = 0f,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -139,7 +140,8 @@ fun PosterCard(
                 if (item.live) Badge(stringResource(R.string.badge_live), XColors.Live)
                 if (sourceCount > 1) Badge(stringResource(R.string.badge_sources, sourceCount), Color(0xCC000000))
             }
-            item.minutes?.takeIf { !item.live }?.let {
+            if (progress > 0f) ProgressLine(progress, Modifier.align(Alignment.BottomStart))
+            item.minutes?.takeIf { !item.live && progress == 0f }?.let {
                 Badge(
                     if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min", Color(0xCC000000),
                     Modifier.align(Alignment.BottomEnd).padding(6.dp),
@@ -279,5 +281,13 @@ fun ShimmerRows(rows: Int = 3, horizontal: Boolean = false) {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Barre de progression d'une vignette (reprise, épisode commencé). */
+@Composable
+fun ProgressLine(fraction: Float, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(4.dp).background(Color(0x66000000))) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).background(XColors.Accent))
     }
 }

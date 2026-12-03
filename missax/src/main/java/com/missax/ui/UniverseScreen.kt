@@ -57,6 +57,8 @@ import com.missax.R
 import com.missax.core.Prefs
 import com.missax.core.catalog.Catalog
 import com.missax.core.catalog.Details
+import com.missax.core.db.HistoryEntry
+import com.missax.core.db.Library
 import com.missax.core.plugins.Extensions
 import com.missax.core.universe.Tile
 import com.missax.core.universe.URow
@@ -124,6 +126,14 @@ fun UniverseScreen(u: XUniverse) {
     }
     var sourcesOpen by remember { mutableStateOf(false) }
     var chipsOpen by remember { mutableStateOf(false) }
+    val history by Library.history.collectAsState()
+    val resume = remember(history, u) {
+        history.filter { !it.finished && (u == XUniverse.HOME || it.universe == u.id) }.take(20)
+    }
+    val favEntries by Library.favorites.collectAsState()
+    val favorites = remember(favEntries) { favEntries.mapNotNull { it.xItem } }
+    var options by remember { mutableStateOf<HistoryEntry?>(null) }
+    var removed by remember { mutableStateOf<HistoryEntry?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
@@ -132,6 +142,10 @@ fun UniverseScreen(u: XUniverse) {
             if (featured.isNotEmpty() || content.rows.isEmpty()) item(key = "carousel") {
                 if (featured.isNotEmpty()) Carousel(featured, u, wide)
                 else Box(Modifier.fillMaxWidth().height(if (wide) 340.dp else 260.dp).background(XColors.Surface))
+            }
+            if (resume.isNotEmpty()) item(key = "resume") {
+                ResumeRow(resume, audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO,
+                    onOptions = { options = it })
             }
             if (u == XUniverse.HOME) item(key = "explore") { ExploreUniverses() }
 
@@ -176,7 +190,10 @@ fun UniverseScreen(u: XUniverse) {
                 items(shown, key = { "row_" + it.id }) { row ->
                     RowSection(row, onSeeAll = { Nav.open(Screen.Grid(u, row.id)) }) { Play.open(context, it) }
                 }
-                if (rows.size > FIRST_ROWS && !f.expanded) item(key = "more") {
+                if (u == XUniverse.HOME && favorites.isNotEmpty() && f.chip == null) item(key = "favorites") {
+                ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it) }
+            }
+            if (rows.size > FIRST_ROWS && !f.expanded) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         XButton(stringResource(R.string.more_categories, rows.size - FIRST_ROWS), primary = false) {
                             f.expanded = true
@@ -187,6 +204,23 @@ fun UniverseScreen(u: XUniverse) {
         }
     }
 
+    options?.let { entry ->
+        ResumeOptions(entry, onRemove = { Library.remove(entry); removed = entry; options = null },
+            onClear = { Library.clearHistory(); options = null }, onClose = { options = null })
+    }
+    removed?.let { entry ->
+        LaunchedEffect(entry) { delay(6_000); removed = null }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Row(
+                Modifier.padding(24.dp).background(XColors.SurfaceHigh, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.removed, entry.xItem?.name ?: entry.title), color = XColors.Text, fontSize = 14.sp,
+                    modifier = Modifier.padding(end = 16.dp))
+                XButton(stringResource(R.string.undo), primary = false) { Library.restore(entry); removed = null }
+            }
+        }
+    }
     if (sourcesOpen) SourcesDialog(title, content, f) { sourcesOpen = false }
     if (chipsOpen) CategoriesDialog(content.rows, f) { chipsOpen = false }
 }
@@ -485,6 +519,51 @@ private fun CategoriesDialog(rows: List<URow>, f: UFilter, onClose: () -> Unit) 
                     }
                 }
             }
+        }
+    }
+}
+
+/** « Reprendre la lecture » / « Reprendre l'écoute » : barre de progression sur chaque vignette. */
+@Composable
+private fun ResumeRow(entries: List<HistoryEntry>, audio: Boolean, onOptions: (HistoryEntry) -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Text(
+            stringResource(if (audio) R.string.universe_resume_listening_title else R.string.universe_resume_watching_title),
+            color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
+        )
+        val horizontal = entries.all { it.xItem?.isYouTube == true }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(entries, key = { it.showKey }) { e ->
+                val item = e.xItem ?: return@items
+                val label = listOfNotNull(
+                    listOfNotNull(e.season?.let { "S$it" }, e.episode?.let { "E$it" }).joinToString("").ifBlank { null },
+                    if (e.durationMs > 0) formatTime(e.durationMs - e.positionMs) else null,
+                ).joinToString(" · ")
+                PosterCard(
+                    item.copy(subtitle = label.ifBlank { null }), horizontal, progress = e.fraction,
+                    onLongClick = { onOptions(e) },
+                ) { Play.resume(context, e) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResumeOptions(entry: HistoryEntry, onRemove: () -> Unit, onClear: () -> Unit, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(entry.xItem?.name ?: entry.title, color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            XButton(stringResource(R.string.remove), modifier = Modifier.fillMaxWidth(), onClick = onRemove)
+            XButton(stringResource(R.string.clear_all), primary = false, modifier = Modifier.fillMaxWidth(), onClick = onClear)
+            XButton(stringResource(R.string.cancel), primary = false, modifier = Modifier.fillMaxWidth(), onClick = onClose)
         }
     }
 }

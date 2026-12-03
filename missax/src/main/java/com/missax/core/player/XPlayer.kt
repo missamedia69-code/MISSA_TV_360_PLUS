@@ -23,6 +23,14 @@ import androidx.media3.session.MediaSession
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
+import com.missax.core.db.HistoryEntry
+import com.missax.core.db.Library
+import com.missax.core.db.ProgressEntry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +68,8 @@ object XPlayer {
         val failed: Boolean = false,
         /** Message court affiché par-dessus l'image (« Source 2/5 »...). */
         val notice: String? = null,
+        /** Titre en cours (reprise, historique, épisode suivant) ; null pour une chaîne TV. */
+        val meta: PlayMeta? = null,
     ) {
         val current: XSource? get() = sources.getOrNull(index)
     }
@@ -70,6 +80,11 @@ object XPlayer {
     private var exo: ExoPlayer? = null
     private var session: MediaSession? = null
     private var subtitles: List<XSubtitle> = emptyList()
+    /** Titre annoncé par [loading], appliqué à la lecture qui suit. */
+    private var pendingMeta: PlayMeta? = null
+    /** Position où reprendre au démarrage de la prochaine source. */
+    private var pendingSeek = 0L
+    private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     fun player(context: Context): ExoPlayer = exo ?: build(context.applicationContext).also { exo = it }
 
@@ -88,8 +103,21 @@ object XPlayer {
         }
         val player = ExoPlayer.Builder(context, renderers)
             .setHandleAudioBecomingNoisy(true)
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(10_000)
             .build()
+        // Progression enregistrée toutes les 10 s (et à chaque pause).
+        main.launch {
+            while (true) {
+                delay(10_000)
+                if (player.isPlaying) saveProgress()
+            }
+        }
         player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) saveProgress()
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 val src = _state.value.current
                 Log.w(TAG, "Source ${_state.value.index + 1} en échec (${src?.label}, " +
@@ -105,6 +133,8 @@ object XPlayer {
                 if (http != null && http.responseCode in setOf(403, 429)) {
                     hostOf(src?.url)?.let { refusedHosts += it }
                 }
+                // La source suivante reprend où la précédente s'est arrêtée.
+                exo?.currentPosition?.takeIf { it > 0 }?.let { pendingSeek = it }
                 next(context)
             }
         })
@@ -114,9 +144,13 @@ object XPlayer {
 
     /** Lit [sources] dans l'ordre (meilleure qualité d'abord) en basculant en cas d'échec. */
     fun play(context: Context, title: String, sources: List<XSource>, subs: List<XSubtitle> = emptyList()) {
+        saveProgress() // titre précédent (chaîne -> film, film -> chaîne)
+        val meta = pendingMeta
+        pendingMeta = null
+        pendingSeek = meta?.startMs ?: 0L
         subtitles = subs
         refusedHosts.clear()
-        _state.value = State(title, sources)
+        _state.value = State(title, sources, meta = meta)
         if (sources.isEmpty()) {
             _state.value = _state.value.copy(failed = true)
             return
@@ -159,8 +193,11 @@ object XPlayer {
         }
     }
 
+    /** Choix d'une source dans le menu : la lecture reprend à la même position. */
     fun selectSource(context: Context, index: Int) {
-        if (index in _state.value.sources.indices) prepare(context, index)
+        if (index !in _state.value.sources.indices) return
+        exo?.currentPosition?.takeIf { it > 0 }?.let { pendingSeek = it }
+        prepare(context, index)
     }
 
     private fun prepare(context: Context, index: Int) {
@@ -205,6 +242,8 @@ object XPlayer {
             )
         } ?: media
         player.setMediaSource(source)
+        if (pendingSeek > 0) player.seekTo(pendingSeek)
+        pendingSeek = 0L
         player.prepare()
         player.playWhenReady = true
     }
@@ -229,12 +268,15 @@ object XPlayer {
     }
 
     /** Nouveau titre en préparation : l'image précédente s'arrête, la roue de chargement s'affiche. */
-    fun loading(title: String) {
+    fun loading(title: String, meta: PlayMeta? = null) {
+        saveProgress()
         exo?.run { stop(); clearMediaItems() }
-        _state.value = State(title)
+        pendingMeta = meta
+        _state.value = State(title, meta = meta)
     }
 
     fun stop() {
+        saveProgress()
         Links.cancel()
         exo?.run {
             stop()
@@ -244,6 +286,48 @@ object XPlayer {
     }
 
     fun isPlaying() = exo?.isPlaying == true
+
+    fun position() = exo?.currentPosition ?: 0L
+    fun ended() = exo?.playbackState == Player.STATE_ENDED
+    fun duration() = exo?.duration?.takeIf { it > 0 } ?: 0L
+
+    /**
+     * Enregistre la position du titre en cours (historique + progression). Un épisode vu en
+     * entier fait passer « Reprendre » à l'épisode suivant.
+     */
+    fun saveProgress() {
+        val m = _state.value.meta ?: return
+        val p = exo ?: return
+        if (p.isCurrentMediaItemLive || p.mediaItemCount == 0) return
+        val pos = p.currentPosition
+        val dur = p.duration
+        if (dur <= 0 || pos < 5_000) return
+        val watched = pos.toFloat() / dur >= Library.WATCHED
+        val next = m.next
+        val entry = when {
+            watched && next != null -> HistoryEntry(
+                Library.keyOf(m.show), m.show.toJson().toString(), m.universe, next.data, next.title,
+                next.season, next.episode, 0, 0, audio = m.audio,
+            )
+            else -> HistoryEntry(
+                Library.keyOf(m.show), m.show.toJson().toString(), m.universe, m.dataUrl, m.title,
+                m.season, m.episode, pos, dur, finished = watched, audio = m.audio,
+            )
+        }
+        val progress = ProgressEntry(Library.dataKey(m.show.apiName, m.dataUrl), Library.keyOf(m.show), pos, dur)
+        com.missax.XApp.scope.launch {
+            runCatching {
+                Library.dao.upsert(entry)
+                Library.dao.upsert(progress)
+            }
+        }
+    }
+
+    fun seekTo(ms: Long) {
+        val p = exo ?: return
+        if (p.isCurrentMediaItemLive) return
+        p.seekTo(ms.coerceIn(0, maxOf(p.duration, 0)))
+    }
 
     fun seekBy(ms: Long) {
         val p = exo ?: return

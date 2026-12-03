@@ -34,6 +34,9 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         @Suppress("OPT_IN_USAGE")
         insecureApp.baseClient = buildDefaultClient(this, ignoreSSL = true)
 
+        com.missax.core.Prefs.init(this)
+        com.missax.core.db.Library.init(this)
+
         Thread.setDefaultUncaughtExceptionHandler(CrashLog(this, Thread.getDefaultUncaughtExceptionHandler()))
 
         Log.i(TAG, "MISSA X TV ${BuildConfig.VERSION_NAME} démarrée")

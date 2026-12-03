@@ -14,10 +14,13 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /** Les univers, dans l'ordre de la barre (cahier des charges, section 2). */
 enum class XUniverse(
@@ -89,16 +92,34 @@ object Universes {
     private val EXPLICIT_ONLY = setOf("documentaries", "kids", "music")
     private const val ROW_MAX = 40
 
+    private var cacheFile: java.io.File? = null
+    private var savedSize = 0
+
     @OptIn(FlowPreview::class)
-    fun start() {
+    fun start(context: android.content.Context) {
+        val file = java.io.File(context.filesDir, "classement.txt").also { cacheFile = it }
         XApp.scope.launch {
+            runCatching {
+                if (file.isFile) file.bufferedReader().useLines { MediaUniverseClassifier.importCache(it) }
+                savedSize = MediaUniverseClassifier.cacheSize()
+            }
             combine(Catalog.state, YouTubeCatalog.rows, Extensions.state) { c, yt, e -> Triple(c.rows, yt, e.providers) }
-                .debounce(300)
-                .collectLatest { (rows, yt, providers) -> _state.value = build(rows, yt, providers) }
+                // Pendant une récolte les données changent sans cesse : on reclasse au plus une fois
+                // par seconde, toujours avec la dernière version (jamais d'attente sans fin).
+                .conflate()
+                .collect { (rows, yt, providers) ->
+                    val t0 = System.currentTimeMillis()
+                    val built = withContext(Dispatchers.Default) { build(rows, yt, providers) }
+                    _state.value = built
+                    android.util.Log.i("MissaXUniverses", "${System.currentTimeMillis() - t0} ms : " +
+                        built.entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value.tiles.size}/${it.value.rows.size}" })
+                    saveCache()
+                    delay(1_000)
+                }
         }
     }
 
-    private fun build(
+    private suspend fun build(
         raw: List<XRow>,
         yt: Map<String, List<YouTubeCatalog.Row>>,
         providers: List<MainAPI>,
@@ -108,15 +129,16 @@ object Universes {
         val buckets = HashMap<String, LinkedHashMap<String, MutableTile>>()
 
         for (row in raw) {
+            yield()
             val api = apis[row.source]
-            val configured = api?.let { Extensions.universesOf(it) }.orEmpty()
+            val configured = api?.let { Extensions.universesOf(it) } ?: row.universes
             val forced: Set<String>? = configured.takeIf { it.isNotEmpty() }
             for (item in row.items) {
                 val auto = MediaUniverseClassifier.classifyAllUniverses(
                     type = item.type,
                     title = item.name,
                     sectionName = row.title,
-                    providerSupportedTypes = api?.supportedTypes.orEmpty(),
+                    providerSupportedTypes = api?.supportedTypes ?: row.types,
                     url = item.url,
                 )
                 val universes = if (forced == null) auto - EXPLICIT_ONLY else MissaContentSieve.sift(forced, auto)
@@ -153,6 +175,20 @@ object Universes {
             )
         }
         return out
+    }
+
+    /** Classement gardé pour le prochain démarrage (après une récolte terminée). */
+    private fun saveCache() {
+        val file = cacheFile ?: return
+        if (Catalog.state.value.refreshing) return
+        val size = MediaUniverseClassifier.cacheSize()
+        if (size - savedSize < 200) return
+        runCatching {
+            val tmp = java.io.File(file.parentFile, file.name + ".part")
+            tmp.bufferedWriter().use { MediaUniverseClassifier.exportCache(it) }
+            if (!tmp.renameTo(file)) { tmp.copyTo(file, true); tmp.delete() }
+            savedSize = size
+        }
     }
 
     private fun allowed(api: MainAPI, universe: String): Boolean {

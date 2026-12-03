@@ -61,7 +61,10 @@ import com.missax.R
 import com.missax.core.Prefs
 import com.missax.core.catalog.Details
 import com.missax.core.catalog.XItem
+import com.missax.core.player.Ep
 import com.missax.core.player.Links
+import com.missax.core.player.PlayMeta
+import com.missax.core.db.Library
 import com.missax.core.universe.MediaUniverseClassifier
 import com.missax.core.universe.Tile
 import com.missax.core.universe.Universes
@@ -155,13 +158,19 @@ private fun DetailContent(
         episodes.groupBy { it.season ?: 1 }.toSortedMap()
             .mapValues { (_, list) -> list.sortedBy { it.episode ?: Int.MAX_VALUE } }
     }
-    var season by remember(seasons) { mutableStateOf(seasons.keys.firstOrNull() ?: 1) }
-    val first = remember(data) { Play.firstData(data) }
+    val playable = remember(data) { PlayMeta.episodesOf(data) }
+    val history by Library.history.collectAsState()
+    val resume = history.firstOrNull { it.showKey == Library.keyOf(item) }
+        ?.takeIf { h -> !h.finished && playable.any { it.data == h.dataUrl } }
+    val progress by remember(item) { Library.progressOf(item) }.collectAsState(emptyList())
+    val progressByData = remember(progress) { progress.associateBy { it.dataKey } }
+    var season by remember(seasons, resume?.season) { mutableStateOf(resume?.season?.takeIf { it in seasons } ?: seasons.keys.firstOrNull() ?: 1) }
+    val favorites by Library.favoriteKeys.collectAsState()
+    val favorite = Library.keyOf(item) in favorites
 
-    fun play(dataUrl: String, title: String) {
+    fun play(ep: Ep, fromStart: Boolean = false) {
         Prefs.putString(prefKey(item), item.apiName)
-        Links.loadAndPlay(context.applicationContext, api, dataUrl, title)
-        Nav.open(Screen.Player())
+        Play.episode(context, item, ep, playable, fromStart)
     }
 
     fun trailer() = scope.launch {
@@ -229,12 +238,32 @@ private fun DetailContent(
                         }
                         Spacer(Modifier.height(16.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val first = playable.firstOrNull()
                             if (first != null) item {
-                                // La télécommande arrive directement sur « Regarder ».
+                                // La télécommande arrive directement sur « Regarder » / « Reprendre ».
                                 val playFocus = remember { FocusRequester() }
                                 LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
-                                XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.focusRequester(playFocus)) {
-                                    play(first.first, first.second)
+                                if (resume != null) {
+                                    val where = listOfNotNull(
+                                        listOfNotNull(resume.season?.let { "S$it" }, resume.episode?.let { "E$it" }).joinToString("").ifBlank { null },
+                                        resume.positionMs.takeIf { it > 0 }?.let { formatTime(it) },
+                                    ).joinToString(" · ")
+                                    XButton(
+                                        "▶  " + stringResource(R.string.resume) + if (where.isNotBlank()) "  ($where)" else "",
+                                        modifier = Modifier.focusRequester(playFocus),
+                                    ) { Play.resume(context, resume) }
+                                } else {
+                                    XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.focusRequester(playFocus)) { play(first) }
+                                }
+                            }
+                            if (resume != null && first != null) item {
+                                XButton(stringResource(R.string.from_start), primary = false) {
+                                    play(playable.firstOrNull { it.data == resume.dataUrl } ?: first, fromStart = true)
+                                }
+                            }
+                            item {
+                                XButton((if (favorite) "♥  " else "♡  ") + stringResource(R.string.favorite), primary = false) {
+                                    Library.toggleFavorite(item, Play.universe)
                                 }
                             }
                             if (sourceCount > 1) item {
@@ -275,7 +304,10 @@ private fun DetailContent(
                 }
                 item(key = "eps") { Section(stringResource(R.string.episodes) + " (" + seasons[season].orEmpty().size + ")") }
                 items(seasons[season].orEmpty(), key = { "ep_" + it.data }) { ep ->
-                    EpisodeItem(ep) { play(ep.data, episodeTitle(data.name, ep)) }
+                    val p = progressByData[Library.dataKey(item.apiName, ep.data)]
+                    EpisodeItem(ep, p?.fraction ?: 0f, p?.watched == true, current = resume?.dataUrl == ep.data) {
+                        playable.firstOrNull { it.data == ep.data }?.let { play(it) }
+                    }
                 }
             }
             if (similar.isNotEmpty()) item(key = "similar") {
@@ -305,7 +337,7 @@ private fun similarFromUniverses(item: XItem, tiles: List<Tile>): List<XItem> {
 }
 
 @Composable
-private fun EpisodeItem(ep: Episode, onClick: () -> Unit) {
+private fun EpisodeItem(ep: Episode, fraction: Float, watched: Boolean, current: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
@@ -316,12 +348,14 @@ private fun EpisodeItem(ep: Episode, onClick: () -> Unit) {
         Box(Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
             if (ep.posterUrl != null) AsyncImage(ep.posterUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(ep.episode?.toString() ?: "•", color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            if (watched) Badge("✓", XColors.Focus, Modifier.align(Alignment.TopEnd).padding(4.dp), XColors.OnAccent)
+            if (fraction > 0f) ProgressLine(fraction, Modifier.align(Alignment.BottomStart))
         }
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
             val number = ep.episode?.let { stringResource(R.string.episode_n, it) }
             Text(
                 listOfNotNull(number, ep.name?.takeIf { it != number }).joinToString(" · "),
-                color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (current) XColors.Accent else XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             ep.runTime?.takeIf { it > 0 }?.let {
                 Text(stringResource(R.string.minutes, it), color = XColors.TextDim, fontSize = 12.sp)

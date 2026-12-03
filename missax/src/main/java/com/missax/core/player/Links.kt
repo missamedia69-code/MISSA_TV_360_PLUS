@@ -51,9 +51,10 @@ object Links {
     fun cancel() { job?.cancel(); job = null }
 
     /** Vidéo YouTube (Docs & Live, Enfants, bandes-annonces). */
-    fun playYouTube(context: android.content.Context, videoId: String, title: String) {
+    fun playYouTube(context: android.content.Context, videoId: String, title: String, meta: PlayMeta? = null) {
         cancel()
-        XPlayer.loading(title)
+        lastApi = null
+        XPlayer.loading(title, meta)
         job = XApp.scope.launch {
             val maxHeight = if (com.missax.core.Prefs.lightDevice) 720 else 1080
             val s = com.missax.core.youtube.YouTube.streams(videoId, maxHeight)
@@ -71,10 +72,41 @@ object Links {
         api: MainAPI,
         data: String,
         title: String,
+        meta: PlayMeta? = null,
     ) {
         cancel()
-        XPlayer.loading(title)
+        lastApi = api
+        XPlayer.loading(title, meta)
         job = XApp.scope.launch { search(context, api, data, title) }
+    }
+
+    /** Extension du titre en cours (épisode suivant, « Recharger les liens »). */
+    private var lastApi: MainAPI? = null
+
+    fun play(context: android.content.Context, api: MainAPI?, meta: PlayMeta) {
+        if (meta.show.isYouTube) {
+            val id = com.missax.core.youtube.YouTube.videoId(meta.dataUrl) ?: return
+            playYouTube(context, id, meta.title, meta)
+        } else if (api != null) {
+            loadAndPlay(context, api, meta.dataUrl, meta.title, meta)
+        }
+    }
+
+    fun hasNext(): Boolean = XPlayer.state.value.meta?.next != null
+
+    /** Épisode suivant de la série en cours. */
+    fun playNext(context: android.content.Context): Boolean {
+        val m = XPlayer.state.value.meta ?: return false
+        val next = m.next ?: return false
+        XPlayer.saveProgress()
+        play(context, lastApi, m.with(next))
+        return true
+    }
+
+    /** Relance la recherche des liens du titre en cours, à la même position. */
+    fun reload(context: android.content.Context) {
+        val m = XPlayer.state.value.meta ?: return
+        play(context, lastApi, m.copy(startMs = XPlayer.position()))
     }
 
     private suspend fun search(
