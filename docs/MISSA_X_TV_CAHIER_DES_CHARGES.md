@@ -1,0 +1,255 @@
+# MISSA X TV — cahier des charges détaillé
+
+Ce document décrit **ce que l'utilisateur voit et peut faire**, écran par écran.
+Il complète `docs/MISSA_X_TV_PLAN.md` (le moteur, le contrat avec les extensions).
+Tout ce qui est décrit ici existe déjà dans MISSA TV 360 PLUS (sauf mention « NOUVEAU ») :
+s'inspirer de son comportement (code dans `app/src/main/java/com/lagradost/cloudstream3/ui/`),
+mais le réécrire en Compose dans `com.missax`, plus simple et plus rapide.
+
+> **Règle de conduite pour l'agent** : enchaîner les étapes de la section 14 **sans s'arrêter**.
+> À la fin de chaque étape : compiler l'APK release, l'installer s'il y a un appareil ADB,
+> commiter, pousser, écrire 5 lignes de bilan, **puis passer à l'étape suivante**.
+> Ne s'arrêter que si tout est fini, ou si une décision appartient vraiment au propriétaire
+> (dans ce cas, poser la question précise et continuer sur ce qui ne dépend pas d'elle).
+
+---
+
+## 1. Identité et design
+
+- Nom affiché : **MISSA X TV**. Logo texte « MISSA » blanc + « X » jaune.
+- Thème sombre par défaut, variante AMOLED (noir pur). Pas de thème clair.
+- Couleurs (reprises de l'ancienne appli) : accent **jaune** (`missaYellowPrimary`) pour la
+  sélection et les boutons principaux ; **vert** (`missaGreenNavigation`) pour l'anneau de
+  focus TV (3 dp, un seul style partout) ; **rouge** (`missaRedLive`) pour les badges « EN DIRECT ».
+- Police : Google Sans (déjà dans `app/src/main/res/font`).
+- Langues : français (par défaut) et anglais.
+- Trois tailles d'écran : téléphone, tablette, TV. Sur TV, **tout** doit se faire à la
+  télécommande (flèches, OK, retour, CH+/CH−, chiffres, lecture/pause, micro).
+- Animations courtes (≤ 200 ms) ; aucune en mode appareil léger.
+- Chargement : squelettes gris animés (shimmer), jamais d'écran blanc.
+
+## 2. Navigation générale
+
+- **Barre d'univers** en haut (TV et tablette) ou barre du bas + bouton « Univers »
+  (téléphone), dans cet ordre :
+  Accueil · Films & Mangas · Séries · Docs & Live · Courts · Enfants · TV Direct · Sports ·
+  Musiques · Podcasts · Radio · Jeux — plus Rechercher, Téléchargements, Paramètres, Profil.
+- Le bouton Retour remonte d'un écran ; depuis un univers, il revient à l'Accueil ;
+  depuis l'Accueil, il demande « Quitter MISSA X TV ? ».
+- Un **mini-lecteur** reste en bas de l'écran tant qu'un son (radio, musique, podcast) joue.
+
+## 3. Démarrage
+
+1. Écran de lancement (logo, < 1 s).
+2. Vérification de la licence (section 12) en arrière-plan : on n'attend **jamais** le
+   réseau pour afficher l'accueil.
+3. **Choix du profil** si plusieurs profils (section 11), sinon directement l'Accueil.
+4. Première ouverture seulement : **accueil en 3 étapes** :
+   - « Bienvenue sur MISSA X TV » : présentation des 11 univers ;
+   - « Région, audio et économie de données » : interrupteur Économie de données ;
+   - « Essai gratuit 24 h, puis abonnement » ; boutons Retour / Continuer / Passer.
+5. L'accueil s'affiche **depuis la base locale** (contenu de la dernière fois), puis se met
+   à jour en arrière-plan avec la mention « Mis à jour à l'instant / il y a N min ».
+
+## 4. Modèle d'un écran d'univers (commun à presque tous)
+
+De haut en bas :
+1. **Carrousel « À la une »** (5 à 8 diapositives) : grande image, titre, année, genres,
+   résumé court, boutons **Regarder** (ou « Regarder le direct » / « Écouter ») et
+   **Plus d'infos**. Défilement automatique toutes les 8 s, arrêté en Économie de données
+   et quand le carrousel a le focus.
+2. **Reprendre la lecture** (ou « Reprendre l'écoute ») : barre de progression sur chaque
+   vignette ; appui long → Retirer (avec « Annuler ») ou « Tout effacer ».
+3. **Puces de catégories** (« Tout », puis les catégories de l'univers, « Plus… »).
+4. **Filtre de sources** : « Sources : Toutes (N) », liste à cocher avec recherche, nombre
+   de titres par source, mention « recherche seulement » pour les sources sans accueil.
+5. **Tri** : Recommandés · A–Z · Mieux notés.
+6. **Rangées** de vignettes par catégorie, avec « Voir tout » (grille complète) et
+   « Afficher plus de catégories (+N) ».
+7. Badge « N sources » quand un même titre existe dans plusieurs extensions.
+
+États obligatoires (avec bouton d'action) :
+- aucune extension → « Aucune source vidéo configurée » → Démarrer la configuration ;
+- univers vide → « Aucun contenu dans « X » » → Actualiser le catalogue ;
+- hors connexion → « Connexion indisponible » → Réessayer ;
+- filtre sans résultat → Réinitialiser les filtres.
+
+Vignettes : affiches verticales (films, séries, enfants) ; tuiles horizontales ou logos
+(TV, sports, radio). Sur TV, la vignette focalisée grossit légèrement (1,05) avec l'anneau vert.
+
+## 5. Les univers, un par un
+
+Catégories : reprendre exactement `MissaCategory` (`MediaUniverseClassifier.kt`) et les
+libellés `missa_cat_*` / `missa_chip_*` de `app/src/main/res/values-b+fr/strings.xml`.
+L'affectation d'une extension à un univers vient de `extensions/config.json` (« univers »),
+le classement fin des titres de `MediaUniverseClassifier` (genres, durée, mots-clés).
+
+### 5.1 Accueil
+Carrousel des tendances (TMDB, comme `MissaTrending.kt`), Reprendre, **cartes
+« Explorer les univers »** (11 cartes avec icône et sous-titre), puis rangées : Tendances &
+Nouveautés · Films & Mangas à l'affiche · Séries incontournables · En direct : TV & Sports ·
+Jeunesse & Famille · Musiques, Podcasts & Radio · Sélection Cinéma & Séries · Favoris.
+
+### 5.2 Films & Mangas
+À la une & Nouveautés · Mangas, Animes & OAV · Action · Comédie · Sci-Fi · Drame ·
+Thriller · Animation · Catalogue. Clic → fiche (section 6).
+
+### 5.3 Séries
+Séries tendances & Nouveautés · Drames & Séries internationales · Catalogue (+ genres).
+La source préférée d'une série est **mémorisée** et reprise automatiquement.
+
+### 5.4 Docs & Live (YouTube via NewPipe, `MissaDocsProviders.kt`)
+À la une · Directs & chaînes live · Nature · Histoire · Sciences · Enquêtes · Catalogue.
+
+### 5.5 Courts (≤ 40 min)
+Très courts (≤ 15 min) · Animation · Courts documentaires · Sélection.
+
+### 5.6 Enfants (YouTube Kids via NewPipe + extensions, `MissaKidsProviders.kt`)
+Films en famille · Dessins animés · Comptines & Chansons · Apprendre · Aventure & Magie.
+**Contrôle parental** : code PIN à 4 chiffres pour **sortir** de l'univers Enfants et pour
+ouvrir les Paramètres quand le profil est un profil enfant. Pas de contenu adulte.
+
+### 5.7 TV Direct (`tv/chaines.m3u`, ≈ 11 600 chaînes)
+- Onglets : **Toutes · Favoris · Récentes · Catégories · Pays** + champ de recherche
+  « Chaîne, catégorie ou pays ».
+- Pays : Cameroun et Afrique francophone en premier.
+- Petites tuiles logo + nom + numéro de chaîne (CH N).
+- TV : la chaîne focalisée lance un **aperçu** dans un cadre (son coupé) après 1 s ;
+  OK → plein écran. « Reprendre la dernière chaîne : X » en haut.
+- Appui long / OK maintenu → ajouter ou retirer des favoris.
+- « Mettre à jour la liste » ; chaînes souvent en panne marquées « Souvent indisponible ».
+- En plein écran : zapping (fait à l'étape 1), bandeau d'info, **liste des chaînes en
+  surimpression** (flèche gauche), **guide des programmes** (NOUVEAU, section 9).
+
+### 5.8 Sports
+- Onglet **Programme** : matchs du jour et des jours suivants depuis l'API publique ESPN
+  (`MissaSportsSchedule.kt`) : Football (ligues suivies en Afrique francophone), Basket,
+  Combat, F1. Logos et couleurs des équipes, heure locale, score et minute en direct.
+- Onglet **Directs** : flux sportifs des extensions et chaînes sport de la liste TV.
+- Clic sur un match → cherche sa diffusion dans les extensions et les chaînes, propose
+  les résultats (« Source 1 sur N… »).
+
+### 5.9 Musiques (YouTube via NewPipe, `MissaMusicProviders.kt`)
+Nouveautés · Afro & 237 (Bikutsi, Makossa, Afrobeats) · Urbain & Rap · Amapiano & Club ·
+Pop & Gospel · Jazz & Acoustique · Clips · Albums & Playlists. Types : clip, titre, album,
+playlist. Clic → lecture immédiate en audio (mini-lecteur), bouton « Voir le clip » pour la vidéo.
+File d'attente, suivant / précédent, lecture en arrière-plan, écran verrouillé.
+
+### 5.10 Podcasts (iTunes + flux RSS, `MissaPodcastProviders.kt`)
+Rangées Afrique & Cameroun · Société · Culture. Clic sur une émission → liste des
+épisodes (téléchargée à l'ouverture) → lecture audio avec reprise à la seconde près,
+vitesse 0,75–2×.
+
+### 5.11 Radio (Radio Browser, `MissaRadioProviders.kt`, 51 000 stations)
+- Onglets : **À la une · Favoris · Pays · Thèmes · Rechercher**.
+- Pays rangés par continent (Afrique d'abord, Cameroun en tête) ; thèmes : Actualités,
+  Débats, Musiques africaines, Afrobeats, Gospel, Chrétien, Islam, Zouk & Kompa, Reggae,
+  Hip-hop, R&B, Jazz, Pop, Rock, Électro, Chanson française, Classique, Rétro, Détente,
+  Sport, Enfants.
+- « Sélection MISSA », « Les plus écoutées », « Depuis vos extensions ».
+- Tuiles logo chargées page par page. Appui long → favori.
+- **Ajouter une radio** (nom + adresse M3U8/MP3/AAC).
+- **Minuterie** d'arrêt (15, 30, 45, 60, 90 min) ; « Arrêt dans N min ».
+- Lecture dans le service média : notification, écran verrouillé, mini-lecteur.
+
+### 5.12 Jeux (module à part)
+Catalogue `game/catalogue.json` (bannières, logos) ; le moteur Neo Geo, le BIOS et les
+jeux sont téléchargés à la demande depuis `game/` (voir `game/README.md`,
+`NeoGeoPlayerActivity.kt`). Manette, télécommande ou manette tactile.
+Peut arriver en dernier, mais **l'univers doit exister** (au moins le catalogue).
+
+## 6. Fiche d'un contenu
+
+- Grande image de fond floutée + affiche, titre, année, durée, note, genres, statut
+  (en cours / terminée), résumé, acteurs (photos), bande-annonce (YouTube via NewPipe).
+- Boutons : **Regarder / Reprendre** (avec position), **Télécharger**, **Favori**,
+  **Partager**, « Rechercher dans d'autres extensions », choix de la **source** quand le
+  titre existe dans plusieurs extensions (« Choisir une source pour « X » »).
+- Séries : sélecteur de **saison**, liste des **épisodes** (vignette, numéro, titre, durée,
+  barre de progression, déjà vu), « Télécharger tout ».
+- Rangée « Titres similaires » (`MissaSimilar.kt`).
+
+## 7. Lecteur vidéo
+
+- Media3 + FFmpeg (fait). Contrôles : lecture/pause, ±10 s (double tape sur téléphone),
+  barre de progression avec **aperçu d'image**, titre et épisode.
+- Gestes téléphone : glisser à gauche = luminosité, à droite = volume, horizontal = avancer.
+- Menus : **Sources** (liste des liens, qualité, serveur ; « Recharger les liens »),
+  **Qualité**, **Pistes audio**, **Sous-titres** (intégrés, en ligne via OpenSubtitles /
+  Subdl, fichier ; délai ± ms ; taille, couleur, contour, fond, position), **Vitesse**,
+  **Format** (ajuster / remplir / zoom).
+- **Passer l'intro / le récap / le générique** quand l'information existe.
+- **Épisode suivant** automatique avec compte à rebours en fin d'épisode.
+- Reprise à la position sauvegardée ; progression enregistrée toutes les 10 s.
+- **Bascule automatique** sur la source suivante si une source échoue (fait).
+- Image dans l'image (PiP), Chromecast, verrouillage de l'écran tactile.
+- TV : OK = afficher les contrôles ; gauche/droite = avancer/reculer ; haut/bas en direct = zapping.
+
+## 8. Recherche
+
+- Une seule recherche (fait à l'étape 1) — à compléter : résultats **groupés par type**
+  (Films, Séries, Chaînes TV, Radios, Musique, Podcasts, Enfants), recherches récentes,
+  **recherche vocale** (bouton micro, et touche micro de la télécommande), progression
+  « N/M sources interrogées ».
+
+## 9. NOUVEAU — Guide des programmes (EPG)
+Lire l'adresse `x-tvg-url` en tête de `tv/chaines.m3u` (XMLTV gzippé), associer par
+`tvg-id`. Afficher « Maintenant / Ensuite » dans le bandeau de zapping et une grille
+horaire par chaîne. Télécharger au plus une fois toutes les 12 h, en arrière-plan,
+uniquement en Wi-Fi si Économie de données est actif.
+
+## 10. Téléchargements
+Liste des contenus téléchargés (affiche, taille, progression), **file d'attente**
+(pause, reprise, annuler), nombre de téléchargements simultanés, dossier de stockage,
+lecture hors connexion, suppression multiple.
+
+## 11. Profils
+Jusqu'à 6 profils : nom, avatar, couleur de fond, **PIN facultatif**, profil **Enfant**
+(ne voit que l'univers Enfants). Chaque profil a ses favoris, son historique, sa reprise.
+Option « Ne pas demander le profil au démarrage ».
+
+## 12. Licence, abonnement, compte
+Même serveur et même logique que `ui/activation/` :
+- essai gratuit 24 h, puis abonnement payé avec **SebPay** ; le serveur décide ;
+- 3 jours de fonctionnement hors connexion ;
+- écran de blocage clair (« Votre essai est terminé ») avec **QR code** et lien
+  `missatv.pages.dev/activer` + code de l'appareil ;
+- **Mon abonnement** : état, date de fin, appareils liés (détacher un appareil) ;
+- annonces du serveur (`/announcement`) affichées une fois ;
+- rapports de plantage anonymes (`/crash`) ;
+- mise à jour de l'appli (`/version`) : notification « Nouvelle version disponible »,
+  téléchargement et installation depuis l'appli.
+
+## 13. Paramètres (un seul écran, par sections)
+- **Général** : langue, thème (sombre / AMOLED), Économie de données, appareil léger (auto).
+- **Lecteur** : qualité préférée, langue audio et sous-titres préférées, apparence des
+  sous-titres, durée de saut, lecture auto de l'épisode suivant, lecteur externe.
+- **Contrôle parental** : PIN, profil enfant.
+- **Extensions** (protégé par le **code administrateur**) : liste, priorité, univers de
+  chaque extension, mettre à jour, « Exporter la configuration », « Ne plus synchroniser
+  les extensions sur cet appareil », réglages propres à chaque extension (`openSettings`).
+- **Téléchargements** : dossier, nombre simultané.
+- **Compte** : Mon abonnement, code de l'appareil.
+- **Aide et contact** : formulaire (Problème avec l'appli · Paiement · Un contenu ·
+  Suggestion · Autre), envoyé à `/support` avec le code de l'appareil ; QR code e-mail.
+- **À propos** : version, mentions légales, licences libres.
+
+## 14. Étapes (à enchaîner sans s'arrêter)
+
+| Étape | Contenu | Fini quand |
+|---|---|---|
+| 1 ✅ | Noyau : extensions, accueil, recherche, fiche, lecteur, TV + zapping | fait (afe5ca5) |
+| 2 | Design final (sections 1, 2, 4) : barre d'univers, carrousel, puces, filtres, tri, états vides ; **les 11 univers** branchés sur la récolte (5.1 à 5.6) ; fiche complète (6) | chaque univers affiche ses rangées |
+| 3 | Lecteur complet (7) ; base Room pour favoris / historique / reprise ; Reprendre la lecture | une série se reprend au bon épisode et à la bonne seconde |
+| 4 | Audio : service média unique, mini-lecteur, Musiques, Podcasts, Radio (5.9 à 5.11) | radio en arrière-plan, écran verrouillé |
+| 5 | TV Direct complet (5.7) + EPG (9) + Sports (5.8) | « Maintenant / Ensuite » visible en zappant |
+| 6 | Profils (11), Enfants + PIN (5.6), démarrage + accueil en 3 étapes (3) | un profil enfant ne sort pas sans PIN |
+| 7 | Licence / SebPay / annonces / plantages / mise à jour (12), Paramètres (13), Téléchargements (10) | même comportement que MISSA TV 360 PLUS |
+| 8 | Jeux (5.12), finitions, mesures (`docs/PERF_MESURES.md`) | APK final |
+
+## 15. Objectifs de performance (à mesurer en release)
+- Démarrage à froid < 1,5 s jusqu'à l'accueil affiché (depuis la base).
+- 0 « Skipped frames » visible en défilant l'accueil sur une box 1 Go.
+- Zapping : image de la chaîne suivante en < 2 s quand le flux répond.
+- APK universel < 35 Mo.
+- Mémoire (PSS) < 250 Mo après avoir parcouru tous les univers.
