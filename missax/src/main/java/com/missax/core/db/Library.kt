@@ -11,11 +11,11 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import com.missax.XApp
 import com.missax.core.catalog.XItem
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -112,25 +112,48 @@ object Library {
     /** Au-delà de 92 % : considéré comme vu. */
     const val WATCHED = 0.92f
 
-    private lateinit var db: XDatabase
-    val dao: LibraryDao get() = db.dao()
+    private lateinit var appContext: Context
+    private var db: XDatabase? = null
+    val dao: LibraryDao get() = db!!.dao()
 
-    lateinit var history: StateFlow<List<HistoryEntry>>
-        private set
-    lateinit var favorites: StateFlow<List<FavoriteEntry>>
-        private set
-    lateinit var favoriteKeys: StateFlow<Set<String>>
+    private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
+    private val _favorites = MutableStateFlow<List<FavoriteEntry>>(emptyList())
+    private val _favoriteKeys = MutableStateFlow<Set<String>>(emptySet())
+    val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
+    val favorites: StateFlow<List<FavoriteEntry>> = _favorites.asStateFlow()
+    val favoriteKeys: StateFlow<Set<String>> = _favoriteKeys.asStateFlow()
+    private var watch: Job? = null
+    /** Profil dont la base est ouverte. */
+    var profile = -1
         private set
 
-    fun init(context: Context) {
-        if (::db.isInitialized) return
-        db = Room.databaseBuilder(context.applicationContext, XDatabase::class.java, "missax.db")
+    fun init(context: Context, profileId: Int = 0) {
+        appContext = context.applicationContext
+        open(profileId)
+    }
+
+    /** Chaque profil a sa propre base : favoris, historique, reprise (cahier des charges, 11). */
+    @Synchronized
+    fun open(profileId: Int) {
+        if (profileId == profile && db != null) return
+        watch?.cancel()
+        db?.close()
+        profile = profileId
+        val name = if (profileId == 0) "missax.db" else "missax_p$profileId.db"
+        val base = Room.databaseBuilder(appContext, XDatabase::class.java, name)
             .fallbackToDestructiveMigration(true)
             .build()
-        history = dao.history().stateIn(XApp.scope, SharingStarted.Eagerly, emptyList())
-        favorites = dao.favorites().stateIn(XApp.scope, SharingStarted.Eagerly, emptyList())
-        favoriteKeys = dao.favorites().map { list -> list.map { it.key }.toSet() }
-            .stateIn(XApp.scope, SharingStarted.Eagerly, emptySet())
+        db = base
+        _history.value = emptyList(); _favorites.value = emptyList(); _favoriteKeys.value = emptySet()
+        watch = XApp.scope.launch {
+            launch { base.dao().history().collect { _history.value = it } }
+            launch { base.dao().favorites().collect { list -> _favorites.value = list; _favoriteKeys.value = list.map { it.key }.toSet() } }
+        }
+    }
+
+    /** Base d'un profil supprimé. */
+    fun delete(profileId: Int) {
+        if (profileId != 0) appContext.deleteDatabase("missax_p$profileId.db")
     }
 
     fun keyOf(item: XItem) = item.apiName + "|" + item.url

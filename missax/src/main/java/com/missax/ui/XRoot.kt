@@ -44,17 +44,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.missax.R
+import com.missax.core.Prefs
+import com.missax.core.Profiles
 import com.missax.core.player.XPlayer
 import com.missax.core.universe.XUniverse
 
 @Composable
 fun XRoot() {
     val activity = LocalContext.current as Activity
+    var onboarded by remember { mutableStateOf(Prefs.getBoolean("onboarded")) }
     XTheme {
         BackHandler {
             val leaving = Nav.current
             if (!Nav.back()) activity.finish()
             else if (leaving is Screen.Player) XPlayer.stop()
+        }
+        if (!onboarded) {
+            Onboarding { Prefs.putBoolean("onboarded", true); onboarded = true }
+            return@XTheme
+        }
+        if (Profiles.choosing) {
+            ProfileChooser()
+            Nav.pinRequest?.let { PinRequestDialog(it) }
+            return@XTheme
         }
         Box(Modifier.fillMaxSize().background(XColors.Background)) {
             when (val screen = Nav.current) {
@@ -66,6 +78,7 @@ fun XRoot() {
                 Screen.NowPlaying -> NowPlayingScreen()
             }
         }
+        Nav.pinRequest?.let { PinRequestDialog(it) }
         if (Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
     }
 }
@@ -128,12 +141,12 @@ private fun TopBar(modifier: Modifier) {
             contentPadding = PaddingValues(end = 24.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(XUniverse.entries.toList(), key = { it.id }) { u ->
+            items(if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList(), key = { it.id }) { u ->
                 val on = Nav.page == Page.UNIVERSE && Nav.universe == u
                 Pill(stringResource(u.shortTitle), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
             }
             item { Box(Modifier.padding(horizontal = 4.dp)) }
-            items(listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)) { p ->
+            items(if (Profiles.kidsMode) listOf(Page.PROFILE, Page.SETTINGS) else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)) { p ->
                 Pill(pageIcon(p) + "  " + stringResource(pageTitle(p)), Nav.page == p, if (Nav.page == p) Modifier.focusRequester(selected) else Modifier) { Nav.go(p) }
             }
         }
@@ -173,6 +186,11 @@ private fun BottomBar(modifier: Modifier, onUniverses: () -> Unit) {
         modifier.fillMaxWidth().background(XColors.Surface).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
+        if (Profiles.kidsMode) {
+            BottomItem(XUniverse.KIDS.icon, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
+            BottomItem(pageIcon(Page.PROFILE), stringResource(R.string.nav_profile), Nav.page != Page.UNIVERSE) { Nav.go(Page.PROFILE) }
+            return@Row
+        }
         BottomItem("⌂", stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) {
             Nav.go(XUniverse.HOME)
         }

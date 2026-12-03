@@ -1,5 +1,7 @@
 package com.missax.ui
 
+import com.missax.core.Profiles
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +31,7 @@ enum class Page { UNIVERSE, SEARCH, DOWNLOADS, SETTINGS, PROFILE }
 
 object Nav {
     val stack = mutableStateListOf<Screen>(Screen.Main)
-    var universe by mutableStateOf(XUniverse.HOME)
+    var universe by mutableStateOf(if (Profiles.kidsMode) XUniverse.KIDS else XUniverse.HOME)
     var page by mutableStateOf(Page.UNIVERSE)
     /** Texte à chercher en ouvrant la page Rechercher (« Rechercher dans d'autres extensions »). */
     var searchQuery by mutableStateOf<String?>(null)
@@ -46,15 +48,46 @@ object Nav {
 
     fun openTile(tile: Tile) = open(Screen.Detail(tile.item, tile.sources))
 
+    /** Code demandé avant une action (contrôle parental, profil protégé). */
+    data class PinRequest(val title: Int, val pin: String, val onOk: () -> Unit)
+    var pinRequest by mutableStateOf<PinRequest?>(null)
+
+    /** Profil Enfant : [onOk] seulement après le PIN parental. */
+    fun parental(onOk: () -> Unit) {
+        val pin = Profiles.parentalPin
+        if (pin == null) onOk() else pinRequest = PinRequest(com.missax.R.string.pin_parental, pin, onOk)
+    }
+
+    /** Sortir du profil Enfant : PIN parental puis « Qui regarde ? ». */
+    fun leaveKids() = parental { Profiles.choosing = true }
+
     fun go(u: XUniverse) {
+        if (Profiles.kidsMode && u != XUniverse.KIDS) return leaveKids()
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         universe = u
         page = Page.UNIVERSE
     }
 
     fun go(p: Page) {
+        if (Profiles.kidsMode) when (p) {
+            Page.SETTINGS -> return parental { goPage(p) }
+            Page.SEARCH, Page.DOWNLOADS -> return leaveKids()
+            else -> Unit
+        }
+        goPage(p)
+    }
+
+    private fun goPage(p: Page) {
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         page = p
+    }
+
+    /** Après un changement de profil : Accueil, ou l'univers Enfants. */
+    fun reset() {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        universe = if (Profiles.kidsMode) XUniverse.KIDS else XUniverse.HOME
+        page = Page.UNIVERSE
+        askQuit = false
     }
 
     fun search(text: String) {
@@ -71,8 +104,10 @@ object Nav {
             stack.removeAt(stack.lastIndex)
             return true
         }
-        if (page != Page.UNIVERSE || universe != XUniverse.HOME) {
-            go(XUniverse.HOME)
+        val root = if (Profiles.kidsMode) XUniverse.KIDS else XUniverse.HOME
+        if (page != Page.UNIVERSE || universe != root) {
+            goPage(Page.UNIVERSE)
+            universe = root
             return true
         }
         if (!askQuit) {

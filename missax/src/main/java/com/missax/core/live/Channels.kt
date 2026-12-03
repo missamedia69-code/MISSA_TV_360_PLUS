@@ -13,7 +13,10 @@ object Channels {
     private const val LAST = "tv_last"
     private const val HEALTH = "tv_health"
 
-    private fun load(key: String) = Prefs.getString(key)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    /** Favoris, récentes et dernière chaîne sont propres au profil ; l'état des flux est commun. */
+    private fun load(key: String) = Prefs.getString(if (key == HEALTH) key else com.missax.core.Profiles.key(key))
+        ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    private fun put(key: String, v: String) = Prefs.putString(com.missax.core.Profiles.key(key), v)
 
     val favorites = mutableStateOf<Set<String>>(emptySet())
     val recent = mutableStateOf<List<String>>(emptyList())
@@ -28,7 +31,7 @@ object Channels {
         loaded = true
         favorites.value = load(FAV).toSet()
         recent.value = load(RECENT)
-        last.value = Prefs.getString(LAST)
+        last.value = load(LAST).firstOrNull()
         load(HEALTH).forEach { line ->
             val parts = line.split('\t')
             if (parts.size == 3) health[parts[0]] = (parts[1].toIntOrNull() ?: 0) to (parts[2].toIntOrNull() ?: 0)
@@ -36,20 +39,26 @@ object Channels {
         unreliable.value = computeUnreliable()
     }
 
+    /** Changement de profil : favoris et récentes du nouveau profil. */
+    fun reload() {
+        loaded = false
+        ensure()
+    }
+
     fun isFavorite(ch: Channel) = ch.url in favorites.value
 
     fun toggleFavorite(ch: Channel) {
         ensure()
         favorites.value = if (ch.url in favorites.value) favorites.value - ch.url else favorites.value + ch.url
-        Prefs.putString(FAV, favorites.value.joinToString("\n"))
+        put(FAV, favorites.value.joinToString("\n"))
     }
 
     fun watched(ch: Channel) {
         ensure()
         recent.value = (listOf(ch.url) + recent.value.filter { it != ch.url }).take(40)
         last.value = ch.url
-        Prefs.putString(RECENT, recent.value.joinToString("\n"))
-        Prefs.putString(LAST, ch.url)
+        put(RECENT, recent.value.joinToString("\n"))
+        put(LAST, ch.url)
     }
 
     fun result(ch: Channel, ok: Boolean) {

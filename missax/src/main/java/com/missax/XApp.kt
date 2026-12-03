@@ -35,7 +35,8 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         insecureApp.baseClient = buildDefaultClient(this, ignoreSSL = true)
 
         com.missax.core.Prefs.init(this)
-        com.missax.core.db.Library.init(this)
+        com.missax.core.Profiles.init()
+        com.missax.core.db.Library.init(this, com.missax.core.Profiles.current.id)
 
         Thread.setDefaultUncaughtExceptionHandler(CrashLog(this, Thread.getDefaultUncaughtExceptionHandler()))
 

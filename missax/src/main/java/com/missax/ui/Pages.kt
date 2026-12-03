@@ -102,7 +102,3 @@ fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-@Composable
-fun ProfilePage() = ComingSoon(stringResource(R.string.nav_profile)) {
-    Box { XButton(stringResource(R.string.nav_settings)) { Nav.go(Page.SETTINGS) } }
-}
