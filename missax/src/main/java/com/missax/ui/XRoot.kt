@@ -1,14 +1,49 @@
 package com.missax.ui
 
 import android.app.Activity
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.missax.R
 import com.missax.core.player.XPlayer
+import com.missax.core.universe.XUniverse
 
 @Composable
 fun XRoot() {
@@ -21,9 +56,167 @@ fun XRoot() {
         }
         Box(Modifier.fillMaxSize().background(XColors.Background)) {
             when (val screen = Nav.current) {
-                Screen.Home -> HomeScreen()
-                is Screen.Detail -> DetailScreen(screen.item)
+                Screen.Main -> MainScreen()
+                is Screen.Detail -> DetailScreen(screen.item, screen.sources)
+                is Screen.Grid -> GridScreen(screen.universe, screen.rowId)
                 is Screen.Player -> PlayerScreen(screen.zap)
+            }
+        }
+        if (Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
+    }
+}
+
+/** Barre d'univers en haut (TV, tablette) ou barre du bas + « Univers » (téléphone). */
+@Composable
+private fun MainScreen() {
+    val context = LocalContext.current
+    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val wide = tv || LocalConfiguration.current.screenWidthDp >= 600
+    var sheet by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        if (wide) TopBar(Modifier.statusBarsPadding())
+        else PhoneHeader(Modifier.statusBarsPadding())
+        Box(Modifier.weight(1f).fillMaxWidth()) { PageContent() }
+        if (!wide) BottomBar(Modifier.navigationBarsPadding()) { sheet = true }
+    }
+    if (sheet) UniverseSheet { sheet = false }
+}
+
+@Composable
+private fun PageContent() {
+    when (Nav.page) {
+        Page.UNIVERSE -> when (val u = Nav.universe) {
+            XUniverse.LIVE -> LiveScreen()
+            XUniverse.GAMES -> ComingSoon(stringResource(u.title))
+            else -> key(u) { UniverseScreen(u) } // une position de défilement par univers
+        }
+        Page.SEARCH -> SearchScreen()
+        Page.DOWNLOADS -> ComingSoon(stringResource(R.string.nav_downloads))
+        Page.SETTINGS -> SettingsPage()
+        Page.PROFILE -> ProfilePage()
+    }
+}
+
+@Composable
+fun Logo(modifier: Modifier = Modifier, size: Int = 22) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = Color.White)) { append("MISSA ") }
+            withStyle(SpanStyle(color = XColors.Accent)) { append("X") }
+        },
+        fontSize = size.sp, fontWeight = FontWeight.Black, modifier = modifier,
+    )
+}
+
+@Composable
+private fun TopBar(modifier: Modifier) {
+    Row(modifier.fillMaxWidth().padding(start = 24.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo(Modifier.padding(end = 16.dp))
+        LazyRow(
+            contentPadding = PaddingValues(end = 24.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(XUniverse.entries.toList(), key = { it.id }) { u ->
+                Pill(stringResource(u.shortTitle), Nav.page == Page.UNIVERSE && Nav.universe == u) { Nav.go(u) }
+            }
+            item { Box(Modifier.padding(horizontal = 4.dp)) }
+            items(listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)) { p ->
+                Pill(pageIcon(p) + "  " + stringResource(pageTitle(p)), Nav.page == p) { Nav.go(p) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneHeader(modifier: Modifier) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo()
+        Text(
+            if (Nav.page == Page.UNIVERSE) stringResource(Nav.universe.shortTitle) else stringResource(pageTitle(Nav.page)),
+            color = XColors.TextDim, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+}
+
+private fun pageTitle(p: Page) = when (p) {
+    Page.SEARCH -> R.string.nav_search
+    Page.DOWNLOADS -> R.string.nav_downloads
+    Page.SETTINGS -> R.string.nav_settings
+    Page.PROFILE -> R.string.nav_profile
+    Page.UNIVERSE -> R.string.nav_universes
+}
+
+private fun pageIcon(p: Page) = when (p) {
+    Page.SEARCH -> "🔍"
+    Page.DOWNLOADS -> "⬇"
+    Page.SETTINGS -> "⚙"
+    Page.PROFILE -> "👤"
+    Page.UNIVERSE -> "▦"
+}
+
+@Composable
+private fun BottomBar(modifier: Modifier, onUniverses: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().background(XColors.Surface).padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        BottomItem("⌂", stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) {
+            Nav.go(XUniverse.HOME)
+        }
+        BottomItem("▦", stringResource(R.string.nav_universes), Nav.page == Page.UNIVERSE && Nav.universe != XUniverse.HOME, onUniverses)
+        BottomItem(pageIcon(Page.SEARCH), stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
+        BottomItem(pageIcon(Page.DOWNLOADS), stringResource(R.string.nav_downloads), Nav.page == Page.DOWNLOADS) { Nav.go(Page.DOWNLOADS) }
+        BottomItem(pageIcon(Page.PROFILE), stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) {
+            Nav.go(Page.PROFILE)
+        }
+    }
+}
+
+@Composable
+private fun BottomItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(icon, fontSize = 18.sp, color = if (selected) XColors.Accent else XColors.TextDim)
+        Text(label, fontSize = 11.sp, color = if (selected) XColors.Accent else XColors.TextDim, maxLines = 1)
+    }
+}
+
+@Composable
+private fun UniverseSheet(onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 620.dp)
+                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(16.dp),
+        ) {
+            Text(stringResource(R.string.nav_universes), color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 12.dp))
+            LazyVerticalGrid(
+                GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(XUniverse.content, key = { it.id }) { u ->
+                    UniverseCard(u) { onClose(); Nav.go(u) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuitDialog(onQuit: () -> Unit, onStay: () -> Unit) {
+    Dialog(onDismissRequest = onStay) {
+        Column(
+            Modifier.background(XColors.Surface, RoundedCornerShape(16.dp)).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text(stringResource(R.string.quit_title), color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                XButton(stringResource(R.string.cancel), primary = false, onClick = onStay)
+                XButton(stringResource(R.string.quit_yes), onClick = onQuit)
             }
         }
     }

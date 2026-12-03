@@ -50,6 +50,22 @@ object Links {
     /** Arrête la recherche de liens en cours (le lecteur se ferme). */
     fun cancel() { job?.cancel(); job = null }
 
+    /** Vidéo YouTube (Docs & Live, Enfants, bandes-annonces). */
+    fun playYouTube(context: android.content.Context, videoId: String, title: String) {
+        cancel()
+        XPlayer.loading(title)
+        job = XApp.scope.launch {
+            val maxHeight = if (com.missax.core.Prefs.lightDevice) 720 else 1080
+            val s = com.missax.core.youtube.YouTube.streams(videoId, maxHeight)
+            val sources = buildList {
+                s?.hls?.let { add(XSource(it, "YouTube · direct", kind = XSource.Kind.HLS)) }
+                if (s?.video != null && s.audio != null) add(XSource(s.video, "YouTube · ${s.height}p", s.height, XSource.Kind.PROGRESSIVE, audioUrl = s.audio))
+                s?.muxed?.let { add(XSource(it, "YouTube", kind = XSource.Kind.PROGRESSIVE)) }
+            }
+            withContext(Dispatchers.Main) { XPlayer.play(context, s?.title?.ifBlank { null } ?: title, sources) }
+        }
+    }
+
     fun loadAndPlay(
         context: android.content.Context,
         api: MainAPI,

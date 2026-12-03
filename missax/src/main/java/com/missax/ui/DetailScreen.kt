@@ -1,5 +1,8 @@
 package com.missax.ui
 
+import android.content.Intent
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,48 +14,59 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
-import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Episode
-import com.lagradost.cloudstream3.LiveStreamLoadResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
-import com.lagradost.cloudstream3.MovieLoadResponse
+import com.lagradost.cloudstream3.ShowStatus
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.missax.R
+import com.missax.core.Prefs
+import com.missax.core.catalog.Details
 import com.missax.core.catalog.XItem
 import com.missax.core.player.Links
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import com.missax.core.universe.MediaUniverseClassifier
+import com.missax.core.universe.Tile
+import com.missax.core.universe.Universes
+import com.missax.core.youtube.YouTube
+import kotlinx.coroutines.launch
 
 private sealed interface DetailState {
     data object Loading : DetailState
@@ -60,32 +74,61 @@ private sealed interface DetailState {
     data class Ready(val api: MainAPI, val data: LoadResponse) : DetailState
 }
 
-@Composable
-fun DetailScreen(item: XItem) {
-    var state by remember(item) { mutableStateOf<DetailState>(DetailState.Loading) }
-    val context = LocalContext.current.applicationContext
+/** Source préférée d'un titre (5.3 : reprise automatiquement la fois suivante). */
+private fun prefKey(item: XItem) = "src_" + MediaUniverseClassifier.normalizeTitleKey(item.name, "series")
 
-    LaunchedEffect(item) {
-        val api = APIHolder.getApiFromNameNull(item.apiName)
-        val data = api?.let {
-            withContext(Dispatchers.IO) {
-                withTimeoutOrNull(30_000) { runCatching { it.load(item.url) }.getOrNull() }
-            }
-        }
+/** Fiche d'un contenu (cahier des charges, section 6). */
+@Composable
+fun DetailScreen(item: XItem, sources: List<XItem>) {
+    if (item.isYouTube) return YouTubeDetail(item)
+    val ordered = remember(item, sources) {
+        val all = (sources.ifEmpty { listOf(item) }).distinctBy { it.apiName }
+        val pref = Prefs.getString(prefKey(item))
+        all.sortedByDescending { it.apiName == pref }
+    }
+    var current by remember(ordered) { mutableStateOf(ordered.first()) }
+    var state by remember(current) { mutableStateOf<DetailState>(DetailState.Loading) }
+    var choosing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(current) {
+        val api = Details.api(current)
+        val data = Details.load(current)
         state = if (api != null && data != null) DetailState.Ready(api, data) else DetailState.Failed
     }
 
-    fun play(api: MainAPI, dataUrl: String, title: String) {
-        Links.loadAndPlay(context, api, dataUrl, title)
-        Nav.open(Screen.Player())
+    Box(Modifier.fillMaxSize()) {
+        when (val s = state) {
+            DetailState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = XColors.Accent)
+            }
+            DetailState.Failed -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                EmptyState(stringResource(R.string.load_failed), null)
+                if (ordered.size > 1) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    XButton(stringResource(R.string.choose_source, item.name)) { choosing = true }
+                }
+            }
+            is DetailState.Ready -> DetailContent(s.api, s.data, current, ordered.size) { choosing = true }
+        }
     }
 
-    when (val s = state) {
-        DetailState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+    if (choosing) {
+        Dialog(onDismissRequest = { choosing = false }) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                    .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
+            ) {
+                Text(stringResource(R.string.choose_source, item.name), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                LazyColumn(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ordered, key = { it.apiName }) { src ->
+                        Pill(src.apiName, src.apiName == current.apiName, Modifier.fillMaxWidth()) {
+                            Prefs.putString(prefKey(item), src.apiName)
+                            current = src
+                            choosing = false
+                        }
+                    }
+                }
+            }
         }
-        DetailState.Failed -> Message(stringResource(R.string.load_failed))
-        is DetailState.Ready -> DetailContent(s.api, s.data, item) { dataUrl, title -> play(s.api, dataUrl, title) }
     }
 }
 
@@ -94,8 +137,13 @@ private fun DetailContent(
     api: MainAPI,
     data: LoadResponse,
     item: XItem,
-    onPlay: (dataUrl: String, title: String) -> Unit,
+    sourceCount: Int,
+    onChooseSource: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+
     val episodes: List<Episode> = remember(data) {
         when (data) {
             is TvSeriesLoadResponse -> data.episodes
@@ -103,123 +151,228 @@ private fun DetailContent(
             else -> emptyList()
         }
     }
-    // « Lecture » : le tout premier épisode, même si l'extension les donne dans le désordre.
-    val firstEpisode = remember(episodes) { episodes.minWithOrNull(compareBy({ it.season ?: 1 }, { it.episode ?: 0 })) }
-    val seasons = remember(episodes) { episodes.groupBy { it.season ?: 1 }.toSortedMap() }
+    val seasons = remember(episodes) {
+        episodes.groupBy { it.season ?: 1 }.toSortedMap()
+            .mapValues { (_, list) -> list.sortedBy { it.episode ?: Int.MAX_VALUE } }
+    }
     var season by remember(seasons) { mutableStateOf(seasons.keys.firstOrNull() ?: 1) }
+    val first = remember(data) { Play.firstData(data) }
+
+    fun play(dataUrl: String, title: String) {
+        Prefs.putString(prefKey(item), item.apiName)
+        Links.loadAndPlay(context.applicationContext, api, dataUrl, title)
+        Nav.open(Screen.Player())
+    }
+
+    fun trailer() = scope.launch {
+        val id = data.trailers.firstNotNullOfOrNull { YouTube.videoId(it.extractorUrl) }
+            ?: YouTube.search("${data.name} ${data.year ?: ""} bande annonce", max = 1).firstOrNull()?.id
+        if (id == null) Toast.makeText(context, R.string.trailer_none, Toast.LENGTH_SHORT).show()
+        else {
+            Links.playYouTube(context.applicationContext, id, data.name + " · " + context.getString(R.string.trailer))
+            Nav.open(Screen.Player())
+        }
+    }
+
+    fun share() {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "${data.name}\n${data.url}")
+        runCatching { context.startActivity(Intent.createChooser(send, data.name)) }
+    }
+
+    // Titres similaires : ceux de l'extension, sinon ceux de la même catégorie (MissaSimilar).
+    val universes by Universes.state.collectAsState()
+    val similar: List<XItem> = remember(data, universes) {
+        data.recommendations?.takeIf { it.isNotEmpty() }?.map { XItem.from(it) }
+            ?: similarFromUniverses(item, universes.values.flatMap { it.tiles })
+    }
 
     Box(Modifier.fillMaxSize()) {
         val backdrop = data.backgroundPosterUrl ?: data.posterUrl ?: item.poster
         if (backdrop != null) {
             AsyncImage(
-                backdrop, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().alpha(0.18f),
+                posterRequest(backdrop, data.posterHeaders ?: item.posterHeaders), null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(24.dp) else Modifier)
+                    .alpha(0.22f),
             )
         }
         LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(24.dp)) {
-            item {
+            item(key = "head") {
                 Row {
-                    AsyncImage(
-                        data.posterUrl ?: item.poster, data.name, contentScale = ContentScale.Crop,
-                        modifier = Modifier.width(170.dp).aspectRatio(2f / 3f).background(XColors.Surface),
-                    )
-                    Spacer(Modifier.width(24.dp))
+                    if (wide) {
+                        AsyncImage(
+                            posterRequest(data.posterUrl ?: item.poster ?: "", data.posterHeaders ?: item.posterHeaders),
+                            data.name, contentScale = ContentScale.Crop,
+                            modifier = Modifier.width(190.dp).aspectRatio(2f / 3f)
+                                .clip(RoundedCornerShape(10.dp)).background(XColors.Surface),
+                        )
+                        Spacer(Modifier.width(28.dp))
+                    }
                     Column(Modifier.fillMaxWidth()) {
-                        Text(data.name, color = XColors.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text(data.name, color = XColors.Text, fontSize = if (wide) 30.sp else 24.sp, fontWeight = FontWeight.Bold)
+                        val status = (data as? TvSeriesLoadResponse)?.showStatus ?: (data as? AnimeLoadResponse)?.showStatus
                         val meta = listOfNotNull(
                             data.year?.toString(),
-                            data.duration?.let { "$it min" },
-                            data.tags?.take(4)?.joinToString(" · "),
-                            api.name,
+                            data.duration?.let { stringResource(R.string.minutes, it) },
+                            data.score?.toDouble(10)?.takeIf { it > 0 }?.let { "★ " + "%.1f".format(it) },
+                            when (status) {
+                                ShowStatus.Ongoing -> stringResource(R.string.status_ongoing)
+                                ShowStatus.Completed -> stringResource(R.string.status_completed)
+                                else -> null
+                            },
+                            data.tags?.take(4)?.joinToString(" · ")?.ifBlank { null },
                         ).joinToString("   ")
                         Text(meta, color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
                         data.plot?.let {
                             Text(it, color = XColors.Text, fontSize = 15.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.height(16.dp))
-                        val playData = when (data) {
-                            is MovieLoadResponse -> data.dataUrl
-                            is LiveStreamLoadResponse -> data.dataUrl
-                            else -> firstEpisode?.data
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (first != null) item {
+                                // La télécommande arrive directement sur « Regarder ».
+                                val playFocus = remember { FocusRequester() }
+                                LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
+                                XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.focusRequester(playFocus)) {
+                                    play(first.first, first.second)
+                                }
+                            }
+                            if (sourceCount > 1) item {
+                                XButton(stringResource(R.string.source_label, item.apiName) + "  ▾", primary = false, onClick = onChooseSource)
+                            }
+                            item { XButton(stringResource(R.string.trailer), primary = false) { trailer() } }
+                            item { XButton(stringResource(R.string.share), primary = false) { share() } }
+                            item { XButton(stringResource(R.string.search_elsewhere), primary = false) { Nav.search(data.name) } }
                         }
-                        if (playData != null) {
-                            // La télécommande arrive directement sur « Lecture ».
-                            val playFocus = remember { FocusRequester() }
-                            LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
-                            Pill("▶  " + stringResource(R.string.play), true, Modifier.focusRequester(playFocus)) {
-                                val first = firstEpisode
-                                onPlay(playData, if (first != null) episodeTitle(data.name, first) else data.name)
+                    }
+                }
+            }
+            data.actors?.takeIf { it.isNotEmpty() }?.let { actors ->
+                item(key = "cast") {
+                    Section(stringResource(R.string.cast))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(actors.take(30)) { a ->
+                            Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(72.dp).clip(CircleShape).background(XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
+                                    if (a.actor.image != null) AsyncImage(a.actor.image, a.actor.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    else Text(a.actor.name.take(1), color = XColors.TextDim, fontSize = 24.sp)
+                                }
+                                Text(a.actor.name, color = XColors.Text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 4.dp))
+                                (a.roleString ?: a.voiceActor?.name)?.let {
+                                    Text(it, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
                 }
             }
             if (episodes.isNotEmpty()) {
-                if (seasons.size > 1) item {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(top = 24.dp),
-                    ) {
-                        items(seasons.keys.toList()) { n ->
-                            Pill(stringResource(R.string.season, n), n == season) { season = n }
-                        }
+                if (seasons.size > 1) item(key = "seasons") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 24.dp)) {
+                        items(seasons.keys.toList()) { n -> Pill(stringResource(R.string.season, n), n == season) { season = n } }
                     }
                 }
-                item {
-                    Text(
-                        stringResource(R.string.episodes), color = XColors.Text, fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-                    )
-                }
-                items(seasons[season].orEmpty(), key = { it.data }) { ep ->
-                    EpisodeItem(ep) { onPlay(ep.data, episodeTitle(data.name, ep)) }
+                item(key = "eps") { Section(stringResource(R.string.episodes) + " (" + seasons[season].orEmpty().size + ")") }
+                items(seasons[season].orEmpty(), key = { "ep_" + it.data }) { ep ->
+                    EpisodeItem(ep) { play(ep.data, episodeTitle(data.name, ep)) }
                 }
             }
-            data.recommendations?.takeIf { it.isNotEmpty() }?.let { recs ->
-                item {
-                    Text(
-                        stringResource(R.string.recommendations), color = XColors.Text, fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(recs.map { XItem.from(it) }, key = { it.url }) { rec ->
-                            PosterCard(rec, false) { Nav.open(Screen.Detail(rec)) }
-                        }
-                    }
+            if (similar.isNotEmpty()) item(key = "similar") {
+                Section(stringResource(R.string.similar))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                    items(similar, key = { it.apiName + it.url }) { rec -> PosterCard(rec, false) { Play.open(context, rec) } }
                 }
             }
         }
     }
 }
 
-private fun episodeTitle(show: String, ep: Episode): String {
-    val number = listOfNotNull(ep.season?.let { "S$it" }, ep.episode?.let { "E$it" }).joinToString("")
-    return listOf(show, number, ep.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+@Composable
+private fun Section(text: String) = Text(
+    text, color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+    modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+)
+
+private fun similarFromUniverses(item: XItem, tiles: List<Tile>): List<XItem> {
+    val mine = tiles.firstOrNull { t -> t.sources.any { it.url == item.url && it.apiName == item.apiName } } ?: return emptyList()
+    val cats = mine.categories.toSet()
+    return tiles.asSequence()
+        .filter { it.key != mine.key && it.categories.any { c -> c in cats } }
+        .distinctBy { it.key }
+        .sortedByDescending { t -> t.categories.count { it in cats } }
+        .take(20).map { it.item }.toList()
 }
 
 @Composable
 private fun EpisodeItem(ep: Episode, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(10.dp)
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .focusCard(shape, onClick = onClick)
-            .background(XColors.Surface, shape)
-            .padding(12.dp),
+            .background(XColors.Surface, shape).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            ep.episode?.toString() ?: "•", color = XColors.Accent, fontSize = 18.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.width(44.dp),
-        )
-        Column {
+        Box(Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
+            if (ep.posterUrl != null) AsyncImage(ep.posterUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Text(ep.episode?.toString() ?: "•", color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            val number = ep.episode?.let { stringResource(R.string.episode_n, it) }
             Text(
-                ep.name ?: stringResource(R.string.episode_n, ep.episode ?: 0),
-                color = XColors.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                listOfNotNull(number, ep.name?.takeIf { it != number }).joinToString(" · "),
+                color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            ep.runTime?.takeIf { it > 0 }?.let {
+                Text(stringResource(R.string.minutes, it), color = XColors.TextDim, fontSize = 12.sp)
+            }
             ep.description?.let {
                 Text(it, color = XColors.TextDim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Fiche courte d'une vidéo YouTube (Docs & Live, Enfants). */
+@Composable
+private fun YouTubeDetail(item: XItem) {
+    val context = LocalContext.current
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    Box(Modifier.fillMaxSize()) {
+        item.poster?.let {
+            AsyncImage(
+                it, null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(24.dp) else Modifier).alpha(0.22f),
+            )
+        }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+            Row {
+                AsyncImage(
+                    item.poster, item.name, contentScale = ContentScale.Crop,
+                    modifier = Modifier.width(if (wide) 360.dp else 160.dp).aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(10.dp)).background(XColors.Surface),
+                )
+                Spacer(Modifier.width(24.dp))
+                Column {
+                    Text(item.name, color = XColors.Text, fontSize = if (wide) 26.sp else 20.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val meta = listOfNotNull(
+                        item.subtitle,
+                        item.minutes?.let { stringResource(R.string.minutes, it) },
+                        if (item.live) stringResource(R.string.badge_live) else null,
+                        "YouTube",
+                    ).joinToString("   ")
+                    Text(meta, color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+                    val playFocus = remember { FocusRequester() }
+                    LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        XButton(
+                            "▶  " + stringResource(if (item.live) R.string.watch_live else R.string.watch),
+                            modifier = Modifier.focusRequester(playFocus),
+                        ) { Play.youtube(context, item) }
+                        XButton(stringResource(R.string.search_elsewhere), primary = false) { Nav.search(item.name) }
+                    }
+                }
             }
         }
     }

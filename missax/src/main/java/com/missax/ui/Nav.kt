@@ -6,20 +6,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.missax.core.catalog.XItem
 import com.missax.core.live.Channel
+import com.missax.core.universe.Tile
+import com.missax.core.universe.XUniverse
 
 /** Écrans de l'application (une seule activité, pile d'écrans en mémoire). */
 sealed interface Screen {
-    data object Home : Screen
-    data class Detail(val item: XItem) : Screen
+    /** Écran principal : l'univers [Nav.universe] ou une page de la barre ([Nav.page]). */
+    data object Main : Screen
+    data class Detail(val item: XItem, val sources: List<XItem> = listOf(item)) : Screen
+    /** Grille « Voir tout » d'une rangée. */
+    data class Grid(val universe: XUniverse, val rowId: String) : Screen
     /** [zap] : liste des chaînes pour le zapping (null pour un film ou un épisode). */
     data class Player(val zap: List<Channel>? = null) : Screen
 }
 
-enum class Tab { HOME, MOVIES, SERIES, LIVE, SEARCH }
+/** Pages de la barre en plus des univers. */
+enum class Page { UNIVERSE, SEARCH, DOWNLOADS, SETTINGS, PROFILE }
 
 object Nav {
-    val stack = mutableStateListOf<Screen>(Screen.Home)
-    var tab by mutableStateOf(Tab.HOME)
+    val stack = mutableStateListOf<Screen>(Screen.Main)
+    var universe by mutableStateOf(XUniverse.HOME)
+    var page by mutableStateOf(Page.UNIVERSE)
+    /** Texte à chercher en ouvrant la page Rechercher (« Rechercher dans d'autres extensions »). */
+    var searchQuery by mutableStateOf<String?>(null)
+    /** Demande de confirmation « Quitter MISSA X TV ? ». */
+    var askQuit by mutableStateOf(false)
 
     val current: Screen get() = stack.last()
 
@@ -29,13 +40,41 @@ object Nav {
         stack.add(screen)
     }
 
-    /** Faux s'il n'y a plus d'écran à fermer (l'activité se ferme). */
+    fun openTile(tile: Tile) = open(Screen.Detail(tile.item, tile.sources))
+
+    fun go(u: XUniverse) {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        universe = u
+        page = Page.UNIVERSE
+    }
+
+    fun go(p: Page) {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        page = p
+    }
+
+    fun search(text: String) {
+        searchQuery = text
+        go(Page.SEARCH)
+    }
+
+    /**
+     * Retour : remonte d'un écran ; depuis un univers ou une page, revient à l'Accueil ;
+     * depuis l'Accueil, demande s'il faut quitter. Faux = quitter l'application.
+     */
     fun back(): Boolean {
-        if (stack.size <= 1) {
-            if (tab != Tab.HOME) { tab = Tab.HOME; return true }
-            return false
+        if (stack.size > 1) {
+            stack.removeAt(stack.lastIndex)
+            return true
         }
-        stack.removeAt(stack.lastIndex)
-        return true
+        if (page != Page.UNIVERSE || universe != XUniverse.HOME) {
+            go(XUniverse.HOME)
+            return true
+        }
+        if (!askQuit) {
+            askQuit = true
+            return true
+        }
+        return false
     }
 }

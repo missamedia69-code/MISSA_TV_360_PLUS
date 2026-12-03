@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="universe_card_documentaries_sub">Docs, reports &amp; live streams</string>
+    <string name="universe_card_films_sub">Cinema, mangas &amp; anime</string>
+    <string name="universe_card_games_sub">Neo Geo arcade</string>
+    <string name="universe_card_kids_sub">Youth &amp; family</string>
+    <string name="universe_card_live_tv_sub">Live channels</string>
+    <string name="universe_card_music_sub">Tracks, albums &amp; mixes</string>
+    <string name="universe_card_podcasts_sub">Shows &amp; episodes</string>
+    <string name="universe_card_radio_sub">Direct listening</string>
+    <string name="universe_card_series_sub">Seasons &amp; episodes</string>
+    <string name="universe_card_shorts_sub">Short formats ≤ 40 min</string>
+    <string name="universe_card_sports_sub">Matches &amp; events</string>
+    <string name="universe_documentaries_title">Documentaries &amp; Live</string>
+    <string name="universe_documentaries_title_short">Docs &amp; Live</string>
+    <string name="universe_films_title">Movies &amp; Mangas</string>
+    <string name="universe_films_title_short">Movies</string>
+    <string name="universe_games_title">Games</string>
+    <string name="universe_games_title_short">Games</string>
+    <string name="universe_home_title">Home</string>
+    <string name="universe_kids_title">Kids</string>
+    <string name="universe_live_tv_title">Live TV</string>
+    <string name="universe_music_title">Music</string>
+    <string name="universe_podcasts_title">Podcasts</string>
+    <string name="universe_radio_title">Radio</string>
+    <string name="universe_resume_listening_title">Continue listening</string>
+    <string name="universe_resume_watching_title">Continue watching</string>
+    <string name="universe_series_title">Series</string>
+    <string name="universe_shortcuts_title">Explore universes</string>
+    <string name="universe_shorts_title">Shorts</string>
+    <string name="universe_sports_title">Live Sports</string>
+</resources>

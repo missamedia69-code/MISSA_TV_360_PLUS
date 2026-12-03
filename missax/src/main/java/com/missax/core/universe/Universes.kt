@@ -1,0 +1,235 @@
+package com.missax.core.universe
+
+import androidx.annotation.StringRes
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.TvType
+import com.missax.R
+import com.missax.XApp
+import com.missax.core.catalog.Catalog
+import com.missax.core.catalog.XItem
+import com.missax.core.catalog.XRow
+import com.missax.core.plugins.Extensions
+import com.missax.core.youtube.YouTubeCatalog
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+
+/** Les univers, dans l'ordre de la barre (cahier des charges, section 2). */
+enum class XUniverse(
+    val id: String,
+    @StringRes val title: Int,
+    @StringRes val shortTitle: Int,
+    @StringRes val subtitle: Int,
+    val icon: String,
+) {
+    HOME("home", R.string.universe_home_title, R.string.universe_home_title, R.string.universe_shortcuts_title, "⌂"),
+    FILMS("films", R.string.universe_films_title, R.string.universe_films_title_short, R.string.universe_card_films_sub, "🎬"),
+    SERIES("series", R.string.universe_series_title, R.string.universe_series_title, R.string.universe_card_series_sub, "📺"),
+    DOCS("documentaries", R.string.universe_documentaries_title_short, R.string.universe_documentaries_title_short, R.string.universe_card_documentaries_sub, "🌍"),
+    SHORTS("shorts", R.string.universe_shorts_title, R.string.universe_shorts_title, R.string.universe_card_shorts_sub, "⏱"),
+    KIDS("kids", R.string.universe_kids_title, R.string.universe_kids_title, R.string.universe_card_kids_sub, "🧸"),
+    LIVE("live_tv", R.string.universe_live_tv_title, R.string.universe_live_tv_title, R.string.universe_card_live_tv_sub, "📡"),
+    SPORTS("sports", R.string.universe_sports_title, R.string.universe_sports_title, R.string.universe_card_sports_sub, "⚽"),
+    MUSIC("music", R.string.universe_music_title, R.string.universe_music_title, R.string.universe_card_music_sub, "🎵"),
+    PODCASTS("podcasts", R.string.universe_podcasts_title, R.string.universe_podcasts_title, R.string.universe_card_podcasts_sub, "🎙"),
+    RADIO("radio", R.string.universe_radio_title, R.string.universe_radio_title, R.string.universe_card_radio_sub, "📻"),
+    GAMES("games", R.string.universe_games_title, R.string.universe_games_title_short, R.string.universe_card_games_sub, "🎮");
+
+    companion object {
+        fun byId(id: String) = entries.firstOrNull { it.id == id }
+        /** Les 11 univers de contenu (cartes « Explorer les univers »). */
+        val content get() = entries.filter { it != HOME }
+    }
+}
+
+/** Un titre affiché, avec toutes les extensions qui le proposent. */
+data class Tile(
+    val item: XItem,
+    val sources: List<XItem>,
+    val categories: List<String>,
+) {
+    val key: String get() = item.apiName + "|" + item.url
+}
+
+/** Une rangée d'un univers : une catégorie (id stable) et son titre. */
+data class URow(
+    val id: String,
+    @StringRes val titleRes: Int,
+    @StringRes val chipRes: Int,
+    val rank: Int,
+    val tiles: List<Tile>,
+    val horizontal: Boolean = false,
+)
+
+data class UniverseContent(
+    val rows: List<URow> = emptyList(),
+    /** Toutes les tuiles de l'univers (grilles « Voir tout », filtres). */
+    val tiles: List<Tile> = emptyList(),
+    /** Sources présentes, avec leur nombre de titres. */
+    val sources: Map<String, Int> = emptyMap(),
+    /** Sources autorisées dans l'univers mais sans page d'accueil (« recherche seulement »). */
+    val searchOnly: List<String> = emptyList(),
+)
+
+/**
+ * Classement de la récolte par univers et par catégorie (MediaUniverseClassifier repris de
+ * MISSA TV 360 PLUS), dédoublonnage entre extensions, rangées par rang éditorial.
+ * Recalculé en arrière-plan à chaque nouvelle récolte.
+ */
+object Universes {
+    private val _state = MutableStateFlow<Map<String, UniverseContent>>(emptyMap())
+    val state: StateFlow<Map<String, UniverseContent>> = _state.asStateFlow()
+
+    /** Univers alimentés par YouTube : seules les extensions réglées explicitement s'y ajoutent. */
+    private val EXPLICIT_ONLY = setOf("documentaries", "kids", "music")
+    private const val ROW_MAX = 40
+
+    @OptIn(FlowPreview::class)
+    fun start() {
+        XApp.scope.launch {
+            combine(Catalog.state, YouTubeCatalog.rows, Extensions.state) { c, yt, e -> Triple(c.rows, yt, e.providers) }
+                .debounce(300)
+                .collectLatest { (rows, yt, providers) -> _state.value = build(rows, yt, providers) }
+        }
+    }
+
+    private fun build(
+        raw: List<XRow>,
+        yt: Map<String, List<YouTubeCatalog.Row>>,
+        providers: List<MainAPI>,
+    ): Map<String, UniverseContent> {
+        val apis = providers.associateBy { it.name }
+        // univers -> clé de dédoublonnage -> (tuile en construction)
+        val buckets = HashMap<String, LinkedHashMap<String, MutableTile>>()
+
+        for (row in raw) {
+            val api = apis[row.source]
+            val configured = api?.let { Extensions.universesOf(it) }.orEmpty()
+            val forced: Set<String>? = configured.takeIf { it.isNotEmpty() }
+            for (item in row.items) {
+                val auto = MediaUniverseClassifier.classifyAllUniverses(
+                    type = item.type,
+                    title = item.name,
+                    sectionName = row.title,
+                    providerSupportedTypes = api?.supportedTypes.orEmpty(),
+                    url = item.url,
+                )
+                val universes = if (forced == null) auto - EXPLICIT_ONLY else MissaContentSieve.sift(forced, auto)
+                for (u in universes) {
+                    val cats = MediaUniverseClassifier.categorizeForUniverse(
+                        universeId = u, title = item.name, sectionName = row.title,
+                        effectiveType = item.type, url = item.url,
+                    ).map { it.id }.ifEmpty { listOf(catalogCategory(u)) }
+                    add(buckets, u, item, cats)
+                    // Accueil : quelques catégories transversales.
+                    val home = MediaUniverseClassifier.categorizeForUniverse(
+                        universeId = "home", title = item.name, sectionName = row.title,
+                        effectiveType = item.type, url = item.url,
+                    ).map { it.id }
+                    add(buckets, "home", item, home + homeCategory(u))
+                }
+            }
+        }
+        // YouTube (Docs & Live, Enfants).
+        for ((u, rows) in yt) for (r in rows) for (item in r.items) {
+            add(buckets, u, item, listOf(r.category.id))
+            if (u == "kids") add(buckets, "home", item, listOf(MissaCategory.HOME_FAMILY.id))
+        }
+
+        val out = HashMap<String, UniverseContent>()
+        for ((u, map) in buckets) {
+            val tiles = map.values.map { it.toTile() }
+            out[u] = UniverseContent(
+                rows = rowsOf(u, tiles, yt[u].orEmpty()),
+                tiles = tiles,
+                sources = tiles.flatMap { t -> t.sources.map { it.apiName }.distinct() }
+                    .groupingBy { it }.eachCount(),
+                searchOnly = providers.filter { !it.hasMainPage && allowed(it, u) }.map { it.name },
+            )
+        }
+        return out
+    }
+
+    private fun allowed(api: MainAPI, universe: String): Boolean {
+        val configured = Extensions.universesOf(api)
+        if (configured.isEmpty()) return universe !in EXPLICIT_ONLY
+        return universe in configured
+    }
+
+    private class MutableTile(var primary: XItem) {
+        val sources = ArrayList<XItem>()
+        val categories = LinkedHashSet<String>()
+        fun toTile() = Tile(primary, sources.distinctBy { it.apiName }, categories.toList())
+    }
+
+    private fun add(buckets: HashMap<String, LinkedHashMap<String, MutableTile>>, u: String, item: XItem, cats: List<String>) {
+        val map = buckets.getOrPut(u) { LinkedHashMap() }
+        val key = MediaUniverseClassifier.normalizeTitleKey(item.name, u) + "|" + groupOf(item.type)
+        val tile = map.getOrPut(key) { MutableTile(item) }
+        tile.sources += item
+        tile.categories += cats
+        // L'affiche la plus complète devient la principale.
+        if (tile.primary.poster == null && item.poster != null) tile.primary = item
+    }
+
+    private fun groupOf(type: TvType?) = when (type) {
+        TvType.TvSeries, TvType.Anime, TvType.Cartoon, TvType.AsianDrama, TvType.OVA -> "s"
+        TvType.Live -> "l"
+        else -> "m"
+    }
+
+    private fun catalogCategory(u: String) = when (u) {
+        "films" -> MissaCategory.FILMS_CATALOG.id
+        "series" -> MissaCategory.SERIES_CATALOG.id
+        "documentaries" -> MissaCategory.DOCS_ALL.id
+        "shorts" -> MissaCategory.SHORTS_ALL.id
+        "kids" -> MissaCategory.KIDS_ALL.id
+        "live_tv" -> MissaCategory.LIVE_ALL.id
+        "sports" -> MissaCategory.SPORTS_ALL.id
+        "music" -> MissaCategory.MUSIC_ALL.id
+        "podcasts" -> MissaCategory.PODCASTS_ALL.id
+        "radio" -> MissaCategory.RADIO_ALL.id
+        else -> MissaCategory.HOME_SELECTION.id
+    }
+
+    /** Rangées de l'Accueil (5.1) d'après l'univers d'origine d'un titre. */
+    private fun homeCategory(u: String) = when (u) {
+        "films" -> MissaCategory.HOME_MOVIES.id
+        "series" -> MissaCategory.HOME_SERIES.id
+        "live_tv", "sports" -> MissaCategory.HOME_LIVE.id
+        "kids" -> MissaCategory.HOME_FAMILY.id
+        "music", "podcasts", "radio" -> MissaCategory.HOME_AUDIO.id
+        else -> MissaCategory.HOME_SELECTION.id
+    }
+
+    private fun rowsOf(u: String, tiles: List<Tile>, yt: List<YouTubeCatalog.Row>): List<URow> {
+        val ytById = yt.associateBy { it.category.id }
+        val byCat = LinkedHashMap<String, MutableList<Tile>>()
+        tiles.forEach { t -> t.categories.forEach { byCat.getOrPut(it) { ArrayList() } += t } }
+        val rows = byCat.mapNotNull { (id, list) ->
+            if (list.size < 3) return@mapNotNull null
+            val missa = MissaCategory.fromId(id)
+            val ytCat = ytById[id]?.category
+            when {
+                missa != null -> URow(id, missa.rowTitleRes, missa.chipLabelRes, missa.editorialRank, list.take(ROW_MAX))
+                ytCat != null -> URow(id, ytCat.titleRes, ytCat.chipRes, ytCat.rank, list.take(ROW_MAX), horizontal = true)
+                else -> null
+            }
+        }
+        // Accueil : ordre imposé par le cahier des charges (5.1).
+        if (u == "home") {
+            val order = listOf(
+                MissaCategory.HOME_TRENDING, MissaCategory.HOME_MOVIES, MissaCategory.HOME_SERIES,
+                MissaCategory.HOME_LIVE, MissaCategory.HOME_FAMILY, MissaCategory.HOME_AUDIO,
+                MissaCategory.HOME_SELECTION,
+            ).map { it.id }
+            return rows.filter { it.id in order }.sortedBy { order.indexOf(it.id) }
+        }
+        return rows.sortedBy { it.rank }
+    }
+}

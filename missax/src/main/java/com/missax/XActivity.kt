@@ -6,7 +6,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.lagradost.cloudstream3.CommonActivity
+import com.missax.core.Prefs
 import com.missax.core.catalog.Catalog
+import com.missax.core.universe.Universes
+import com.missax.core.youtube.YouTubeCatalog
 import com.missax.core.plugins.Extensions
 import com.missax.core.live.LiveTv
 import com.missax.ui.XRoot
@@ -23,9 +26,12 @@ class XActivity : AppCompatActivity() {
         enableEdgeToEdge()
         com.missax.ui.LiveZap.appContext = applicationContext
         // Extensions chargées en arrière-plan, une fois l'activité prête (certaines la demandent).
+        Prefs.init(this)
         Extensions.start(this)
         Catalog.start(this)
         LiveTv.start(this)
+        YouTubeCatalog.start(this)
+        Universes.start()
         setContent { XRoot() }
     }
 

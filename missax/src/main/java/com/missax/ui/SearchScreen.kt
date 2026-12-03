@@ -36,15 +36,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.missax.R
-import com.missax.core.catalog.XRow
-import com.missax.core.catalog.Universe
 import com.missax.core.search.Search
 import kotlinx.coroutines.delay
 
 /** Recherche unique : films, séries (toutes les extensions) et chaînes TV. */
 @Composable
 fun SearchScreen() {
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(Nav.searchQuery ?: "") }
+    LaunchedEffect(Unit) { Nav.searchQuery = null }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var results by androidx.compose.runtime.remember { mutableStateOf(Search.Results()) }
 
     LaunchedEffect(query) {
@@ -113,9 +113,7 @@ fun SearchScreen() {
                 }
             }
             items(results.bySource, key = { it.first }) { (source, items) ->
-                RowSection(XRow(stringResource(R.string.results), source, Universe.OTHER, false, items)) {
-                    Nav.open(Screen.Detail(it))
-                }
+                ItemRow(source, items) { Play.open(context, it) }
             }
         }
     }

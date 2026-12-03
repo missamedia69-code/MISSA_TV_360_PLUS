@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="universe_card_documentaries_sub">Docs, reportages &amp; directs</string>
+    <string name="universe_card_films_sub">Cinéma, mangas &amp; animes</string>
+    <string name="universe_card_games_sub">Arcade Neo Geo</string>
+    <string name="universe_card_kids_sub">Jeunesse &amp; famille</string>
+    <string name="universe_card_live_tv_sub">Chaînes en direct</string>
+    <string name="universe_card_music_sub">Titres, albums &amp; mixes</string>
+    <string name="universe_card_podcasts_sub">Émissions &amp; épisodes</string>
+    <string name="universe_card_radio_sub">Écoute directe</string>
+    <string name="universe_card_series_sub">Saisons &amp; épisodes</string>
+    <string name="universe_card_shorts_sub">Formats courts ≤ 40 min</string>
+    <string name="universe_card_sports_sub">Matchs &amp; événements</string>
+    <string name="universe_documentaries_title">Documentaires &amp; Live</string>
+    <string name="universe_documentaries_title_short">Docs &amp; Live</string>
+    <string name="universe_films_title">Films &amp; Mangas</string>
+    <string name="universe_films_title_short">Films</string>
+    <string name="universe_games_title">Jeux</string>
+    <string name="universe_games_title_short">Jeux</string>
+    <string name="universe_home_title">Accueil</string>
+    <string name="universe_kids_title">Enfants</string>
+    <string name="universe_live_tv_title">TV Direct</string>
+    <string name="universe_music_title">Musiques</string>
+    <string name="universe_podcasts_title">Podcasts</string>
+    <string name="universe_radio_title">Radio</string>
+    <string name="universe_resume_listening_title">Reprendre l’écoute</string>
+    <string name="universe_resume_watching_title">Reprendre la lecture</string>
+    <string name="universe_series_title">Séries</string>
+    <string name="universe_shortcuts_title">Explorer les univers</string>
+    <string name="universe_shorts_title">Courts</string>
+    <string name="universe_sports_title">Sports</string>
+</resources>

@@ -161,6 +161,7 @@ dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.coil.svg) // logos de chaînes en SVG
+    implementation(libs.newpipeextractor) // YouTube : Docs & Live, Enfants, bandes-annonces
 
     // Lecteur unique
     implementation(libs.media3.exoplayer)

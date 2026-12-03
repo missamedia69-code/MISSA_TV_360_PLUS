@@ -35,6 +35,8 @@ data class XSource(
     val kind: Kind = Kind.AUTO,
     val headers: Map<String, String> = emptyMap(),
     val referer: String? = null,
+    /** Son à lire en même temps que [url] (vidéos YouTube : image et son séparés). */
+    val audioUrl: String? = null,
 ) {
     enum class Kind { AUTO, HLS, DASH, PROGRESSIVE }
 }
@@ -195,7 +197,14 @@ object XPlayer {
                 })
             }.build()
 
-        player.setMediaSource(DefaultMediaSourceFactory(dataSource).createMediaSource(item))
+        val factory = DefaultMediaSourceFactory(dataSource)
+        val media = factory.createMediaSource(item)
+        val source = src.audioUrl?.let { audio ->
+            androidx.media3.exoplayer.source.MergingMediaSource(
+                media, factory.createMediaSource(MediaItem.fromUri(Uri.parse(audio))),
+            )
+        } ?: media
+        player.setMediaSource(source)
         player.prepare()
         player.playWhenReady = true
     }
