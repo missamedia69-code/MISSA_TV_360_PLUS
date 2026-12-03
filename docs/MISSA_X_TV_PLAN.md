@@ -103,3 +103,52 @@ des extensions), Jsoup (15), WebView (7), Rhino (5), Gson (2).
 1. Noyau : extensions, accueil, recherche, fiche, lecteur unique, TV en direct + zapping → APK.
 2. Radio, musique, podcasts, favoris, historique, téléchargements, réglages → APK.
 3. Licence / SebPay, enfants + PIN, sports, EPG, chaînes Android TV, jeux → APK.
+
+## 7. Précisions (à respecter aussi)
+
+### L'esprit
+« La Ferrari » : MISSA X TV doit être nettement plus rapide, plus légère et plus fiable que
+MISSA TV 360 PLUS, sur téléphone, tablette **et** Android TV (télécommande d'abord).
+Ce n'est pas une copie nettoyée : c'est une réécriture complète, qui reprend la logique de
+l'ancienne appli mais pas son code d'interface.
+
+### À garder obligatoirement
+- Les 11 univers : Films & Mangas, Séries, Documentaires, Courts métrages, Enfants (PIN),
+  TV en direct, Sports, Musiques, Podcasts, Radio, Jeux (module à part).
+- NewPipeExtractor (YouTube pour Musique, Enfants, Documentaires).
+- AppCompat, Fragment, Material, RecyclerView, WebView, Jsoup, Jackson, Gson, Rhino,
+  org.json, kotlinx.serialization, NiceHttp/OkHttp : utilisés directement par les extensions.
+- Un minimum de Simkl (`AccountManager.simklApi`, `SyncRepo`, `SyncAPI`) pour CineStream.
+- Mode **appareil léger** (`MissaDeviceProfile` : moins de 1,3 Go de RAM → pas d'animation,
+  images 16 bits, moins de requêtes, lecteur limité à 720p) et mode **économie de données**.
+- Synchronisation des extensions avec `extensions/config.json` (toutes les 15 min), code
+  administrateur pour les réglages des extensions, export de la configuration, option
+  « ne plus synchroniser les extensions sur cet appareil ».
+- Liste `tv/chaines.m3u` rangée dans l'APK (fonctionne hors connexion) puis remplacée par
+  la version GitHub ; logos SVG.
+- Serveur `missatv.pages.dev/api` : `/licence` (essai 24 h, SebPay, 3 jours hors connexion),
+  `/ping`, `/announcement`, `/crash`, `/version` (mise à jour intégrée de l'appli),
+  `/devices`, `/support`, rappel de mise à jour. Identifiant appareil = ANDROID_ID haché,
+  calculé comme dans `MissaLicence.deviceId`.
+- Profils avec PIN, reprise de lecture, favoris, historique, téléchargements, sous-titres,
+  Chromecast, PiP, basculement automatique de source, recherche vocale, chaînes Android TV.
+
+### À retirer
+AniList, MyAnimeList, Kitsu (et Simkl hormis le minimum ci-dessus), torrent, ksoup,
+zipline, fuzzywuzzy, fichiers « filler » d'animés, 78 des 80 langues, 6 des 8 thèmes,
+ancien accueil CloudStream, anciens écrans de réglages en double.
+
+### Points à vérifier
+- L'extension **« Aia2tv 2 »** (dépôt 3rabi) n'a pas pu être analysée : son adresse contient
+  une espace. Encoder l'URL (`%20`) au téléchargement, puis vérifier qu'elle n'utilise rien
+  d'autre que le contrat de la section 1.
+- Relancer cette analyse des extensions (lecture des `classes.dex`) à chaque changement de
+  `extensions/config.json`.
+
+### Règles de travail
+- Ne pas toucher à MISSA TV 360 PLUS : MISSA X TV est un projet à part dans le même dépôt
+  (dossier ou module séparé), sur une branche `claude/...`.
+- Signature : clé propre à MISSA X TV, toujours la même, pour que les mises à jour
+  s'installent par-dessus.
+- Livrer un APK à la fin de chaque étape. Tester l'APK **release** (le debug est beaucoup
+  plus lent), si possible sur un vrai téléphone et une vraie box TV via ADB.
