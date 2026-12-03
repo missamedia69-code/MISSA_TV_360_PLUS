@@ -1,0 +1,19 @@
+# MISSA X TV : le code de l'application (com.missax.*) est élagué et optimisé par R8.
+# Les règles du contrat avec les extensions viennent de :xcompat (consumer-rules.pro).
+
+# Classes chargées par nom depuis le manifeste
+-keep class com.missax.XApp
+-keep class com.missax.XActivity
+
+# Classes lues par Jackson (repo.json, plugins.json) : noms et constructeurs intacts
+-keep class com.missax.core.plugins.RepoManifest { *; }
+-keep class com.missax.core.plugins.SitePlugin { *; }
+
+# FFmpeg (nextlib) : méthodes appelées depuis le code natif
+-keep class io.github.anilbeesetti.nextlib.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+
+# NewPipeExtractor (dans :library) et ses dépendances optionnelles
+-dontwarn org.mozilla.javascript.tools.**
+-dontwarn javax.annotation.**
+-dontwarn org.slf4j.**

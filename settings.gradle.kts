@@ -20,6 +20,9 @@ dependencyResolutionManagement {
 rootProject.name = "MISSA_TV_360_PLUS"
 include(":app", ":shared", ":library")
 
+// MISSA X TV : nouvelle application (com.missax.tv) et contrat avec les extensions.
+include(":xcompat", ":missax")
+
 // Skip heavy Desktop (Skiko) and Dokka multi-module setups during standard Android Studio sync
 // unless explicitly requested via Gradle tasks or -PenableDocs=true / -PenableDesktop=true.
 val requestedTasks = gradle.startParameter.taskNames

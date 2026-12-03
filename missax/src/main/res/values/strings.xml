@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">MISSA X TV</string>
+    <string name="tab_home">Accueil</string>
+    <string name="tab_movies">Films</string>
+    <string name="tab_series">Séries</string>
+    <string name="tab_live">TV en direct</string>
+    <string name="tab_search">Recherche</string>
+    <string name="loading">Chargement…</string>
+    <string name="loading_extensions">Chargement des extensions…</string>
+    <string name="no_content">Aucun contenu pour l\'instant.</string>
+    <string name="search_hint">Film, série, chaîne…</string>
+    <string name="search_pending">%1$d sources en cours…</string>
+    <string name="search_none">Aucun résultat</string>
+    <string name="results">Résultats</string>
+    <string name="channels">Chaînes</string>
+    <string name="all_channels">Toutes</string>
+    <string name="channel_count">%1$d chaînes</string>
+    <string name="play">Lecture</string>
+    <string name="episodes">Épisodes</string>
+    <string name="season">Saison %1$d</string>
+    <string name="episode_n">Épisode %1$d</string>
+    <string name="recommendations">À voir aussi</string>
+    <string name="load_failed">Impossible d\'ouvrir ce contenu.</string>
+    <string name="all_failed">Aucune source ne fonctionne pour le moment.</string>
+    <string name="zap_hint">▲ ▼ pour changer de chaîne</string>
+</resources>

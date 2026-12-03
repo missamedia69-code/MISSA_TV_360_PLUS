@@ -1,0 +1,110 @@
+package com.missax.core.player
+
+import android.util.Log
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.missax.core.live.Channel
+import com.missax.XApp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Conversion des liens d'extensions et des chaînes TV en sources du lecteur. */
+object Links {
+    private const val TAG = "MissaXLinks"
+
+    fun ExtractorLink.toSource(): XSource? {
+        val kind = when (type) {
+            ExtractorLinkType.M3U8 -> XSource.Kind.HLS
+            ExtractorLinkType.DASH -> XSource.Kind.DASH
+            ExtractorLinkType.VIDEO -> XSource.Kind.AUTO
+            else -> return null // torrent, magnet : non pris en charge
+        }
+        val label = buildString {
+            append(name.ifBlank { source })
+            if (quality > 0) append(" · ${quality}p")
+        }
+        return XSource(url, label, quality, kind, headers, referer)
+    }
+
+    fun Channel.toSource() = XSource(
+        url = url,
+        label = name,
+        kind = XSource.Kind.AUTO,
+        headers = headers - "Referer",
+        referer = headers["Referer"],
+    )
+
+    /**
+     * Cherche les liens de [data] et lance la lecture dès que les premiers arrivent (au plus
+     * 3 s d'attente après le premier, pour garder la meilleure qualité en tête). Les liens
+     * suivants sont ajoutés à la file de secours du lecteur.
+     */
+    private var job: Job? = null
+
+    /** Arrête la recherche de liens en cours (le lecteur se ferme). */
+    fun cancel() { job?.cancel(); job = null }
+
+    fun loadAndPlay(
+        context: android.content.Context,
+        api: MainAPI,
+        data: String,
+        title: String,
+    ) {
+        cancel()
+        XPlayer.loading(title)
+        job = XApp.scope.launch { search(context, api, data, title) }
+    }
+
+    private suspend fun search(
+        context: android.content.Context,
+        api: MainAPI,
+        data: String,
+        title: String,
+    ) = coroutineScope {
+        val found = ArrayList<XSource>()
+        val subs = ArrayList<XSubtitle>()
+        var started = false
+        val firstAt = java.util.concurrent.atomic.AtomicLong(0L)
+
+        val lookup = launch(Dispatchers.IO) {
+            withTimeoutOrNull(60_000) {
+                runCatching {
+                    api.loadLinks(data, false, { sub ->
+                        synchronized(subs) { subs += XSubtitle(sub.url, sub.lang, sub.headers) }
+                    }) { link ->
+                        val src = link.toSource() ?: return@loadLinks
+                        synchronized(found) {
+                            found += src
+                            firstAt.compareAndSet(0L, System.currentTimeMillis())
+                        }
+                    }
+                }.onFailure { Log.w(TAG, "${api.name} : $it") }
+            }
+        }
+
+        fun snapshot() = synchronized(found) { found.sortedByDescending { it.quality }.distinctBy { it.url } }
+        fun subsSnapshot() = synchronized(subs) { subs.distinctBy { it.url } }
+
+        // Début de la lecture : 3 s après le premier lien, ou à la fin de la recherche.
+        while (!started) {
+            val now = System.currentTimeMillis()
+            val first = firstAt.get()
+            val ready = (first != 0L && now - first > 3_000) || (lookup.isCompleted && first != 0L)
+            if (ready) {
+                started = true
+                withContext(Dispatchers.Main) { XPlayer.play(context, title, snapshot(), subsSnapshot()) }
+            } else if (lookup.isCompleted) {
+                withContext(Dispatchers.Main) { XPlayer.play(context, title, emptyList()) }
+                return@coroutineScope
+            } else delay(150)
+        }
+        lookup.join()
+        withContext(Dispatchers.Main) { XPlayer.addSources(context, snapshot(), subsSnapshot()) }
+    }
+}

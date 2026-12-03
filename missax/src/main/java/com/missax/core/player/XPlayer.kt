@@ -1,0 +1,244 @@
+package com.missax.core.player
+
+import android.content.Context
+import android.net.Uri
+import android.os.Looper
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.text.TextRenderer
+import androidx.media3.session.MediaSession
+import com.lagradost.cloudstream3.USER_AGENT
+import com.lagradost.cloudstream3.app
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Une adresse lisible (lien d'extension ou chaîne TV). */
+data class XSource(
+    val url: String,
+    val label: String,
+    val quality: Int = 0,
+    val kind: Kind = Kind.AUTO,
+    val headers: Map<String, String> = emptyMap(),
+    val referer: String? = null,
+) {
+    enum class Kind { AUTO, HLS, DASH, PROGRESSIVE }
+}
+
+data class XSubtitle(val url: String, val lang: String, val headers: Map<String, String>? = null)
+
+/**
+ * LE moteur de lecture de MISSA X TV : un seul ExoPlayer pour la vidéo, le direct (et, à
+ * l'étape 2, la radio, la musique et les podcasts). Décodeurs matériels d'abord, FFmpeg en
+ * secours (AC3, E-AC3, DTS...). Si une source échoue, la suivante prend le relais.
+ */
+@OptIn(UnstableApi::class)
+object XPlayer {
+    private const val TAG = "MissaXPlayer"
+
+    data class State(
+        val title: String = "",
+        val sources: List<XSource> = emptyList(),
+        val index: Int = 0,
+        /** Toutes les sources ont échoué. */
+        val failed: Boolean = false,
+        /** Message court affiché par-dessus l'image (« Source 2/5 »...). */
+        val notice: String? = null,
+    ) {
+        val current: XSource? get() = sources.getOrNull(index)
+    }
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private var exo: ExoPlayer? = null
+    private var session: MediaSession? = null
+    private var subtitles: List<XSubtitle> = emptyList()
+
+    fun player(context: Context): ExoPlayer = exo ?: build(context.applicationContext).also { exo = it }
+
+    private fun build(context: Context): ExoPlayer {
+        val renderers = object : NextRenderersFactory(context) {
+            // Le moteur de sous-titres de nextlib provoque ERROR_CODE_FAILED_RUNTIME_CHECK.
+            override fun buildTextRenderers(
+                context: Context, output: TextOutput, outputLooper: Looper,
+                extensionRendererMode: Int, out: ArrayList<Renderer>,
+            ) {
+                out.add(TextRenderer(output, outputLooper))
+            }
+        }.apply {
+            setEnableDecoderFallback(true)
+            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        }
+        val player = ExoPlayer.Builder(context, renderers)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                val src = _state.value.current
+                Log.w(TAG, "Source ${_state.value.index + 1} en échec (${src?.label}, " +
+                    "${src?.url?.let { runCatching { Uri.parse(it).host }.getOrNull() }}) : " +
+                    "${error.errorCodeName} / ${error.cause}" +
+                    // Adresse réellement refusée (vidéo ou fichier de sous-titres ?)
+                    ((error.cause as? androidx.media3.datasource.HttpDataSource.HttpDataSourceException)
+                        ?.dataSpec?.uri?.let { " ← ${it.host}${it.path?.takeLast(40)}" } ?: "") +
+                    " ; ${subtitles.size} sous-titres")
+                // Serveur qui refuse (trop de requêtes, accès interdit) : ses autres liens
+                // échoueraient aussi, on les saute au lieu de les essayer un par un.
+                val http = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+                if (http != null && http.responseCode in setOf(403, 429)) {
+                    hostOf(src?.url)?.let { refusedHosts += it }
+                }
+                next(context)
+            }
+        })
+        session = runCatching { MediaSession.Builder(context, player).build() }.getOrNull()
+        return player
+    }
+
+    /** Lit [sources] dans l'ordre (meilleure qualité d'abord) en basculant en cas d'échec. */
+    fun play(context: Context, title: String, sources: List<XSource>, subs: List<XSubtitle> = emptyList()) {
+        subtitles = subs
+        refusedHosts.clear()
+        _state.value = State(title, sources)
+        if (sources.isEmpty()) {
+            _state.value = _state.value.copy(failed = true)
+            return
+        }
+        prepare(context, 0)
+    }
+
+    /** Sources trouvées après le début de la lecture (les extensions répondent au fil de l'eau). */
+    fun addSources(context: Context, more: List<XSource>, subs: List<XSubtitle>) {
+        if (subs.isNotEmpty()) subtitles = (subtitles + subs).distinctBy { it.url }
+        val s = _state.value
+        val merged = (s.sources + more).distinctBy { it.url }
+        _state.value = s.copy(sources = merged)
+        if (s.failed) {
+            val i = usableFrom(merged, s.sources.size)
+            if (i != null) {
+                _state.value = _state.value.copy(failed = false)
+                prepare(context, i)
+            }
+        }
+    }
+
+    /** Hôtes qui ont refusé la lecture (403 / 429) pour le contenu en cours. */
+    private val refusedHosts = HashSet<String>()
+
+    private fun hostOf(url: String?) = url?.let { runCatching { Uri.parse(it).host }.getOrNull() }
+
+    /** Première source à partir de [from] dont le serveur n'a pas déjà refusé. */
+    private fun usableFrom(sources: List<XSource>, from: Int): Int? =
+        (from until sources.size).firstOrNull { hostOf(sources[it].url) !in refusedHosts }
+
+    private fun next(context: Context) {
+        val s = _state.value
+        val i = usableFrom(s.sources, s.index + 1)
+        if (i != null) {
+            prepare(context, i)
+        } else {
+            // Index placé à la fin : les sources ajoutées ensuite reprendront à partir de là.
+            _state.value = s.copy(index = s.sources.size - 1, failed = true, notice = null)
+        }
+    }
+
+    fun selectSource(context: Context, index: Int) {
+        if (index in _state.value.sources.indices) prepare(context, index)
+    }
+
+    private fun prepare(context: Context, index: Int) {
+        val s = _state.value
+        val src = s.sources[index]
+        _state.value = s.copy(
+            index = index, failed = false,
+            notice = if (s.sources.size > 1) "${src.label} (${index + 1}/${s.sources.size})" else null,
+        )
+        val player = player(context)
+
+        val headers = HashMap<String, String>()
+        headers["User-Agent"] = USER_AGENT
+        src.referer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
+        headers.putAll(src.headers)
+        val dataSource = OkHttpDataSource.Factory(app.baseClient).setDefaultRequestProperties(headers)
+
+        val item = MediaItem.Builder()
+            .setUri(Uri.parse(src.url))
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(s.title).build())
+            .apply {
+                when (src.kind) {
+                    XSource.Kind.HLS -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                    XSource.Kind.DASH -> setMimeType(MimeTypes.APPLICATION_MPD)
+                    else -> guessMime(src.url)?.let { setMimeType(it) }
+                }
+                setSubtitleConfigurations(subtitles.map { sub ->
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
+                        .setMimeType(subtitleMime(sub.url))
+                        .setLanguage(sub.lang)
+                        .setLabel(sub.lang)
+                        .setSelectionFlags(0)
+                        .build()
+                })
+            }.build()
+
+        player.setMediaSource(DefaultMediaSourceFactory(dataSource).createMediaSource(item))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    private fun guessMime(url: String): String? {
+        val path = url.substringBefore('?').lowercase()
+        return when {
+            path.endsWith(".m3u8") || path.endsWith(".m3u") -> MimeTypes.APPLICATION_M3U8
+            path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+            else -> null
+        }
+    }
+
+    private fun subtitleMime(url: String): String {
+        val path = url.substringBefore('?').lowercase()
+        return when {
+            path.endsWith(".srt") -> MimeTypes.APPLICATION_SUBRIP
+            path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+            path.endsWith(".ttml") || path.endsWith(".xml") -> MimeTypes.APPLICATION_TTML
+            else -> MimeTypes.TEXT_VTT
+        }
+    }
+
+    /** Nouveau titre en préparation : l'image précédente s'arrête, la roue de chargement s'affiche. */
+    fun loading(title: String) {
+        exo?.run { stop(); clearMediaItems() }
+        _state.value = State(title)
+    }
+
+    fun stop() {
+        Links.cancel()
+        exo?.run {
+            stop()
+            clearMediaItems()
+        }
+        _state.value = State()
+    }
+
+    fun isPlaying() = exo?.isPlaying == true
+
+    fun seekBy(ms: Long) {
+        val p = exo ?: return
+        if (p.isCurrentMediaItemLive) return
+        p.seekTo((p.currentPosition + ms).coerceIn(0, maxOf(p.duration, 0).takeIf { it > 0 } ?: C.TIME_END_OF_SOURCE))
+    }
+}

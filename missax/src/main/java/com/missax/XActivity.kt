@@ -1,0 +1,47 @@
+package com.missax
+
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import com.lagradost.cloudstream3.CommonActivity
+import com.missax.core.catalog.Catalog
+import com.missax.core.plugins.Extensions
+import com.missax.core.live.LiveTv
+import com.missax.ui.XRoot
+
+/**
+ * La seule activité de MISSA X TV. AppCompatActivity : certaines extensions ouvrent leurs
+ * écrans de réglages (Fragment, Material) par-dessus l'activité en cours.
+ */
+class XActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        CommonActivity.setActivityInstance(this)
+        enableEdgeToEdge()
+        com.missax.ui.LiveZap.appContext = applicationContext
+        // Extensions chargées en arrière-plan, une fois l'activité prête (certaines la demandent).
+        Extensions.start(this)
+        Catalog.start(this)
+        LiveTv.start(this)
+        setContent { XRoot() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CommonActivity.setActivityInstance(this)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Le lecteur (zapping, avance rapide) passe avant la navigation de l'interface.
+        if (XKeys.handler?.invoke(event) == true) return true
+        return super.dispatchKeyEvent(event)
+    }
+}
+
+/** Raccourcis télécommande de l'écran en cours (lecteur). */
+object XKeys {
+    var handler: ((KeyEvent) -> Boolean)? = null
+}
