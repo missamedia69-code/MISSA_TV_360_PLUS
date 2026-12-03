@@ -1,5 +1,7 @@
 package com.missax.ui
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -290,4 +292,49 @@ fun ProgressLine(fraction: Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(4.dp).background(Color(0x66000000))) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).background(XColors.Accent))
     }
+}
+
+/**
+ * Champ de saisie adapté à la télécommande : le focus seul n'ouvre pas le clavier, il faut
+ * appuyer sur OK (ou toucher le champ). Le clavier se ferme sur « OK / Rechercher ».
+ */
+@Composable
+fun InputField(
+    value: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    search: Boolean = false,
+    onSubmit: () -> Unit = {},
+) {
+    var editing by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    if (!editing) {
+        Box(modifier.focusCard(shape) { editing = true }.background(XColors.SurfaceHigh, shape).padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Text(value.ifEmpty { hint }, color = if (value.isEmpty()) XColors.TextDim else XColors.Text, fontSize = 15.sp, maxLines = 1)
+        }
+        return
+    }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var had by remember { mutableStateOf(false) }
+    val done = { keyboard?.hide(); editing = false; onSubmit() }
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange, singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = XColors.Text, fontSize = 15.sp),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(XColors.Accent),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            imeAction = if (search) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Done,
+        ),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { done() }, onDone = { done() }),
+        modifier = modifier.focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) had = true else if (had) editing = false }
+            .border(2.dp, XColors.Focus, shape)
+            .background(XColors.SurfaceHigh, shape).padding(horizontal = 14.dp, vertical = 11.dp),
+        decorationBox = { inner ->
+            if (value.isEmpty()) Text(hint, color = XColors.TextDim, fontSize = 15.sp)
+            inner()
+        },
+    )
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; keyboard?.show() }
 }

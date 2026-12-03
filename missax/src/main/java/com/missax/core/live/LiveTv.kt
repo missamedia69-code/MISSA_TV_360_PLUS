@@ -1,5 +1,7 @@
 package com.missax.core.live
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.util.Log
 import com.missax.XApp
@@ -18,6 +20,8 @@ data class Channel(
     val group: String,
     val country: String?,
     val headers: Map<String, String>,
+    /** tvg-id : lien avec le guide des programmes. */
+    val id: String? = null,
 )
 
 /**
@@ -46,6 +50,19 @@ object LiveTv {
             Content.cached(context, PATH)?.let { publish(it) }
             Content.download(context, PATH) { it.startsWith("#EXTM3U") && it.contains("#EXTINF") }
                 ?.let { publish(it) }
+        }
+    }
+
+    /** « Mettre à jour la liste » : relit la liste du serveur. */
+    var updating by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun refresh(context: Context) {
+        if (updating) return
+        updating = true
+        XApp.scope.launch {
+            Content.download(context, PATH) { it.startsWith("#EXTM3U") && it.contains("#EXTINF") }?.let { publish(it) }
+            updating = false
         }
     }
 
@@ -88,6 +105,7 @@ object LiveTv {
                         group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "Autres",
                         country = attrs["tvg-country"]?.takeIf { it.isNotBlank() },
                         headers = HashMap(headers),
+                        id = attrs["tvg-id"]?.takeIf { it.isNotBlank() },
                     )
                     info = null
                 }

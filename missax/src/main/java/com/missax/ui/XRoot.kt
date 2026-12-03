@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -92,6 +94,7 @@ private fun PageContent() {
         Page.UNIVERSE -> when (val u = Nav.universe) {
             XUniverse.LIVE -> LiveScreen()
             XUniverse.RADIO -> RadioScreen()
+            XUniverse.SPORTS -> SportsScreen()
             XUniverse.GAMES -> ComingSoon(stringResource(u.title))
             else -> key(u) { UniverseScreen(u) } // une position de défilement par univers
         }
@@ -113,20 +116,25 @@ fun Logo(modifier: Modifier = Modifier, size: Int = 22) {
     )
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun TopBar(modifier: Modifier) {
+    // En entrant dans la barre, le focus revient sur l'univers (ou la page) affiché.
+    val selected = remember { androidx.compose.ui.focus.FocusRequester() }
     Row(modifier.fillMaxWidth().padding(start = 24.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(Modifier.padding(end = 16.dp))
         LazyRow(
+            modifier = Modifier.focusRestorer(selected),
             contentPadding = PaddingValues(end = 24.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(XUniverse.entries.toList(), key = { it.id }) { u ->
-                Pill(stringResource(u.shortTitle), Nav.page == Page.UNIVERSE && Nav.universe == u) { Nav.go(u) }
+                val on = Nav.page == Page.UNIVERSE && Nav.universe == u
+                Pill(stringResource(u.shortTitle), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
             }
             item { Box(Modifier.padding(horizontal = 4.dp)) }
             items(listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)) { p ->
-                Pill(pageIcon(p) + "  " + stringResource(pageTitle(p)), Nav.page == p) { Nav.go(p) }
+                Pill(pageIcon(p) + "  " + stringResource(pageTitle(p)), Nav.page == p, if (Nav.page == p) Modifier.focusRequester(selected) else Modifier) { Nav.go(p) }
             }
         }
     }

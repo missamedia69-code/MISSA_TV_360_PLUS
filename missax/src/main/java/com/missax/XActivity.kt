@@ -37,6 +37,7 @@ class XActivity : AppCompatActivity() {
         Extensions.start(this)
         Catalog.start(this)
         LiveTv.start(this)
+        com.missax.core.live.Epg.start(this)
         YouTubeCatalog.start(this)
         com.missax.core.audio.PodcastCatalog.start(this)
         Universes.start(this)

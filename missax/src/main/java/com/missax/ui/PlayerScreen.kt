@@ -1,5 +1,13 @@
 package com.missax.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import com.missax.core.live.Epg
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
@@ -76,6 +84,7 @@ fun PlayerScreen(zap: List<Channel>?) {
     var view by remember { mutableStateOf<PlayerView?>(null) }
     var controls by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var channelList by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(false) }
     var unlockHint by remember { mutableIntStateOf(0) }
     var flash by remember { mutableStateOf<String?>(null) }
@@ -115,7 +124,7 @@ fun PlayerScreen(zap: List<Channel>?) {
 
     DisposableEffect(live) {
         XKeys.handler = handler@{ event ->
-            if (event.action != KeyEvent.ACTION_DOWN || menu) return@handler false
+            if (event.action != KeyEvent.ACTION_DOWN || menu || channelList) return@handler false
             val controllerShown = view?.isControllerFullyVisible == true
             when (event.keyCode) {
                 KeyEvent.KEYCODE_CHANNEL_UP -> if (live) { LiveZap.step(+1); banner++; true } else false
@@ -126,7 +135,12 @@ fun PlayerScreen(zap: List<Channel>?) {
                     else -> { menu = true; true }
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> if (live && !controllerShown) { LiveZap.step(-1); banner++; true } else false
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (!live && !controllerShown) { XPlayer.seekBy(-10_000); flash = "−10 s"; true } else false
+                KeyEvent.KEYCODE_DPAD_LEFT -> when {
+                    controllerShown -> false
+                    live -> { channelList = true; true } // liste des chaînes + guide
+                    else -> { XPlayer.seekBy(-10_000); flash = "−10 s"; true }
+                }
+                KeyEvent.KEYCODE_GUIDE -> if (live) { channelList = true; true } else false
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(10_000); flash = "+10 s"; true } else false
                 KeyEvent.KEYCODE_MENU -> { menu = true; true }
                 KeyEvent.KEYCODE_MEDIA_NEXT -> if (!live) Links.playNext(context) else { LiveZap.step(+1); true }
@@ -210,6 +224,13 @@ fun PlayerScreen(zap: List<Channel>?) {
                     Text(state.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     state.notice?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp) }
                 }
+            }
+        }
+        if (live && channelList && !locked) {
+            ChannelOverlay(onClose = { channelList = false }) { ch ->
+                LiveZap.tune(ch)
+                channelList = false
+                banner++
             }
         }
         // Boutons du lecteur (visibles avec les contrôles).
@@ -341,8 +362,20 @@ private fun ChannelBanner(ch: Channel, typed: String, modifier: Modifier) {
         if (ch.logo != null) {
             AsyncImage(ch.logo, null, modifier = Modifier.size(72.dp, 44.dp).padding(end = 14.dp))
         }
-        Column {
+        Column(Modifier.widthIn(max = 560.dp)) {
             Text(ch.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            val guide by Epg.guide.collectAsState()
+            guide.hashCode()
+            val (now, next) = Epg.nowNext(ch)
+            if (now != null) {
+                Text(stringResource(R.string.epg_now, clock(now.start), clock(now.end), now.title),
+                    color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ProgressLine(now.fraction(), Modifier.padding(vertical = 4.dp).width(320.dp))
+            }
+            if (next != null) {
+                Text(stringResource(R.string.epg_next, clock(next.start), next.title),
+                    color = XColors.TextDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(
                 listOfNotNull(ch.group, ch.country).joinToString(" · ") + "   " + stringResource(R.string.zap_hint),
                 color = XColors.TextDim, fontSize = 13.sp,
@@ -359,5 +392,72 @@ private fun ZapButton(label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = Color.White, fontSize = 22.sp)
+    }
+}
+
+private val clockFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+fun clock(ms: Long): String = clockFormat.format(ms)
+
+/** Liste des chaînes en surimpression (flèche gauche) et guide de la chaîne focalisée. */
+@Composable
+private fun ChannelOverlay(onClose: () -> Unit, onPick: (Channel) -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    val list = LiveZap.list.ifEmpty { listOfNotNull(LiveZap.current) }
+    val start = list.indexOfFirst { it.url == LiveZap.current?.url }.coerceAtLeast(0)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(maxOf(start - 3, 0))
+    var focused by remember { mutableStateOf(list.getOrNull(start)) }
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val guide by Epg.guide.collectAsState()
+    guide.hashCode()
+    Row(Modifier.fillMaxSize().background(Color(0xB3000000))) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.width(380.dp).fillMaxHeight(), state = listState,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(list.size, key = { list[it].number }) { i ->
+                val ch = list[i]
+                val (now, _) = Epg.nowNext(ch)
+                Row(
+                    (if (i == start) Modifier.focusRequester(first) else Modifier)
+                        .fillMaxWidth()
+                        .onFocusChanged { if (it.isFocused) focused = ch }
+                        .focusCard(RoundedCornerShape(8.dp)) { onPick(ch) }
+                        .background(if (ch.url == LiveZap.current?.url) XColors.SurfaceHigh else Color(0x66000000))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(ch.number.toString(), color = XColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
+                    Box(Modifier.size(48.dp, 30.dp), contentAlignment = Alignment.Center) {
+                        if (ch.logo != null) AsyncImage(ch.logo, null, Modifier.fillMaxSize())
+                    }
+                    Column(Modifier.padding(start = 10.dp)) {
+                        Text(ch.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        now?.let { Text(it.title, color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val ch = focused
+            Text(stringResource(R.string.epg_title) + (ch?.let { " — " + it.name } ?: ""), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            val now = System.currentTimeMillis()
+            val progs = Epg.programs(ch).filter { it.end > now }.take(12)
+            if (progs.isEmpty()) Text(stringResource(R.string.epg_none), color = XColors.TextDim, fontSize = 15.sp)
+            progs.forEach { p ->
+                val current = now >= p.start
+                Row {
+                    Text(clock(p.start), color = if (current) XColors.Accent else XColors.TextDim, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
+                    Column {
+                        Text(p.title, color = Color.White, fontSize = 15.sp, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (current) {
+                            p.description?.let { Text(it, color = XColors.TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                            ProgressLine(p.fraction(now), Modifier.padding(top = 4.dp).width(280.dp))
+                        }
+                    }
+                }
+            }
+        }
     }
 }

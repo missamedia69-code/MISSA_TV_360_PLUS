@@ -301,6 +301,7 @@ object XPlayer {
         exo?.run { stop(); clearMediaItems() }
         pendingMeta = meta
         pendingAudio = audio
+        exo?.volume = 1f // un aperçu de chaîne a pu couper le son
         _state.value = State(title, meta = meta, audio = audio)
     }
 

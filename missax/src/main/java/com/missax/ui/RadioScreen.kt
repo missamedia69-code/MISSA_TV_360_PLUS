@@ -214,18 +214,7 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit, onSubmit: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicTextField(
-            value, onChange, singleLine = true,
-            textStyle = TextStyle(color = XColors.Text, fontSize = 16.sp),
-            cursorBrush = SolidColor(XColors.Accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-            modifier = Modifier.weight(1f).background(XColors.SurfaceHigh, RoundedCornerShape(10.dp)).padding(14.dp),
-            decorationBox = { inner ->
-                if (value.isEmpty()) Text(stringResource(R.string.radio_search_hint), color = XColors.TextDim, fontSize = 16.sp)
-                inner()
-            },
-        )
+        InputField(value, onChange, stringResource(R.string.radio_search_hint), Modifier.weight(1f), search = true, onSubmit = onSubmit)
         XButton(stringResource(R.string.nav_search)) { onSubmit() }
     }
 }
@@ -255,16 +244,7 @@ private fun AddRadioDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Uni
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, hint: String) {
-    BasicTextField(
-        value, onChange, singleLine = true,
-        textStyle = TextStyle(color = XColors.Text, fontSize = 15.sp),
-        cursorBrush = SolidColor(XColors.Accent),
-        modifier = Modifier.fillMaxWidth().background(XColors.SurfaceHigh, RoundedCornerShape(8.dp)).padding(12.dp),
-        decorationBox = { inner ->
-            if (value.isEmpty()) Text(hint, color = XColors.TextDim, fontSize = 15.sp)
-            inner()
-        },
-    )
+    InputField(value, onChange, hint, Modifier.fillMaxWidth())
 }
 
 private fun continentLabel(c: String) = when (c) {
