@@ -78,15 +78,6 @@ fun ComingSoon(title: String, extra: @Composable () -> Unit = {}) {
 }
 
 @Composable
-fun SettingsPage() {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(stringResource(R.string.nav_settings), color = XColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { Toggle(stringResource(R.string.settings_data_saver), Prefs.dataSaver) { Prefs.dataSaver = it } }
-        item { Toggle(stringResource(R.string.settings_amoled), Prefs.amoled) { Prefs.amoled = it } }
-    }
-}
-
-@Composable
 fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Row(

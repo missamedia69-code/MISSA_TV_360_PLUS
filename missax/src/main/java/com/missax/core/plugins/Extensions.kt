@@ -69,7 +69,97 @@ object Extensions {
     private fun versionsFile() = File(folder(), "versions.json")
 
     fun universesOf(api: MainAPI): Set<String> =
-        api.sourcePlugin?.let { synchronized(universesByFile) { universesByFile[it] } }.orEmpty()
+        api.sourcePlugin?.let { file -> universeOverrides()[file] ?: synchronized(universesByFile) { universesByFile[file] } }.orEmpty()
+
+    // ------------------------------------------------------------------ Réglages (code administrateur)
+
+    /** Dernière configuration appliquée (pour l'export). */
+    @Volatile
+    private var lastConfig: List<ExtensionEntry> = emptyList()
+    private val entryByFile = HashMap<String, ExtensionEntry>()
+
+    /** « Ne plus synchroniser les extensions sur cet appareil » (appareil du responsable). */
+    var syncDisabled: Boolean
+        get() = com.missax.core.Prefs.getBoolean("ext_sync_disabled")
+        set(v) = com.missax.core.Prefs.putBoolean("ext_sync_disabled", v)
+
+    private fun universeOverrides(): Map<String, Set<String>> =
+        com.missax.core.Prefs.getString("ext_universes")?.let { raw ->
+            runCatching {
+                val o = org.json.JSONObject(raw)
+                o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }
+            }.getOrNull()
+        }.orEmpty()
+
+    fun setUniverses(file: String, universes: Set<String>) {
+        val all = universeOverrides().toMutableMap()
+        all[file] = universes
+        com.missax.core.Prefs.putString("ext_universes", org.json.JSONObject(all.mapValues { org.json.JSONArray(it.value.toList()) }).toString())
+        publish()
+    }
+
+    private fun priorities(): Set<String> =
+        com.missax.core.Prefs.getString("ext_priority")?.split('|')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
+    fun isPriority(file: String) = file in priorities()
+
+    fun setPriority(file: String, on: Boolean) {
+        val p = if (on) priorities() + file else priorities() - file
+        com.missax.core.Prefs.putString("ext_priority", p.joinToString("|"))
+        publish()
+    }
+
+    data class Info(
+        val file: String,
+        val name: String,
+        val version: Int,
+        val sources: List<String>,
+        val universes: Set<String>,
+        val priority: Boolean,
+        val openSettings: ((Context) -> Unit)?,
+    )
+
+    /** Extensions chargées, pour l'écran de réglages. */
+    fun list(): List<Info> {
+        val providers = _state.value.providers
+        val versions = readVersions()
+        return synchronized(loaded) { loaded.toMap() }.map { (file, plugin) ->
+            val entry = synchronized(entryByFile) { entryByFile[file] }
+            Info(
+                file = file,
+                name = entry?.name ?: entry?.internalName ?: File(file).nameWithoutExtension,
+                version = versions[file] ?: 0,
+                sources = providers.filter { it.sourcePlugin == file }.map { it.name },
+                universes = universeOverrides()[file] ?: synchronized(universesByFile) { universesByFile[file] }.orEmpty(),
+                priority = isPriority(file),
+                openSettings = (plugin as? Plugin)?.openSettings,
+            )
+        }.sortedWith(compareByDescending<Info> { it.priority }.thenBy { it.name.lowercase() })
+    }
+
+    /** Mettre à jour maintenant (bouton des réglages). */
+    fun syncNow() {
+        XApp.scope.launch {
+            publish(loading = true)
+            runCatching { sync(force = true) }.onFailure { Log.e(TAG, "Synchronisation", it) }
+            publish(loading = false)
+        }
+    }
+
+    /** Configuration de cet appareil, au format de extensions/config.json (univers modifiés compris). */
+    fun exportJson(): String {
+        val over = universeOverrides()
+        val arr = org.json.JSONArray()
+        lastConfig.forEach { e ->
+            val file = fileFor(e).absolutePath
+            arr.put(
+                org.json.JSONObject().put("depot", e.repositoryUrl).put("extension", e.internalName)
+                    .apply { e.name?.let { put("nom", it) } }
+                    .put("univers", org.json.JSONArray((over[file] ?: e.universes).toList()))
+            )
+        }
+        return org.json.JSONObject().put("extensions", arr).toString(2)
+    }
 
     fun start(context: Context) {
         if (job != null) return
@@ -91,7 +181,10 @@ object Extensions {
     }
 
     private fun publish(loading: Boolean = _state.value.loading, message: String? = null) {
+        val prio = priorities()
+        // Extensions prioritaires d'abord : récoltées et cherchées en premier.
         val providers = APIHolder.allProviders.withLock { APIHolder.allProviders.toList() }
+            .sortedByDescending { it.sourcePlugin in prio }
         _state.value = State(providers, loading, message, _state.value.generation + 1)
     }
 
@@ -110,10 +203,15 @@ object Extensions {
             .forEach { (entry, file) -> load(file, entry) }
     }
 
-    private suspend fun sync() {
+    private suspend fun sync(force: Boolean = false) {
+        if (syncDisabled && !force) {
+            lastConfig = Content.cached(appContext, ExtensionConfig.PATH)?.let { ExtensionConfig.parse(it) }.orEmpty()
+            return
+        }
         val text = Content.download(appContext, ExtensionConfig.PATH) { ExtensionConfig.parse(it) != null }
             ?: Content.cached(appContext, ExtensionConfig.PATH)
         val config = text?.let { ExtensionConfig.parse(it) } ?: return
+        lastConfig = config
         val versions = readVersions()
         var changed = false
 
@@ -213,6 +311,7 @@ object Extensions {
                 instance.resources = Resources(assets, appContext.resources.displayMetrics, appContext.resources.configuration)
             }
             synchronized(universesByFile) { universesByFile[path] = entry.universes }
+            synchronized(entryByFile) { entryByFile[path] = entry }
             loaded[path] = instance
             // Certaines extensions (LIVETVProvider...) attendent l'activité, comme dans l'appli actuelle.
             if (instance is Plugin) instance.load(CommonActivity.activity ?: appContext) else instance.load()

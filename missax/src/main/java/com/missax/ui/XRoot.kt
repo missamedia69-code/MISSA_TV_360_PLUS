@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,16 @@ fun XRoot() {
         }
         Nav.pinRequest?.let { PinRequestDialog(it) }
         if (Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
+        // Licence, annonces, mises à jour (écran de blocage par-dessus tout).
+        LicenceGate()
+        LaunchedEffect(Nav.current, Nav.page, Nav.universe) {
+            com.missax.core.account.CrashReports.noteScreen(
+                when (val c = Nav.current) {
+                    Screen.Main -> if (Nav.page == Page.UNIVERSE) "univers:" + Nav.universe.id else Nav.page.name.lowercase()
+                    else -> c.javaClass.simpleName
+                }
+            )
+        }
     }
 }
 
@@ -112,7 +123,7 @@ private fun PageContent() {
             else -> key(u) { UniverseScreen(u) } // une position de défilement par univers
         }
         Page.SEARCH -> SearchScreen()
-        Page.DOWNLOADS -> ComingSoon(stringResource(R.string.nav_downloads))
+        Page.DOWNLOADS -> DownloadsScreen()
         Page.SETTINGS -> SettingsPage()
         Page.PROFILE -> ProfilePage()
     }
@@ -216,7 +227,7 @@ private fun BottomItem(icon: String, label: String, selected: Boolean, onClick: 
 
 @Composable
 private fun UniverseSheet(onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 620.dp)
                 .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(16.dp),
@@ -238,7 +249,7 @@ private fun UniverseSheet(onClose: () -> Unit) {
 
 @Composable
 private fun QuitDialog(onQuit: () -> Unit, onStay: () -> Unit) {
-    Dialog(onDismissRequest = onStay) {
+    TvDialog(onDismissRequest = onStay) {
         Column(
             Modifier.background(XColors.Surface, RoundedCornerShape(16.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),

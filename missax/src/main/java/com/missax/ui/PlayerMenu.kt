@@ -66,6 +66,35 @@ object PlayerPrefs {
         get() = Prefs.getString("sub_bottom")?.toFloatOrNull() ?: 0.08f
         set(v) = Prefs.putString("sub_bottom", v.toString())
 
+    /** Qualité préférée : hauteur maximale de l'image (0 = automatique). */
+    var maxHeight: Int
+        get() = Prefs.getString("pl_max_height")?.toIntOrNull() ?: 0
+        set(v) = Prefs.putString("pl_max_height", v.toString())
+
+    /** Langues préférées (code ISO : fr, en... ; vide = celle de la source). */
+    var audioLang: String
+        get() = Prefs.getString("pl_audio_lang") ?: ""
+        set(v) = Prefs.putString("pl_audio_lang", v)
+
+    var subLang: String
+        get() = Prefs.getString("pl_sub_lang") ?: ""
+        set(v) = Prefs.putString("pl_sub_lang", v)
+
+    /** Durée de saut (gauche / droite, double appui). */
+    var seekMs: Long
+        get() = Prefs.getString("pl_seek_ms")?.toLongOrNull() ?: 10_000L
+        set(v) = Prefs.putString("pl_seek_ms", v.toString())
+
+    /** Lecture automatique de l'épisode suivant. */
+    var autoNext: Boolean
+        get() = Prefs.getBoolean("pl_auto_next", true)
+        set(v) = Prefs.putBoolean("pl_auto_next", v)
+
+    /** Lecteur externe (VLC, MX Player...) pour les films et séries. */
+    var external: Boolean
+        get() = Prefs.getBoolean("pl_external", false)
+        set(v) = Prefs.putBoolean("pl_external", v)
+
     fun applySubtitles(view: PlayerView) {
         val sv = view.subtitleView ?: return
         sv.setApplyEmbeddedStyles(false)
@@ -131,7 +160,20 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
     ).joinToString(" · ").ifBlank { context.getString(R.string.default_track, n) }
 
     val choices: List<Choice> = when (tab) {
-        Tab.SOURCES -> state.sources.mapIndexed { i, s -> Choice(s.label, i == state.index) { XPlayer.selectSource(context, i) } } +
+        Tab.SOURCES -> listOfNotNull(
+                // Télécharger en tête du menu : seul chemin sûr à la télécommande sur TV.
+                state.meta?.takeIf { !live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(it, state.current) }?.let { m ->
+                    val have = com.missax.core.downloads.Downloads.items.value.any { it.id == com.missax.core.downloads.Downloads.idFor(m) }
+                    Choice(if (have) "✓  " + stringResource(R.string.dl_added) else "⬇  " + stringResource(R.string.dl_download), have) {
+                        val src = state.current
+                        if (!have && src != null) {
+                            com.missax.core.downloads.Downloads.add(context, m, src)
+                            android.widget.Toast.makeText(context, context.getString(R.string.dl_queued, m.title), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        onClose()
+                    }
+                },
+            ) + state.sources.mapIndexed { i, s -> Choice(s.label, i == state.index) { XPlayer.selectSource(context, i) } } +
             listOfNotNull(if (state.meta != null) Choice("↻  " + stringResource(R.string.reload_links), false) { Links.reload(context); onClose() } else null)
         Tab.QUALITY -> trackChoices(C.TRACK_TYPE_VIDEO, { f, n -> if (f.height > 0) "${f.height}p" + (f.bitrate.takeIf { it > 0 }?.let { " · ${it / 1000} kb/s" } ?: "") else context.getString(R.string.default_track, n) }, stringResource(R.string.auto))
         Tab.AUDIO -> trackChoices(C.TRACK_TYPE_AUDIO, ::langOf, null)
@@ -148,7 +190,7 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
         }
     }
 
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 560.dp)
                 .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(18.dp),
@@ -178,7 +220,7 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun SubtitleStyle(view: PlayerView?) {
+fun SubtitleStyle(view: PlayerView?) {
     var size by remember { mutableStateOf(PlayerPrefs.subSize) }
     var style by remember { mutableStateOf(PlayerPrefs.subStyle) }
     var bottom by remember { mutableStateOf(PlayerPrefs.subBottom) }

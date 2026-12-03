@@ -115,7 +115,7 @@ fun DetailScreen(item: XItem, sources: List<XItem>) {
     }
 
     if (choosing) {
-        Dialog(onDismissRequest = { choosing = false }) {
+        TvDialog(onDismissRequest = { choosing = false }) {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp)
                     .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),

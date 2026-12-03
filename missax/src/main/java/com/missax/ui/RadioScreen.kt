@@ -223,7 +223,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onSubmit: () 
 private fun AddRadioDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    Dialog(onDismissRequest = onDismiss) {
+    TvDialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

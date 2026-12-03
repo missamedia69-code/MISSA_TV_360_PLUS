@@ -41,6 +41,7 @@ class XActivity : AppCompatActivity() {
         YouTubeCatalog.start(this)
         com.missax.core.audio.PodcastCatalog.start(this)
         Universes.start(this)
+        com.missax.core.downloads.Downloads.resumeOnLaunch(this)
         setContent { XRoot() }
     }
 

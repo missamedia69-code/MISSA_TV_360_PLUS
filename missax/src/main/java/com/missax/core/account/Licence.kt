@@ -1,0 +1,310 @@
+package com.missax.core.account
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import android.util.Log
+import androidx.compose.runtime.mutableStateOf
+import com.lagradost.cloudstream3.app
+import com.missax.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.UUID
+
+/**
+ * Essai de 24 h et abonnement SebPay : même serveur et même logique que MISSA TV 360 PLUS
+ * (ui/activation/MissaLicence.kt). Le serveur décide ; l'appli garde sa dernière réponse pour
+ * fonctionner 3 jours hors connexion. Tant que le serveur n'a jamais répondu « enforced »,
+ * rien n'est bloqué.
+ *
+ * Même empreinte d'appareil que MISSA TV 360 PLUS : l'essai et l'abonnement de l'appareil
+ * valent pour les deux applis (réinstaller ou changer d'appli ne relance pas l'essai).
+ */
+object Licence {
+    private const val TAG = "MissaXLicence"
+    const val API_BASE = "https://missatv.pages.dev/api/"
+    const val SITE_ACTIVATE = "missatv.pages.dev/activer"
+
+    private const val PREFS = "missax_licence"
+    private const val HOUR = 60L * 60 * 1000
+    private const val OFFLINE_MS = 3 * 24 * HOUR
+    private const val REFRESH_MS = 15L * 60 * 1000
+
+    /**
+     * Version annoncée au serveur : « X-0.1.0 ». Le préfixe distingue MISSA X TV dans
+     * l'administration, et évite que le serveur la prenne pour une très vieille MISSA TV 360
+     * PLUS (version < 4.9.3 : bloquée quand la protection des contenus est active).
+     */
+    val version: String get() = "X-" + BuildConfig.VERSION_NAME
+
+    enum class Verdict(val blocked: Boolean) { OPEN(false), GRACE(false), BLOCKED_PAY(true), BLOCKED_OFFLINE(true), BANNED(true) }
+
+    data class Snapshot(
+        val enforced: Boolean,
+        val state: String,
+        val code: String,
+        val trialEndsAt: Long,
+        val expiresAt: Long,
+        val graceEndsAt: Long,
+        val payUrl: String,
+        val serverOffset: Long,
+        val lastOk: Long,
+    )
+
+    /** État lu par l'interface (écran de blocage, Mon abonnement). */
+    val verdict = mutableStateOf(Verdict.OPEN)
+    val snapshot = mutableStateOf<Snapshot?>(null)
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun init(ctx: Context) {
+        snapshot.value = readSnapshot(ctx)
+        verdict.value = computeVerdict(ctx)
+    }
+
+    /** Empreinte de l'appareil (ANDROID_ID haché ; l'ID brut ne quitte jamais l'appareil). */
+    @SuppressLint("HardwareIds")
+    fun deviceId(ctx: Context): String {
+        val androidId = runCatching { Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) }
+            .getOrNull()?.takeIf { it.isNotBlank() && it != "9774d56d682e549c" }
+        val base = androidId ?: prefs(ctx).getString("fallback_id", null)
+            ?: UUID.randomUUID().toString().also { prefs(ctx).edit().putString("fallback_id", it).apply() }
+        val digest = MessageDigest.getInstance("SHA-256").digest("missatv:$base".toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun model() = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(80)
+
+    private fun readSnapshot(ctx: Context): Snapshot? {
+        val p = prefs(ctx)
+        if (!p.contains("lastOk")) return null
+        return Snapshot(
+            enforced = p.getBoolean("enforced", false),
+            state = p.getString("state", "") ?: "",
+            code = p.getString("code", "") ?: "",
+            trialEndsAt = p.getLong("trialEndsAt", 0),
+            expiresAt = p.getLong("expiresAt", 0),
+            graceEndsAt = p.getLong("graceEndsAt", 0),
+            payUrl = p.getString("payUrl", "") ?: "",
+            serverOffset = p.getLong("serverOffset", 0),
+            lastOk = p.getLong("lastOk", 0),
+        )
+    }
+
+    fun computeVerdict(ctx: Context, now: Long = System.currentTimeMillis()): Verdict {
+        val s = readSnapshot(ctx) ?: return Verdict.OPEN
+        if (s.state == "banned") return Verdict.BANNED
+        if (!s.enforced) return Verdict.OPEN
+        // Trop longtemps sans vérification, ou horloge reculée : il faut se reconnecter.
+        if (now - s.lastOk > OFFLINE_MS || now < s.lastOk - HOUR) return Verdict.BLOCKED_OFFLINE
+        val serverNow = now + s.serverOffset
+        return when {
+            s.expiresAt > serverNow -> Verdict.OPEN
+            s.graceEndsAt > serverNow -> Verdict.GRACE
+            s.expiresAt == 0L && s.trialEndsAt > serverNow -> Verdict.OPEN
+            else -> Verdict.BLOCKED_PAY
+        }
+    }
+
+    /** Recalcule l'état (sans réseau) et le publie pour l'interface. */
+    fun update(ctx: Context): Verdict {
+        snapshot.value = readSnapshot(ctx)
+        return computeVerdict(ctx).also { verdict.value = it }
+    }
+
+    /** Jeton d'accès aux contenus du site encore valable au moins 5 min, ou null. */
+    fun contentToken(ctx: Context, now: Long = System.currentTimeMillis()): String? {
+        val p = prefs(ctx)
+        val token = p.getString("contentToken", null)?.takeIf { it.isNotBlank() } ?: return null
+        return token.takeIf { p.getLong("contentTokenExpiresAt", 0) - now > 5 * 60_000 }
+    }
+
+    fun shouldRefresh(ctx: Context, now: Long = System.currentTimeMillis()): Boolean {
+        val lastTry = prefs(ctx).getLong("lastTry", 0)
+        if (now - lastTry > REFRESH_MS || now < lastTry) return true
+        val s = readSnapshot(ctx) ?: return true
+        val serverNow = now + s.serverOffset
+        val next = listOf(s.trialEndsAt, s.expiresAt, s.graceEndsAt).filter { it > serverNow }.minOrNull()
+        return next != null && next - serverNow < REFRESH_MS && now - lastTry > 60_000
+    }
+
+    /** Demande l'état au serveur et le garde. Faux si le serveur n'a pas répondu. */
+    suspend fun refresh(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+        val p = prefs(ctx)
+        p.edit().putLong("lastTry", System.currentTimeMillis()).apply()
+        try {
+            val sent = System.currentTimeMillis()
+            val res = app.post(
+                API_BASE + "licence",
+                json = mapOf(
+                    "deviceId" to deviceId(ctx),
+                    "model" to model(),
+                    "version" to version,
+                    "android" to (Build.VERSION.RELEASE ?: ""),
+                ),
+                timeout = 15L,
+            )
+            if (!res.isSuccessful) return@withContext false
+            val j = JSONObject(res.text)
+            val received = System.currentTimeMillis()
+            val serverTime = j.optLong("serverTime", received)
+            p.edit().apply {
+                putBoolean("enforced", j.optBoolean("enforced", false))
+                putString("state", j.optString("state"))
+                putString("code", j.optString("code"))
+                putLong("trialEndsAt", j.optLong("trialEndsAt"))
+                putLong("expiresAt", j.optLong("expiresAt"))
+                putLong("graceEndsAt", j.optLong("graceEndsAt"))
+                putString("payUrl", j.optString("payUrl"))
+                j.optJSONArray("plans")?.let { putString("plans", it.toString()) }
+                putLong("serverOffset", serverTime - (sent + received) / 2)
+                putLong("lastOk", received)
+                val token = j.optString("contentToken")
+                if (token.isNotBlank()) {
+                    putString("contentToken", token)
+                    putLong("contentTokenExpiresAt", j.optLong("contentTokenExpiresAt"))
+                } else {
+                    remove("contentToken")
+                    remove("contentTokenExpiresAt")
+                }
+            }.apply()
+            withContext(Dispatchers.Main) { update(ctx) }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Licence : ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    data class Plan(val id: String, val amount: Int, val currency: String, val days: Int)
+
+    /** Formules du dernier contact (prix fixés par le serveur), sinon les formules habituelles. */
+    fun plans(ctx: Context): List<Plan> {
+        val parsed = prefs(ctx).getString("plans", null)?.let { text ->
+            runCatching {
+                val arr = JSONArray(text)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optString("id")
+                    if (!Regex("^(m[1-9]|year)$").matches(id)) return@mapNotNull null
+                    Plan(id, o.optInt("amount"), o.optString("currency", "XAF"), o.optInt("days"))
+                }
+            }.getOrNull()
+        }
+        return parsed?.takeIf { it.isNotEmpty() } ?: listOf(
+            Plan("m1", 1000, "XAF", 30), Plan("m3", 3000, "XAF", 90),
+            Plan("m6", 6000, "XAF", 180), Plan("year", 10000, "XAF", 365),
+        )
+    }
+
+    /** Page Activer qui lance le paiement de [planId] pour CET appareil (QR code). */
+    fun payUrlFor(ctx: Context, planId: String): String? {
+        val base = readSnapshot(ctx)?.payUrl?.takeIf { it.startsWith("https://") } ?: return null
+        return base + (if (base.contains('?')) "&" else "?") + "plan=" + planId
+    }
+
+    /** Crée le paiement chez le prestataire (téléphone : page ouverte directement). */
+    suspend fun createPayment(ctx: Context, planId: String): String? = withContext(Dispatchers.IO) {
+        val code = readSnapshot(ctx)?.code?.takeIf { it.isNotBlank() } ?: return@withContext null
+        runCatching {
+            val res = app.post(API_BASE + "pay", json = mapOf("code" to code, "plan" to planId), timeout = 20L)
+            JSONObject(res.text).optString("gatewayUrl").takeIf { it.startsWith("https://") }
+        }.getOrNull()
+    }
+
+    enum class LinkResult { OK, BAD_CODE, NO_SUBSCRIPTION, TOO_MANY, LOCKED, NETWORK }
+
+    /** Rattache cet appareil à l'abonnement de l'appareil qui a payé (2 appareils par abonnement). */
+    suspend fun link(ctx: Context, ownerCode: String): LinkResult = withContext(Dispatchers.IO) {
+        val code = readSnapshot(ctx)?.code?.takeIf { it.isNotBlank() } ?: return@withContext LinkResult.NETWORK
+        try {
+            val res = app.post(API_BASE + "link", json = mapOf("code" to code, "ownerCode" to ownerCode.trim()), timeout = 15L)
+            val j = runCatching { JSONObject(res.text) }.getOrNull() ?: return@withContext LinkResult.NETWORK
+            if (j.optBoolean("ok")) {
+                refresh(ctx)
+                return@withContext LinkResult.OK
+            }
+            when (j.optString("error")) {
+                "too_many_devices" -> LinkResult.TOO_MANY
+                "too_many_attempts" -> LinkResult.LOCKED
+                "no_subscription" -> LinkResult.NO_SUBSCRIPTION
+                "unknown_code", "bad_request" -> LinkResult.BAD_CODE
+                else -> LinkResult.NETWORK
+            }
+        } catch (e: Exception) {
+            LinkResult.NETWORK
+        }
+    }
+
+    data class Device(val code: String, val model: String?, val lastSeen: Long, val current: Boolean, val inactive: Boolean)
+    data class Devices(val subscribed: Boolean, val devices: List<Device>, val maxDevices: Int, val detachesLeft: Int)
+
+    /** Appareils de l'abonnement (null : pas de réponse du serveur). */
+    suspend fun devices(ctx: Context): Devices? = withContext(Dispatchers.IO) {
+        runCatching {
+            val res = app.post(API_BASE + "devices", json = mapOf("deviceId" to deviceId(ctx)), timeout = 15L)
+            val j = JSONObject(res.text)
+            if (j.has("error")) return@runCatching null
+            val arr = j.optJSONArray("devices")
+            Devices(
+                subscribed = j.optBoolean("subscribed"),
+                devices = (0 until (arr?.length() ?: 0)).mapNotNull { i ->
+                    val o = arr?.optJSONObject(i) ?: return@mapNotNull null
+                    Device(
+                        o.optString("code"), o.optString("model").takeIf { it.isNotBlank() && it != "null" },
+                        o.optLong("lastSeen"), o.optBoolean("current"), o.optBoolean("inactive"),
+                    )
+                },
+                maxDevices = j.optInt("maxDevices", 2),
+                detachesLeft = j.optInt("detachesLeft", 0),
+            )
+        }.getOrNull()
+    }
+
+    enum class DetachResult { OK, LIMIT, REFUSED, NETWORK }
+
+    suspend fun detach(ctx: Context, code: String): DetachResult = withContext(Dispatchers.IO) {
+        try {
+            val res = app.post(API_BASE + "devices/detach", json = mapOf("deviceId" to deviceId(ctx), "code" to code), timeout = 15L)
+            val j = runCatching { JSONObject(res.text) }.getOrNull() ?: return@withContext DetachResult.NETWORK
+            when {
+                j.optBoolean("ok") -> DetachResult.OK
+                j.optString("error") == "too_many_detaches" -> DetachResult.LIMIT
+                j.has("error") -> DetachResult.REFUSED
+                else -> DetachResult.NETWORK
+            }
+        } catch (e: Exception) {
+            DetachResult.NETWORK
+        }
+    }
+
+    /**
+     * Rappel avant la fin de l'essai (moins de 3 h) ou de l'abonnement (moins de 3 jours) :
+     * moment de fin (heure du serveur), au plus une fois toutes les 10 h ; null sinon.
+     */
+    fun takeExpiryReminder(ctx: Context, now: Long = System.currentTimeMillis()): Pair<Long, Boolean>? {
+        val s = readSnapshot(ctx) ?: return null
+        if (!s.enforced) return null
+        val serverNow = now + s.serverOffset
+        val (endsAt, trial) = when {
+            s.expiresAt > serverNow -> (s.expiresAt.takeIf { it - serverNow < 3 * 24 * HOUR } ?: return null) to false
+            s.expiresAt == 0L && s.trialEndsAt > serverNow -> (s.trialEndsAt.takeIf { it - serverNow < 3 * HOUR } ?: return null) to true
+            else -> return null
+        }
+        val p = prefs(ctx)
+        if (now - p.getLong("expiryShown", 0) < 10 * HOUR) return null
+        p.edit().putLong("expiryShown", now).apply()
+        return endsAt to trial
+    }
+
+    fun takeGraceReminder(ctx: Context, now: Long = System.currentTimeMillis()): Boolean {
+        val p = prefs(ctx)
+        if (now - p.getLong("graceShown", 0) < 20 * HOUR) return false
+        p.edit().putLong("graceShown", now).apply()
+        return true
+    }
+}

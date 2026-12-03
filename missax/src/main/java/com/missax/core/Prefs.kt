@@ -32,6 +32,11 @@ object Prefs {
     var lightDevice = false
         private set
 
+    /** Réglage « Appareil léger » : auto, on, off (appliqué au prochain démarrage). */
+    var lightMode: String
+        get() = sp.getString("light_device", "auto") ?: "auto"
+        set(v) { sp.edit().putString("light_device", v).apply() }
+
     fun init(context: Context) {
         sp = context.getSharedPreferences("missax_prefs", Context.MODE_PRIVATE)
         _dataSaver = sp.getBoolean("data_saver", false)

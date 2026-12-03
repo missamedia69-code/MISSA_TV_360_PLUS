@@ -454,7 +454,7 @@ fun UpdatedLabel(updatedAt: Long, refreshing: Boolean, modifier: Modifier = Modi
 private fun SourcesDialog(title: String, content: UniverseContent, f: UFilter, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var excluded by remember { mutableStateOf(f.excluded) }
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 560.dp)
                 .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
@@ -506,7 +506,7 @@ private fun SourcesDialog(title: String, content: UniverseContent, f: UFilter, o
 
 @Composable
 private fun CategoriesDialog(rows: List<URow>, f: UFilter, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 560.dp)
                 .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
@@ -542,7 +542,8 @@ private fun ResumeRow(entries: List<HistoryEntry>, audio: Boolean, onOptions: (H
                 val item = e.xItem ?: return@items
                 val label = listOfNotNull(
                     listOfNotNull(e.season?.let { "S$it" }, e.episode?.let { "E$it" }).joinToString("").ifBlank { null },
-                    if (e.durationMs > 0) formatTime(e.durationMs - e.positionMs) else null,
+                    // Durée de plus de 6 h : source mal décrite, on ne l’affiche pas.
+                    if (e.durationMs in 1..6 * 3_600_000L) formatTime(e.durationMs - e.positionMs) else null,
                 ).joinToString(" · ")
                 PosterCard(
                     item.copy(subtitle = label.ifBlank { null }), horizontal, progress = e.fraction,
@@ -555,7 +556,7 @@ private fun ResumeRow(entries: List<HistoryEntry>, audio: Boolean, onOptions: (H
 
 @Composable
 private fun ResumeOptions(entry: HistoryEntry, onRemove: () -> Unit, onClear: () -> Unit, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         Column(
             Modifier.background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Mise à jour de l'appli depuis l'appli (comme MISSA TV 360 PLUS) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android TV : pas d'écran tactile ni de leanback obligatoires (téléphones et box) -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -44,6 +47,27 @@
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
+        </service>
+
+        <!-- Téléchargements : service de premier plan pendant qu'ils avancent -->
+        <service
+            android:name=".core.downloads.XDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Résultat de l'installation d'une mise à jour -->
+        <receiver
+            android:name=".core.account.Updater$InstallReceiver"
+            android:exported="false" />
+
+        <!-- Langue de l'appli (Paramètres) gardée sur Android 12 et moins -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
         </service>
     </application>
 </manifest>

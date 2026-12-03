@@ -163,6 +163,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.coil.svg) // logos de chaînes en SVG
     implementation(libs.room.runtime) // favoris, historique, reprise
+    implementation(libs.qrcode.kotlin) // QR codes : paiement SebPay, e-mail d'assistance
+    implementation(libs.work.runtime.ktx) // signe de vie quotidien, notification de mise à jour
     ksp(libs.room.compiler)
     implementation(libs.newpipeextractor) // YouTube : Docs & Live, Enfants, bandes-annonces
 

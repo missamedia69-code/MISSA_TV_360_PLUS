@@ -168,7 +168,7 @@ private fun MatchSources(m: Sports.Match, onClose: () -> Unit) {
     val sportChannels = remember { LiveTv.state.value.channels.filter { it.group.contains("Sport") }.take(12) }
     val found: List<Found> = (results.channels + more.channels + sportChannels).distinctBy { it.url }.map { Found.Tv(it) } +
         (results.bySource + more.bySource).flatMap { it.second }.distinctBy { it.apiName + it.url }.map { Found.Ext(it) }
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).background(XColors.Surface, RoundedCornerShape(16.dp)).padding(18.dp)) {
             Text(if (m.isTeamMatch) "${m.home!!.name} – ${m.away!!.name}" else (m.title ?: m.competition),
                 color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)

@@ -45,6 +45,8 @@ data class XSource(
     val referer: String? = null,
     /** Son à lire en même temps que [url] (vidéos YouTube : image et son séparés). */
     val audioUrl: String? = null,
+    /** Téléchargement terminé : [url] est son identifiant, lu depuis le dossier (hors connexion). */
+    val offline: Boolean = false,
 ) {
     enum class Kind { AUTO, HLS, DASH, PROGRESSIVE }
 }
@@ -116,8 +118,8 @@ object XPlayer {
         }
         val player = ExoPlayer.Builder(context, renderers)
             .setHandleAudioBecomingNoisy(true)
-            .setSeekBackIncrementMs(10_000)
-            .setSeekForwardIncrementMs(10_000)
+            .setSeekBackIncrementMs(com.missax.ui.PlayerPrefs.seekMs)
+            .setSeekForwardIncrementMs(com.missax.ui.PlayerPrefs.seekMs)
             .build()
         // Progression enregistrée toutes les 10 s (et à chaque pause).
         main.launch {
@@ -262,8 +264,14 @@ object XPlayer {
                 })
             }.build()
 
-        val factory = DefaultMediaSourceFactory(dataSource)
-        val media = factory.createMediaSource(item)
+        val offline = if (src.offline) com.missax.core.downloads.Downloads.mediaItem(context, src.url) else null
+        val factory = DefaultMediaSourceFactory(
+            if (offline != null) com.missax.core.downloads.Downloads.offlineFactory(context) else dataSource
+        )
+        val media = factory.createMediaSource(
+            offline?.buildUpon()?.setMediaMetadata(item.mediaMetadata)?.build() ?: item
+        )
+        applyPreferences(player)
         val source = src.audioUrl?.let { audio ->
             androidx.media3.exoplayer.source.MergingMediaSource(
                 media, factory.createMediaSource(MediaItem.fromUri(Uri.parse(audio))),
@@ -274,6 +282,17 @@ object XPlayer {
         pendingSeek = 0L
         player.prepare()
         player.playWhenReady = true
+    }
+
+    /** Réglages du lecteur : qualité maximale, langues audio et sous-titres préférées. */
+    private fun applyPreferences(player: ExoPlayer) {
+        val max = com.missax.ui.PlayerPrefs.maxHeight.takeIf { it > 0 }
+            ?: if (com.missax.core.Prefs.lightDevice) 720 else Int.MAX_VALUE
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, max)
+            .setPreferredAudioLanguage(com.missax.ui.PlayerPrefs.audioLang.ifBlank { null })
+            .setPreferredTextLanguage(com.missax.ui.PlayerPrefs.subLang.ifBlank { null })
+            .build()
     }
 
     private fun guessMime(url: String): String? {

@@ -133,7 +133,7 @@ private fun ProfileEditor(start: Profile, onClose: () -> Unit) {
         if (saved.id == Profiles.current.id) Nav.reset()
         onClose()
     }
-    Dialog(onDismissRequest = onClose) {
+    TvDialog(onDismissRequest = onClose) {
         LazyColumn(
             Modifier.fillMaxWidth().heightIn(max = 600.dp).background(XColors.Surface, RoundedCornerShape(16.dp)),
             contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -200,7 +200,7 @@ fun PinPad(title: String, error: String?, onDone: (String) -> Unit, onCancel: ()
         code += d
         if (code.length == 4) { val c = code; code = ""; onDone(c) }
     }
-    Dialog(onDismissRequest = onCancel) {
+    TvDialog(onDismissRequest = onCancel) {
         Column(
             Modifier.background(XColors.Surface, RoundedCornerShape(16.dp)).padding(24.dp)
                 .onPreviewKeyEvent { e ->

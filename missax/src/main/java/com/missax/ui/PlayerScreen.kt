@@ -104,10 +104,21 @@ fun PlayerScreen(zap: List<Channel>?) {
         typed.toIntOrNull()?.let { LiveZap.jump(it) }
         typed = ""
     }
+    // Lecteur externe (réglage) : films et séries s'ouvrent dans VLC, MX Player...
+    LaunchedEffect(state.sources.firstOrNull()?.url) {
+        val src = state.sources.firstOrNull() ?: return@LaunchedEffect
+        if (!PlayerPrefs.external || live || state.meta == null || state.audio != null || src.offline || src.audioUrl != null) return@LaunchedEffect
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(android.net.Uri.parse(src.url), if (src.kind == com.missax.core.player.XSource.Kind.HLS) "application/x-mpegURL" else "video/*")
+            .putExtra("title", state.title)
+            .putExtra("headers", (src.headers + listOfNotNull(src.referer?.let { "Referer" to it })).flatMap { listOf(it.key, it.value) }.toTypedArray())
+        val ok = runCatching { context.startActivity(android.content.Intent.createChooser(intent, state.title)) }.isSuccess
+        if (ok) { XPlayer.stop(); Nav.back() }
+    }
     // Épisode suivant : compte à rebours dans les 15 dernières secondes.
     LaunchedEffect(state.meta?.dataUrl, nextCancelled) {
         countdown = null
-        if (live || nextCancelled) return@LaunchedEffect
+        if (live || nextCancelled || !PlayerPrefs.autoNext) return@LaunchedEffect
         while (true) {
             delay(1_000)
             if (XPlayer.state.value.meta?.next == null) continue
@@ -138,10 +149,10 @@ fun PlayerScreen(zap: List<Channel>?) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> when {
                     controllerShown -> false
                     live -> { channelList = true; true } // liste des chaînes + guide
-                    else -> { XPlayer.seekBy(-10_000); flash = "−10 s"; true }
+                    else -> { XPlayer.seekBy(-PlayerPrefs.seekMs); flash = "−${PlayerPrefs.seekMs / 1000} s"; true }
                 }
                 KeyEvent.KEYCODE_GUIDE -> if (live) { channelList = true; true } else false
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(10_000); flash = "+10 s"; true } else false
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(PlayerPrefs.seekMs); flash = "+${PlayerPrefs.seekMs / 1000} s"; true } else false
                 KeyEvent.KEYCODE_MENU -> { menu = true; true }
                 KeyEvent.KEYCODE_MEDIA_NEXT -> if (!live) Links.playNext(context) else { LiveZap.step(+1); true }
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (live) {
@@ -240,6 +251,18 @@ fun PlayerScreen(zap: List<Channel>?) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (state.meta?.next != null) Pill("⏭  " + stringResource(R.string.next_episode_short), false) { Links.playNext(context) }
+                if (!live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(state.meta, state.current)) {
+                    val dl by com.missax.core.downloads.Downloads.items.collectAsState()
+                    val id = state.meta?.let { com.missax.core.downloads.Downloads.idFor(it) }
+                    val have = dl.any { it.id == id }
+                    Pill(if (have) "✓  " + stringResource(R.string.dl_added) else "⬇  " + stringResource(R.string.dl_download), false) {
+                        val m = state.meta; val src = state.current
+                        if (!have && m != null && src != null) {
+                            com.missax.core.downloads.Downloads.add(context, m, src)
+                            android.widget.Toast.makeText(context, context.getString(R.string.dl_queued, m.title), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
                 Pill("⚙  " + stringResource(R.string.player_menu), false) { menu = true }
                 if (!tv) Pill("🔒", false) { locked = true; view?.hideController() }
             }
@@ -291,8 +314,8 @@ private fun Gestures(
                     onTap = { if (locked) onLockedTap() else view?.showController() },
                     onDoubleTap = { off ->
                         if (locked || live) return@detectTapGestures
-                        if (off.x < size.width / 2) { XPlayer.seekBy(-10_000); onFlash("−10 s") }
-                        else { XPlayer.seekBy(10_000); onFlash("+10 s") }
+                        if (off.x < size.width / 2) { XPlayer.seekBy(-PlayerPrefs.seekMs); onFlash("−${PlayerPrefs.seekMs / 1000} s") }
+                        else { XPlayer.seekBy(PlayerPrefs.seekMs); onFlash("+${PlayerPrefs.seekMs / 1000} s") }
                     },
                 )
             }

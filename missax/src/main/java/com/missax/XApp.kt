@@ -15,6 +15,7 @@ import com.missax.core.plugins.Extensions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.conscrypt.Conscrypt
 import java.security.Security
 
@@ -39,6 +40,11 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         com.missax.core.db.Library.init(this, com.missax.core.Profiles.current.id)
 
         Thread.setDefaultUncaughtExceptionHandler(CrashLog(this, Thread.getDefaultUncaughtExceptionHandler()))
+
+        // Licence (état gardé : jamais d'attente réseau au démarrage), plantages, signe de vie.
+        com.missax.core.account.Licence.init(this)
+        scope.launch { com.missax.core.account.CrashReports.collectAndSend(this@XApp) }
+        com.missax.core.account.HeartbeatWorker.schedule(this)
 
         Log.i(TAG, "MISSA X TV ${BuildConfig.VERSION_NAME} démarrée")
     }
@@ -80,6 +86,7 @@ private class CrashLog(
     override fun uncaughtException(t: Thread, e: Throwable) {
         runCatching {
             app.filesDir.resolve("last_error").printWriter().use { out ->
+                out.println(com.missax.core.account.CrashReports.SCREEN_PREFIX + (com.missax.core.account.CrashReports.screen ?: ""))
                 out.println("Extension en cours de chargement : ${Extensions.currentlyLoading ?: "aucune"}")
                 e.printStackTrace(out)
             }
