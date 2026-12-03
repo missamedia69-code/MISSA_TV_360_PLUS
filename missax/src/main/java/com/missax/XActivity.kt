@@ -38,6 +38,7 @@ class XActivity : AppCompatActivity() {
         Catalog.start(this)
         LiveTv.start(this)
         YouTubeCatalog.start(this)
+        com.missax.core.audio.PodcastCatalog.start(this)
         Universes.start(this)
         setContent { XRoot() }
     }
@@ -50,6 +51,8 @@ class XActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         XPlayer.saveProgress()
+        // Vidéo : pause en quittant l'appli (sauf image dans l'image). L'audio continue.
+        if (XPlayer.state.value.audio == null && !XWindow.pip && !isChangingConfigurations) XPlayer.pause()
     }
 
     /** Touche Accueil pendant une vidéo : image dans l'image. */

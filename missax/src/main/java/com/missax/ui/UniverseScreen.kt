@@ -183,15 +183,15 @@ fun UniverseScreen(u: XUniverse) {
                 if (tiles.isEmpty()) item(key = "nofilter") { NoResult(f) }
                 val horizontal = content.rows.firstOrNull { it.id == chip }?.horizontal == true
                 val cols = gridColumns(maxWidth, horizontal)
-                tileGrid(tiles, cols, horizontal) { Play.open(context, it) }
+                tileGrid(tiles, cols, horizontal) { Play.open(context, it, tiles) }
             } else {
                 if (rows.isEmpty()) item(key = "nofilter") { NoResult(f) }
                 val shown = if (f.expanded) rows else rows.take(FIRST_ROWS)
                 items(shown, key = { "row_" + it.id }) { row ->
-                    RowSection(row, onSeeAll = { Nav.open(Screen.Grid(u, row.id)) }) { Play.open(context, it) }
+                    RowSection(row, onSeeAll = { Nav.open(Screen.Grid(u, row.id)) }) { Play.open(context, it, row.tiles) }
                 }
                 if (u == XUniverse.HOME && favorites.isNotEmpty() && f.chip == null) item(key = "favorites") {
-                ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it) }
+                ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it, favorites) }
             }
             if (rows.size > FIRST_ROWS && !f.expanded) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

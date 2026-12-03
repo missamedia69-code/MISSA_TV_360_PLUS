@@ -113,7 +113,7 @@ fun SearchScreen() {
                 }
             }
             items(results.bySource, key = { it.first }) { (source, items) ->
-                ItemRow(source, items) { Play.open(context, it) }
+                ItemRow(source, items) { Play.open(context, it, items) }
             }
         }
     }

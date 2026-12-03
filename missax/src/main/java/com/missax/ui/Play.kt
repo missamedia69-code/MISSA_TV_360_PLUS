@@ -3,7 +3,12 @@ package com.missax.ui
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.lagradost.cloudstream3.TvType
 import com.missax.XApp
+import com.missax.core.audio.Audio
+import com.missax.core.audio.Podcasts
+import com.missax.core.audio.Radio
+import com.missax.core.player.AudioInfo
 import com.missax.core.catalog.Details
 import com.missax.core.catalog.XItem
 import com.missax.core.db.HistoryEntry
@@ -23,13 +28,43 @@ object Play {
     /** Univers où la lecture commence (la rangée « Reprendre » de cet univers la montrera). */
     val universe: String get() = if (Nav.page == Page.UNIVERSE) Nav.universe.id else XUniverse.HOME.id
 
-    /** Vignette : les vidéos YouTube se lisent tout de suite, le reste ouvre la fiche. */
-    fun open(context: Context, tile: Tile) {
+    /**
+     * Vignette : les vidéos YouTube se lisent tout de suite, la musique et la radio s'écoutent
+     * (avec [queue] comme file d'attente), un podcast ouvre ses épisodes, le reste ouvre la fiche.
+     */
+    fun open(context: Context, tile: Tile, queue: List<Tile> = emptyList()) {
+        if (audio(context, tile.item, queue.map { it.item })) return
         if (tile.item.isYouTube) youtube(context, tile.item) else Nav.openTile(tile)
     }
 
-    fun open(context: Context, item: XItem) {
+    fun open(context: Context, item: XItem, queue: List<XItem> = emptyList()) {
+        if (audio(context, item, queue)) return
         if (item.isYouTube) youtube(context, item) else Nav.open(Screen.Detail(item))
+    }
+
+    fun isMusic(item: XItem) = item.isYouTube && item.type == TvType.Music
+
+    /** Contenus audio : vrai si [item] a été pris en charge. */
+    private fun audio(context: Context, item: XItem, queue: List<XItem>): Boolean {
+        when {
+            Podcasts.isShow(item) -> Nav.open(Screen.Podcast(item))
+            item.apiName == Radio.API_NAME -> {
+                val list = queue.filter { it.apiName == Radio.API_NAME }.ifEmpty { listOf(item) }
+                Audio.play(context, list, list.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.RADIO)
+            }
+            isMusic(item) -> {
+                val list = queue.filter { isMusic(it) }.ifEmpty { listOf(item) }
+                Audio.play(context, list, list.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.MUSIC)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** « Voir le clip » : la vidéo du titre écouté. */
+    fun clip(context: Context, item: XItem) {
+        Audio.stop()
+        youtube(context, item)
     }
 
     /** Vidéo YouTube, reprise à la position enregistrée. */
@@ -61,6 +96,7 @@ object Play {
     /** « Reprendre la lecture » : bon titre, bon épisode, bonne seconde. */
     fun resume(context: Context, entry: HistoryEntry) {
         val item = entry.xItem ?: return
+        if (entry.audio) return Audio.resume(context, entry)
         val app = context.applicationContext
         Nav.open(Screen.Player())
         XApp.scope.launch {
@@ -77,6 +113,7 @@ object Play {
     /** « Regarder » depuis le carrousel : reprise, sinon premier épisode ; la fiche si rien n'est lisible. */
     fun watch(context: Context, tile: Tile) {
         val item = tile.item
+        if (audio(context, item, listOf(item))) return
         if (item.isYouTube) return youtube(context, item)
         XApp.scope.launch {
             Library.historyOf(item)?.takeIf { !it.finished }?.let { entry ->

@@ -37,6 +37,8 @@ object YouTubeCatalog {
         val live: Boolean = false,
         val minSeconds: Long = 900,
         val maxSeconds: Long = 14_400,
+        /** Vignettes 16:9 (vidéos) ; false = affiches carrées ou verticales (podcasts). */
+        val horizontal: Boolean = true,
     )
 
     data class Row(val category: Category, val items: List<XItem>)
@@ -88,6 +90,31 @@ object YouTubeCatalog {
             listOf("contes pour enfants", "histoires du soir enfants", "contes et légendes animés",
                 "aventures magiques enfants", "bedtime stories for kids", "fairy tales for children"),
             minSeconds = 60, maxSeconds = 5_400),
+        // Musiques (5.9) : titres écoutés en audio, « Voir le clip » pour l'image.
+        Category("yt_music_new", "music", 5, R.string.music_new, R.string.music_new_chip,
+            listOf("nouveauté musique africaine 2026", "nouveau clip afrobeats", "nouveauté makossa", "new african music",
+                "top hits afrique", "nouveaux sons camerounais"), minSeconds = 90, maxSeconds = 900),
+        Category("yt_music_afro", "music", 10, R.string.music_afro, R.string.music_afro_chip,
+            listOf("bikutsi clip officiel", "makossa clip officiel", "afrobeats official video", "musique camerounaise",
+                "coupé décalé clip officiel", "ndombolo clip officiel", "afro pop clip"), minSeconds = 90, maxSeconds = 900),
+        Category("yt_music_urban", "music", 20, R.string.music_urban, R.string.music_urban_chip,
+            listOf("rap camerounais clip", "rap français clip officiel", "mboko rap", "hip hop africain", "drill clip officiel",
+                "rap ivoirien clip"), minSeconds = 90, maxSeconds = 900),
+        Category("yt_music_amapiano", "music", 30, R.string.music_amapiano, R.string.music_amapiano_chip,
+            listOf("amapiano official video", "afro house mix", "amapiano 2026", "club afro hits", "kompa gouyad"),
+            minSeconds = 90, maxSeconds = 1_200),
+        Category("yt_music_pop_gospel", "music", 40, R.string.music_pop_gospel, R.string.music_pop_gospel_chip,
+            listOf("gospel africain louange", "gospel camerounais", "pop française clip officiel", "zouk love clip",
+                "louange et adoration", "pop internationale hits"), minSeconds = 90, maxSeconds = 900),
+        Category("yt_music_jazz", "music", 50, R.string.music_jazz, R.string.music_jazz_chip,
+            listOf("jazz africain", "manu dibango", "acoustic session africa", "jazz live concert", "musique acoustique guitare",
+                "smooth jazz"), minSeconds = 120, maxSeconds = 1_500),
+        Category("yt_music_clips", "music", 60, R.string.music_clips, R.string.music_clips_chip,
+            listOf("clip officiel 2026", "official music video africa", "clip officiel afrique", "clip officiel zouk",
+                "official video hits"), minSeconds = 90, maxSeconds = 720),
+        Category("yt_music_albums", "music", 70, R.string.music_albums, R.string.music_albums_chip,
+            listOf("album complet makossa", "full album afrobeats", "album complet bikutsi", "playlist gospel africain",
+                "full album jazz", "compilation zouk"), minSeconds = 1_200, maxSeconds = 7_200),
     )
 
     private val _rows = MutableStateFlow<Map<String, List<Row>>>(emptyMap())
@@ -131,7 +158,9 @@ object YouTubeCatalog {
                         })
                     }
                 }.awaitAll().flatten().distinctBy { it.id }.shuffled()
-                Row(cat, items.map { it.toItem(if (universe == "kids") TvType.Cartoon else TvType.Documentary) })
+                Row(cat, items.map {
+                    it.toItem(when (universe) { "kids" -> TvType.Cartoon; "music" -> TvType.Music; else -> TvType.Documentary })
+                })
             }
         }.awaitAll().filter { it.items.size >= 3 }
         if (fetched.isNotEmpty()) {

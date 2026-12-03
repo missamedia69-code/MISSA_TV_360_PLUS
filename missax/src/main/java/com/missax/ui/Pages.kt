@@ -58,7 +58,7 @@ fun GridScreen(u: XUniverse, rowId: String) {
                     )
                 }
             }
-            tileGrid(tiles, gridColumns(maxWidth, horizontal), horizontal) { Play.open(context, it) }
+            tileGrid(tiles, gridColumns(maxWidth, horizontal), horizontal) { Play.open(context, it, tiles) }
         }
     }
 }

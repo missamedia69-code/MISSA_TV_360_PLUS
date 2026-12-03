@@ -49,6 +49,11 @@ data class XSource(
     enum class Kind { AUTO, HLS, DASH, PROGRESSIVE }
 }
 
+/** Écoute audio (radio, musique, podcast) : notification, écran verrouillé, mini-lecteur. */
+data class AudioInfo(val artist: String?, val artwork: String?, val kind: Kind) {
+    enum class Kind { RADIO, MUSIC, PODCAST }
+}
+
 data class XSubtitle(val url: String, val lang: String, val headers: Map<String, String>? = null)
 
 /**
@@ -70,6 +75,8 @@ object XPlayer {
         val notice: String? = null,
         /** Titre en cours (reprise, historique, épisode suivant) ; null pour une chaîne TV. */
         val meta: PlayMeta? = null,
+        /** Non nul pendant une écoute audio (mini-lecteur affiché). */
+        val audio: AudioInfo? = null,
     ) {
         val current: XSource? get() = sources.getOrNull(index)
     }
@@ -78,10 +85,16 @@ object XPlayer {
     val state: StateFlow<State> = _state.asStateFlow()
 
     private var exo: ExoPlayer? = null
-    private var session: MediaSession? = null
+    var session: MediaSession? = null
+        private set
     private var subtitles: List<XSubtitle> = emptyList()
     /** Titre annoncé par [loading], appliqué à la lecture qui suit. */
     private var pendingMeta: PlayMeta? = null
+    private var pendingAudio: AudioInfo? = null
+    /** Suivant / précédent de la notification et de l'écran verrouillé (file audio). */
+    var onNext: (() -> Unit)? = null
+    var onPrevious: (() -> Unit)? = null
+    var hasQueue: () -> Boolean = { false }
     /** Position où reprendre au démarrage de la prochaine source. */
     private var pendingSeek = 0L
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -138,7 +151,15 @@ object XPlayer {
                 next(context)
             }
         })
-        session = runCatching { MediaSession.Builder(context, player).build() }.getOrNull()
+        session = runCatching {
+            val open = android.app.PendingIntent.getActivity(
+                context, 0,
+                android.content.Intent(context, com.missax.XActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            MediaSession.Builder(context, QueuePlayer(player)).setSessionActivity(open).build()
+        }.getOrNull()
         return player
     }
 
@@ -146,11 +167,13 @@ object XPlayer {
     fun play(context: Context, title: String, sources: List<XSource>, subs: List<XSubtitle> = emptyList()) {
         saveProgress() // titre précédent (chaîne -> film, film -> chaîne)
         val meta = pendingMeta
+        val audio = pendingAudio
         pendingMeta = null
+        pendingAudio = null
         pendingSeek = meta?.startMs ?: 0L
         subtitles = subs
         refusedHosts.clear()
-        _state.value = State(title, sources, meta = meta)
+        _state.value = State(title, sources, meta = meta, audio = audio)
         if (sources.isEmpty()) {
             _state.value = _state.value.copy(failed = true)
             return
@@ -217,7 +240,12 @@ object XPlayer {
 
         val item = MediaItem.Builder()
             .setUri(Uri.parse(src.url))
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(s.title).build())
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(s.title)
+                    .setArtist(s.audio?.artist ?: s.meta?.show?.name?.takeIf { it != s.title })
+                    .setArtworkUri(s.audio?.artwork?.let { Uri.parse(it) } ?: s.meta?.show?.poster?.let { Uri.parse(it) })
+                    .build()
+            )
             .apply {
                 when (src.kind) {
                     XSource.Kind.HLS -> setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -268,11 +296,34 @@ object XPlayer {
     }
 
     /** Nouveau titre en préparation : l'image précédente s'arrête, la roue de chargement s'affiche. */
-    fun loading(title: String, meta: PlayMeta? = null) {
+    fun loading(title: String, meta: PlayMeta? = null, audio: AudioInfo? = null) {
         saveProgress()
         exo?.run { stop(); clearMediaItems() }
         pendingMeta = meta
-        _state.value = State(title, meta = meta)
+        pendingAudio = audio
+        _state.value = State(title, meta = meta, audio = audio)
+    }
+
+    fun pause() { exo?.pause() }
+    fun toggle() { exo?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } }
+
+    /**
+     * Joueur vu par la notification et l'écran verrouillé : annonce « suivant / précédent »
+     * quand une file audio est en cours (la lecture, elle, ne contient qu'un titre à la fois).
+     */
+    private class QueuePlayer(p: Player) : androidx.media3.common.ForwardingPlayer(p) {
+        private val extra = listOf(
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+        )
+        override fun getAvailableCommands(): Player.Commands =
+            if (hasQueue()) super.getAvailableCommands().buildUpon().addAll(*extra.toIntArray()).build()
+            else super.getAvailableCommands()
+        override fun isCommandAvailable(command: Int) = (command in extra && hasQueue()) || super.isCommandAvailable(command)
+        override fun seekToNext() { onNext?.invoke() ?: super.seekToNext() }
+        override fun seekToNextMediaItem() { onNext?.invoke() ?: super.seekToNextMediaItem() }
+        override fun seekToPrevious() { onPrevious?.invoke() ?: super.seekToPrevious() }
+        override fun seekToPreviousMediaItem() { onPrevious?.invoke() ?: super.seekToPreviousMediaItem() }
     }
 
     fun stop() {

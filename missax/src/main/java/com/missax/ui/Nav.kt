@@ -18,6 +18,10 @@ sealed interface Screen {
     data class Grid(val universe: XUniverse, val rowId: String) : Screen
     /** [zap] : liste des chaînes pour le zapping (null pour un film ou un épisode). */
     data class Player(val zap: List<Channel>? = null) : Screen
+    /** Épisodes d'un podcast. */
+    data class Podcast(val show: XItem) : Screen
+    /** Écoute en cours (pochette, file d'attente, minuterie). */
+    data object NowPlaying : Screen
 }
 
 /** Pages de la barre en plus des univers. */

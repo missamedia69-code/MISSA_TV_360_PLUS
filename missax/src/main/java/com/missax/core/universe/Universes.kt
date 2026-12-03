@@ -103,7 +103,9 @@ object Universes {
                 if (file.isFile) file.bufferedReader().useLines { MediaUniverseClassifier.importCache(it) }
                 savedSize = MediaUniverseClassifier.cacheSize()
             }
-            combine(Catalog.state, YouTubeCatalog.rows, Extensions.state) { c, yt, e -> Triple(c.rows, yt, e.providers) }
+            combine(Catalog.state, YouTubeCatalog.rows, com.missax.core.audio.PodcastCatalog.rows, Extensions.state) { c, yt, pod, e ->
+                Triple(c.rows, yt + pod, e.providers)
+            }
                 // Pendant une récolte les données changent sans cesse : on reclasse au plus une fois
                 // par seconde, toujours avec la dernière version (jamais d'attente sans fin).
                 .conflate()
@@ -161,6 +163,7 @@ object Universes {
         for ((u, rows) in yt) for (r in rows) for (item in r.items) {
             add(buckets, u, item, listOf(r.category.id))
             if (u == "kids") add(buckets, "home", item, listOf(MissaCategory.HOME_FAMILY.id))
+            if (u == "music" || u == "podcasts") add(buckets, "home", item, listOf(MissaCategory.HOME_AUDIO.id))
         }
 
         val out = HashMap<String, UniverseContent>()
@@ -253,7 +256,7 @@ object Universes {
             val ytCat = ytById[id]?.category
             when {
                 missa != null -> URow(id, missa.rowTitleRes, missa.chipLabelRes, missa.editorialRank, list.take(ROW_MAX))
-                ytCat != null -> URow(id, ytCat.titleRes, ytCat.chipRes, ytCat.rank, list.take(ROW_MAX), horizontal = true)
+                ytCat != null -> URow(id, ytCat.titleRes, ytCat.chipRes, ytCat.rank, list.take(ROW_MAX), horizontal = ytCat.horizontal)
                 else -> null
             }
         }

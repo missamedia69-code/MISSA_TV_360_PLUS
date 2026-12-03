@@ -60,6 +60,8 @@ fun XRoot() {
                 is Screen.Detail -> DetailScreen(screen.item, screen.sources)
                 is Screen.Grid -> GridScreen(screen.universe, screen.rowId)
                 is Screen.Player -> PlayerScreen(screen.zap)
+                is Screen.Podcast -> PodcastScreen(screen.show)
+                Screen.NowPlaying -> NowPlayingScreen()
             }
         }
         if (Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
@@ -78,6 +80,7 @@ private fun MainScreen() {
         if (wide) TopBar(Modifier.statusBarsPadding())
         else PhoneHeader(Modifier.statusBarsPadding())
         Box(Modifier.weight(1f).fillMaxWidth()) { PageContent() }
+        MiniPlayer()
         if (!wide) BottomBar(Modifier.navigationBarsPadding()) { sheet = true }
     }
     if (sheet) UniverseSheet { sheet = false }
@@ -88,6 +91,7 @@ private fun PageContent() {
     when (Nav.page) {
         Page.UNIVERSE -> when (val u = Nav.universe) {
             XUniverse.LIVE -> LiveScreen()
+            XUniverse.RADIO -> RadioScreen()
             XUniverse.GAMES -> ComingSoon(stringResource(u.title))
             else -> key(u) { UniverseScreen(u) } // une position de défilement par univers
         }
