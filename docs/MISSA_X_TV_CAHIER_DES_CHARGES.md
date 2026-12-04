@@ -472,6 +472,10 @@ Les originaux sont dans `design/missax/sources/` (ne pas les mettre dans l'APK).
 Poids total ajouté à l'APK : environ 1 Mo.
 
 ### 21.1 Logos
+
+> **Choix du propriétaire : ne jamais poser les logos sur un fond noir.** Quand un logo a besoin
+> d'un fond à lui (icône, bannière, carte, écran sans image), utiliser le **blanc**. Dans
+> l'interface sombre, le logo détouré se pose directement, sans pavé derrière.
 | Fichier | Contenu | Où l'afficher |
 |---|---|---|
 | `drawable-nodpi/logo_mx.webp` | « MX TV » détouré, fond transparent, contour blanc | En-tête de l'appli (32 dp de haut), écran Langue, écran Coordonnées, notifications du lecteur |
@@ -488,8 +492,8 @@ Poids total ajouté à l'APK : environ 1 Mo.
 |---|---|
 | `mipmap-*/ic_launcher*` + `mipmap-anydpi-v26/ic_launcher.xml` | Icône normale (adaptative Android 8+, et ancienne pour Android 6–7) |
 | `mipmap-*/ic_launcher_noel*` + `mipmap-anydpi-v26/ic_launcher_noel.xml` | Icône de Noël |
-| `values/ic_launcher_fond.xml` | Fond de l'icône adaptative `#0B0F17` |
-| `drawable-xhdpi/banniere_tv.webp` / `banniere_tv_noel.webp` | Bannière du menu Android TV (320×180 dp) |
+| `values/ic_launcher_fond.xml` | Fond de l'icône adaptative **blanc** `#FFFFFF` (choix du propriétaire : pas de fond noir) |
+| `drawable-xhdpi/banniere_tv.webp` / `banniere_tv_noel.webp` | Bannière du menu Android TV (320×180 dp), fond blanc |
 
 - Deux `activity-alias` dans le manifeste : `.LanceurNormal` (icône + bannière normales,
   activé par défaut) et `.LanceurNoel` (icône + bannière de Noël, désactivé). Au passage
