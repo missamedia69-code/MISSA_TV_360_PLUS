@@ -3,6 +3,16 @@
 Ce document décrit **ce que l'utilisateur voit et peut faire**, écran par écran.
 Il complète `docs/MISSA_X_TV_PLAN.md` (le moteur, le contrat avec les extensions).
 **Apparence : `docs/MISSA_X_TV_DESIGN_PASTILLES.md` prime sur les sections 1 et 4 ci-dessous.**
+
+> **RÈGLE D'APPARENCE POUR TOUT CE DOCUMENT (toutes les sections, y compris 5.x, 13, 17, 18)** :
+> interface moderne, épurée, **sans excès de pastilles**. Une pastille = uniquement l'état
+> actif ou l'action principale. Partout où ce document parle de « puces », « onglets »,
+> « filtres », « bandeau des jours », « choix du sport », « boutons » secondaires : les
+> dessiner en **texte + soulignement de la couleur d'accent**, en icône, en lien discret ou
+> dans un menu / panneau « Filtres » — jamais en rangée de pastilles. Pas de bordure sur
+> les cartes au repos, une seule action pleine par zone, en-têtes de 240 dp, dégradés
+> légers. En cas de doute : `docs/MISSA_X_TV_DESIGN_PASTILLES.md` a toujours raison.
+
 Tout ce qui est décrit ici existe déjà dans MISSA TV 360 PLUS (sauf mention « NOUVEAU ») :
 s'inspirer de son comportement (code dans `app/src/main/java/com/lagradost/cloudstream3/ui/`),
 mais le réécrire en Compose dans `com.missax`, plus simple et plus rapide.
