@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Univers Jeux (Neo Geo) : textes repris de MISSA TV 360 PLUS. -->
+<resources>
+    <string name="games_intro">Toucher un jeu : sa fiche, puis Jouer. Téléchargé une fois, il se joue hors connexion.</string>
+    <string name="games_intro_tv">OK sur un jeu : sa fiche, puis Jouer. Téléchargé une fois, il se joue hors connexion.</string>
+    <string name="games_unavailable">Le catalogue des jeux n’est pas encore disponible. Vérifiez la connexion puis actualisez.</string>
+    <string name="games_ready">%1$s est prêt à jouer</string>
+    <string name="games_download_error">Le téléchargement a échoué. Vérifiez la connexion et réessayez.</string>
+    <string name="games_delete_confirm">Retirer ce jeu de l’appareil ? Vous pourrez le retélécharger à tout moment.</string>
+    <string name="games_step_engine">Installation du moteur de jeu… %1$d %%</string>
+    <string name="games_step_game">Téléchargement du jeu… %1$d %%</string>
+    <string name="games_cancel">Annuler</string>
+    <string name="games_play">Jouer</string>
+    <string name="games_download">Télécharger (%1$s)</string>
+    <string name="games_empty">De nouveaux jeux arrivent bientôt. Revenez vite !</string>
+    <string name="neogeo_starting">Lancement de %1$s…</string>
+    <string name="neogeo_not_installed">Ce jeu n’est pas encore entièrement téléchargé. Revenez à l’univers Jeux et téléchargez-le à nouveau.</string>
+    <string name="neogeo_engine_error">Le moteur Neo Geo n’a pas pu démarrer sur cet appareil. Supprimez le jeu puis téléchargez-le à nouveau.</string>
+    <string name="neogeo_load_error">Le jeu n’a pas pu démarrer. Vérifiez que le BIOS Neo Geo (%1$s) et le fichier du jeu sont complets, puis réessayez.</string>
+    <string name="neogeo_gl_error">La puce graphique de cet appareil n’est pas compatible avec le moteur Neo Geo.</string>
+    <string name="neogeo_generic_error">Le jeu s’est arrêté de façon inattendue (code %1$d).</string>
+    <string name="neogeo_launch_timeout">Le jeu ne démarre pas sur cet appareil. Fermez puis relancez le jeu ; si le problème continue, redémarrez l’appareil.</string>
+    <string name="neogeo_resume">Reprendre</string>
+    <string name="neogeo_restart">Recommencer la partie</string>
+    <string name="neogeo_controls">Commandes</string>
+    <string name="neogeo_quit">Quitter le jeu</string>
+    <string name="neogeo_image_mode">Qualité d\'image</string>
+    <string name="neogeo_image_auto">Automatique (recommandé)</string>
+    <string name="neogeo_image_smooth">Fluide : idéal pour les box TV et téléviseurs</string>
+    <string name="neogeo_image_sharp">Nette : pour téléphones et appareils puissants</string>
+    <string name="neogeo_controls_text">Manette Bluetooth ou à fil : croix ou stick gauche = directions ; bouton du bas = A, de droite = B, de gauche = C, du haut = D ; L1 / L2 ou Select = pièce, R1 / R2 ou Start = START. Deux manettes = deux joueurs. Bouton central de la manette ou Retour = ce menu.
+
+Télécommande : flèches = directions, OK ou 1 = A, 2 ou retour rapide = B, 3, avance rapide ou chaîne + = C, 4 ou chaîne - = D, 5 = pièce, 0 / Menu / Lecture = START, Retour = ce menu.
+
+Téléphone et tablette : posez le pouce n’importe où sur la moitié gauche de l’écran, le joystick apparaît dessous ; une petite poussée suffit, les diagonales sont larges. Pouce posé entre deux boutons = les deux à la fois (A+B…).
+
+Menu pause : « Sauvegarder ici » garde la partie exacte, à reprendre plus tard.
+
+Les jeux sont en partie gratuite : pas besoin d’insérer de pièce.</string>
+    <string name="neogeo_save_state">Sauvegarder ici</string>
+    <string name="neogeo_load_state">Reprendre ma sauvegarde (%1$s)</string>
+    <string name="neogeo_state_saved">Partie sauvegardée</string>
+    <string name="neogeo_state_loaded">Sauvegarde reprise</string>
+    <string name="neogeo_state_error">Impossible pour ce jeu, réessayez</string>
+    <string name="neogeo_unsupported_device">Aucun moteur Neo Geo n’est encore disponible pour le processeur de cet appareil.</string>
+    <string name="neogeo_bios_missing">Les jeux Neo Geo arrivent très bientôt : le BIOS de la console n’est pas encore publié.</string>
+    <string name="neogeo_game_info">Éditeur : %1$s
+Genre : %2$s
+
+%3$s
+
+Licence du jeu : %4$s
+Moteur : %5$s (%6$s)</string>
+    <string name="games_removed">Jeu retiré de l’appareil</string>
+    <string name="games_size">Taille du jeu : %1$s</string>
+</resources>

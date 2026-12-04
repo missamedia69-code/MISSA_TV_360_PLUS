@@ -119,7 +119,7 @@ private fun PageContent() {
             XUniverse.LIVE -> LiveScreen()
             XUniverse.RADIO -> RadioScreen()
             XUniverse.SPORTS -> SportsScreen()
-            XUniverse.GAMES -> ComingSoon(stringResource(u.title))
+            XUniverse.GAMES -> GamesScreen()
             else -> key(u) { UniverseScreen(u) } // une position de défilement par univers
         }
         Page.SEARCH -> SearchScreen()

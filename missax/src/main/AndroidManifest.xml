@@ -39,6 +39,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Univers Jeux : moteur Neo Geo natif téléchargé à la demande, plein écran -->
+        <activity
+            android:name=".games.NeoGeoActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
         <!-- Service média unique : radio, musique, podcasts en arrière-plan et écran verrouillé -->
         <service
             android:name=".core.audio.XMediaService"

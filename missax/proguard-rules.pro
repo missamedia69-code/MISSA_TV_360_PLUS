@@ -17,3 +17,10 @@
 -dontwarn org.mozilla.javascript.tools.**
 -dontwarn javax.annotation.**
 -dontwarn org.slf4j.**
+
+# Univers Jeux (Neo Geo) : LibretroDroid est appelé depuis sa bibliothèque native
+# (JNI : noms de classes, de méthodes et de champs fixes) et utilise @OnLifecycleEvent.
+-keep class com.swordfish.libretrodroid.** { *; }
+-keepclassmembers class * {
+    @androidx.lifecycle.OnLifecycleEvent *;
+}

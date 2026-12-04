@@ -33,16 +33,23 @@ class XActivity : AppCompatActivity() {
         CommonActivity.setActivityInstance(this)
         enableEdgeToEdge()
         com.missax.ui.LiveZap.appContext = applicationContext
-        // Extensions chargées en arrière-plan, une fois l'activité prête (certaines la demandent).
-        Extensions.start(this)
+        // L'accueil ne lit que le catalogue et les univers (caches locaux) : ils partent tout de suite.
         Catalog.start(this)
-        LiveTv.start(this)
-        com.missax.core.live.Epg.start(this)
-        YouTubeCatalog.start(this)
-        com.missax.core.audio.PodcastCatalog.start(this)
         Universes.start(this)
-        com.missax.core.downloads.Downloads.resumeOnLaunch(this)
         setContent { XRoot() }
+        // Le reste (extensions, 11 000 chaînes, guide, YouTube, podcasts) attend la première image :
+        // lu en même temps, il prend le processeur et la mémoire du démarrage (cible 1,5 s).
+        android.view.Choreographer.getInstance().postFrameCallback {
+            window.decorView.postDelayed({
+                if (isDestroyed) return@postDelayed
+                Extensions.start(this) // une fois l'activité prête : certaines extensions la demandent
+                LiveTv.start(this)
+                com.missax.core.live.Epg.start(this)
+                YouTubeCatalog.start(this)
+                com.missax.core.audio.PodcastCatalog.start(this)
+                com.missax.core.downloads.Downloads.resumeOnLaunch(this)
+            }, 400)
+        }
     }
 
     override fun onResume() {

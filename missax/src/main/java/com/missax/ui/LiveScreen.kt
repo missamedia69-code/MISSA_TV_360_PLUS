@@ -87,6 +87,8 @@ object LiveZap {
     lateinit var appContext: android.content.Context
     private var reported = true
     private var hooked = false
+    /** Début du dernier zap (mesure « zap < 2 s », docs/PERF_MESURES.md). */
+    private var tunedAt = 0L
 
     fun setList(channels: List<Channel>) { list = channels }
 
@@ -95,6 +97,7 @@ object LiveZap {
         current = channel
         previewing = preview
         reported = false
+        tunedAt = android.os.SystemClock.elapsedRealtime()
         XPlayer.play(appContext, channel.name, listOf(channel.toSource()))
         XPlayer.player(appContext).volume = if (preview) 0f else 1f
         if (!preview) Channels.watched(channel)
@@ -117,6 +120,13 @@ object LiveZap {
         if (hooked) return
         hooked = true
         XPlayer.player(appContext).addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                if (tunedAt == 0L) return
+                // Nom de la chaîne seulement : jamais d'adresse de flux dans le journal.
+                android.util.Log.i("MissaXZap", "${current?.name} : ${android.os.SystemClock.elapsedRealtime() - tunedAt} ms")
+                tunedAt = 0L
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 val ch = current ?: return
                 if (state == Player.STATE_READY && !reported && XPlayer.state.value.title == ch.name) {

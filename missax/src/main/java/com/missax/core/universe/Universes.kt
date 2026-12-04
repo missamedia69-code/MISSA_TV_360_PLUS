@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,6 +97,13 @@ object Universes {
     private var savedSize = 0
 
     @OptIn(FlowPreview::class)
+    private class Inputs(
+        val rows: List<XRow>,
+        val yt: Map<String, List<YouTubeCatalog.Row>>,
+        val pod: Map<String, List<YouTubeCatalog.Row>>,
+        val providers: List<MainAPI>,
+    )
+
     fun start(context: android.content.Context) {
         val file = java.io.File(context.filesDir, "classement.txt").also { cacheFile = it }
         XApp.scope.launch {
@@ -104,14 +112,17 @@ object Universes {
                 savedSize = MediaUniverseClassifier.cacheSize()
             }
             combine(Catalog.state, YouTubeCatalog.rows, com.missax.core.audio.PodcastCatalog.rows, Extensions.state) { c, yt, pod, e ->
-                Triple(c.rows, yt + pod, e.providers)
+                Inputs(c.rows, yt, pod, e.providers)
             }
+                // « Actualisation en cours » ou un message d'extension ne changent pas les listes :
+                // pas de reclassement (1 à 3 s de calcul sur une box) pour rien.
+                .distinctUntilChanged { a, b -> a.rows === b.rows && a.yt === b.yt && a.pod === b.pod && a.providers === b.providers }
                 // Pendant une récolte les données changent sans cesse : on reclasse au plus une fois
                 // par seconde, toujours avec la dernière version (jamais d'attente sans fin).
                 .conflate()
-                .collect { (rows, yt, providers) ->
+                .collect { i ->
                     val t0 = System.currentTimeMillis()
-                    val built = withContext(Dispatchers.Default) { build(rows, yt, providers) }
+                    val built = withContext(Dispatchers.Default) { build(i.rows, i.yt + i.pod, i.providers) }
                     _state.value = built
                     android.util.Log.i("MissaXUniverses", "${System.currentTimeMillis() - t0} ms : " +
                         built.entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value.tiles.size}/${it.value.rows.size}" })

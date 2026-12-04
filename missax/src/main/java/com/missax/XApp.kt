@@ -27,8 +27,8 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        // TLS 1.3 et certificats récents sur les vieux Android (box TV, Android 6 à 9).
-        runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
+        // TLS 1.3 sur les vieux Android (box TV, Android 6 à 9) ; Android 10 et plus l’ont déjà.
+        if (android.os.Build.VERSION.SDK_INT < 29) runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
 
         // Client HTTP partagé avec les extensions (app.get / app.post).
         app.baseClient = buildDefaultClient(this)

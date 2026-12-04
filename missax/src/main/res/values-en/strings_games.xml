@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Univers Jeux (Neo Geo) : textes repris de MISSA TV 360 PLUS. -->
+<resources>
+    <string name="games_intro">Tap a game for its page, then Play. Downloaded once, it plays offline.</string>
+    <string name="games_intro_tv">OK on a game for its page, then Play. Downloaded once, it plays offline.</string>
+    <string name="games_unavailable">The games catalogue is not available yet. Check your connection and refresh.</string>
+    <string name="games_ready">%1$s is ready to play</string>
+    <string name="games_download_error">Download failed. Check your connection and try again.</string>
+    <string name="games_delete_confirm">Remove this game from the device? You can download it again at any time.</string>
+    <string name="games_step_engine">Installing the game engine… %1$d%%</string>
+    <string name="games_step_game">Downloading the game… %1$d%%</string>
+    <string name="games_cancel">Cancel</string>
+    <string name="games_play">Play</string>
+    <string name="games_download">Download (%1$s)</string>
+    <string name="games_empty">New games are on the way. Come back soon!</string>
+    <string name="neogeo_starting">Starting %1$s…</string>
+    <string name="neogeo_not_installed">This game is not fully downloaded yet. Go back to the Games universe and download it again.</string>
+    <string name="neogeo_engine_error">The Neo Geo engine could not start on this device. Delete the game, then download it again.</string>
+    <string name="neogeo_load_error">The game could not start. Check that the Neo Geo BIOS (%1$s) and the game file are complete, then try again.</string>
+    <string name="neogeo_gl_error">This device\'s graphics chip is not compatible with the Neo Geo engine.</string>
+    <string name="neogeo_generic_error">The game stopped unexpectedly (code %1$d).</string>
+    <string name="neogeo_launch_timeout">The game does not start on this device. Close and launch it again; if the problem persists, restart the device.</string>
+    <string name="neogeo_resume">Resume</string>
+    <string name="neogeo_restart">Restart the game</string>
+    <string name="neogeo_controls">Controls</string>
+    <string name="neogeo_quit">Quit the game</string>
+    <string name="neogeo_image_mode">Image quality</string>
+    <string name="neogeo_image_auto">Automatic (recommended)</string>
+    <string name="neogeo_image_smooth">Smooth: best for TV boxes and TVs</string>
+    <string name="neogeo_image_sharp">Sharp: for phones and powerful devices</string>
+    <string name="neogeo_controls_text">Bluetooth or wired gamepad: D-pad or left stick = directions; bottom button = A, right = B, left = C, top = D; L1 / L2 or Select = coin, R1 / R2 or Start = START. Two gamepads = two players. Gamepad home button or Back = this menu.
+
+TV remote: arrows = directions, OK or 1 = A, 2 or rewind = B, 3, fast-forward or channel + = C, 4 or channel - = D, 5 = coin, 0 / Menu / Play = START, Back = this menu.
+
+Phone and tablet: put your thumb anywhere on the left half of the screen, the joystick appears under it; a small push is enough and diagonals are wide. Thumb between two buttons = both at once (A+B…).
+
+Pause menu: “Save here” keeps the exact game, to resume later.
+
+Games are in free play: no coin is needed.</string>
+    <string name="neogeo_save_state">Save here</string>
+    <string name="neogeo_load_state">Resume my save (%1$s)</string>
+    <string name="neogeo_state_saved">Game saved</string>
+    <string name="neogeo_state_loaded">Save resumed</string>
+    <string name="neogeo_state_error">Not possible for this game, try again</string>
+    <string name="neogeo_unsupported_device">No Neo Geo engine is available for this device\'s processor yet.</string>
+    <string name="neogeo_bios_missing">Neo Geo games will be available very soon: the console\'s BIOS is not published yet.</string>
+    <string name="neogeo_game_info">Publisher: %1$s
+Genre: %2$s
+
+%3$s
+
+Game licence: %4$s
+Engine: %5$s (%6$s)</string>
+    <string name="games_removed">Game removed from the device</string>
+    <string name="games_size">Game size: %1$s</string>
+</resources>

@@ -91,6 +91,10 @@ object Catalog {
     }
 
     private suspend fun harvestRows(providers: List<MainAPI>) {
+        // Affichage progressif seulement quand il n'y a rien à montrer : sinon le cache reste à
+        // l'écran jusqu'à la fin (des rangées partielles le videraient sous le focus, et chaque
+        // envoi reclasse tous les univers pendant toute la récolte).
+        val progressive = _state.value.rows.isEmpty()
         _state.value = _state.value.copy(refreshing = true)
         // Toutes les sections de toutes les sources en parallèle (au plus PARALLEL à la fois) :
         // une source lente ne retarde plus les autres.
@@ -104,7 +108,7 @@ object Catalog {
                         if (rows.isNotEmpty()) synchronized(collected) {
                             collected += rows
                             // Affichage progressif : toutes les 4 rangées reçues.
-                            if (_state.value.rows.isEmpty() || collected.size % 4 == 0) {
+                            if (progressive && (_state.value.rows.isEmpty() || collected.size % 4 == 0)) {
                                 _state.value = _state.value.copy(rows = arrange(collected.toList()), refreshing = true)
                             }
                         }
