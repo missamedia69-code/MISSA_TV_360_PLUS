@@ -399,3 +399,66 @@ En haut : « Tout mettre à jour », recherche, tri (nom, dépôt, état), filtr
 - **Revenir à la configuration MISSA** : réactive la synchronisation et l'applique.
 
 Écrans testés à la télécommande (émulateur TV) et au doigt (téléphone).
+
+## 20. Démarrage : écran de chargement, langue, coordonnées (demandé par le propriétaire)
+
+Remplace et précise la section 3. Ordre à la **première ouverture** :
+**Écran de chargement → Choix de la langue → Coordonnées → Accueil en 3 étapes → Profil → Accueil**.
+Aux ouvertures suivantes : **Écran de chargement → Profil → Accueil**.
+
+### 20.1 Écran de chargement
+- Image plein écran fournie par le propriétaire (**il enverra ses images d'accueil** : ne
+  pas en créer). Prévoir le dossier `missax/src/main/res/drawable-nodpi/` avec des noms
+  fixes `demarrage_1`, `demarrage_2`… ; s'il y en a plusieurs, en choisir une au hasard
+  à chaque ouverture. Variante de décembre (`demarrage_noel_*`) utilisée du 1er au 31
+  décembre, comme le logo (section 16). Image adaptée au format : recadrée sans
+  déformation en paysage (TV) et en portrait (téléphone).
+- Par-dessus, en bas, sur un léger dégradé : logo, **barre de progression fine** de la
+  couleur d'accent et une ligne de texte qui suit le vrai travail :
+  « Chargement des extensions… 12/39 » → « Préparation du catalogue… » → « Prêt ».
+  Pas de pastille, pas de bouton.
+- Pendant cet écran : chargement des extensions, lecture de la base locale, licence,
+  annonces. **Durée** : on passe dès que l'accueil peut s'afficher depuis la base
+  (au plus 3 s) ; ce qui reste continue en arrière-plan. Première installation (extensions
+  à télécharger) : on reste tant qu'il faut, avec la progression, puis « Continuer ».
+- **NOUVEAU (facultatif)** : comme la liste des chaînes, les images peuvent être mises à
+  jour sans nouvel APK depuis le dépôt (`design/demarrage/`), celles de l'APK servant hors connexion.
+
+### 20.2 Choix de la langue (première ouverture)
+- Deux grands choix : **Français** · **English**, sélection présélectionnée selon la
+  langue du téléphone, OK / toucher pour valider. Texte de l'écran dans les deux langues.
+- Changement **immédiat** de toute l'appli ; modifiable ensuite dans Paramètres → Général.
+- La langue choisie est aussi envoyée au serveur avec les coordonnées (20.3).
+
+### 20.3 Coordonnées : e-mail ou WhatsApp (première ouverture)
+But : permettre au propriétaire d'envoyer des messages personnalisés aux utilisateurs.
+- Titre : « Restons en contact » ; une phrase : « Recevez les nouveautés, les offres et
+  l'aide de MISSA X TV. »
+- Deux onglets texte : **WhatsApp** (par défaut) · **E-mail**.
+  - WhatsApp : choix du pays (Cameroun **+237** par défaut, Afrique francophone en tête)
+    + numéro ; vérification du format (longueur du pays, chiffres seulement).
+  - E-mail : vérification du format.
+- Case **obligatoire** à cocher pour envoyer : « J'accepte de recevoir des messages de
+  MISSA X TV » + lien vers la politique de confidentialité.
+- Bouton plein **Valider** ; lien texte **Plus tard**. Si « Plus tard » : redemander au
+  plus 2 fois (3 jours puis 7 jours après), puis plus jamais.
+- **Sur TV** : saisir un e-mail à la télécommande est pénible → afficher en plus un
+  **QR code** qui ouvre sur le téléphone une page du site (`/contact-appareil?code=<code
+  appareil>`) où l'on saisit ses coordonnées ; l'écran TV se valide tout seul quand le
+  serveur les a reçues.
+- Modifiable ou supprimable plus tard : **Paramètres → Compte → Mes coordonnées**.
+- Hors connexion : garder la saisie et l'envoyer dès que le réseau revient.
+
+### 20.4 Serveur et administration (dossier `cloudflare/`)
+- Table `user_contacts` : `device_id`, `type` (`whatsapp` | `email`), `value`,
+  `country`, `lang`, `consent` (1), `created_at`, `updated_at`, `source` (`app` | `qr`).
+  Ajouter la création de table à `cloudflare/schema.sql`.
+- `POST /api/contact` : enregistre ou met à jour (un contact par appareil) ;
+  `DELETE /api/contact` : supprime (droit de retrait). Limite de fréquence par appareil.
+- Page du site `/contact-appareil` pour le QR code (20.3).
+- Dans l'administration (`site/admin` et MISSA Admin) : liste des contacts avec filtres
+  (type, pays, langue, abonné ou non, date), **export CSV**, et pour chaque numéro un
+  lien **WhatsApp direct** (`https://wa.me/<numéro>`) et `mailto:` pour l'e-mail.
+- Mettre à jour `site/confidentialite.html` : données collectées (e-mail / WhatsApp,
+  langue), finalité (messages de MISSA X TV), consentement, comment les retirer.
+- Ces ajouts ne doivent rien casser pour MISSA TV 360 PLUS (mêmes routes existantes).
