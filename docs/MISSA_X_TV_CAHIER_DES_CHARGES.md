@@ -265,3 +265,27 @@ En attendant, garder l'icône actuelle et préparer le code pour les recevoir :
   l'appli via deux `activity-alias`, l'un activé selon la période).
 - **Une icône par univers** (Accueil + 11 univers) : prévoir un emplacement unique par
   univers (un fichier par univers, même nom partout) pour pouvoir les remplacer d'un coup.
+
+## 17. Réglage « Couleur du thème » (demandé par le propriétaire)
+
+Dans **Paramètres → Général**, ajouter **Couleur du thème**, en plus du choix Sombre / AMOLED.
+Cette couleur remplace partout le jaune (onglet actif, action principale, liseré de
+sélection, barre de progression, curseur…). Choix proposés, chacun avec une pastille d'aperçu :
+
+| Nom | Couleur | Texte posé dessus |
+|---|---|---|
+| Jaune MISSA (par défaut) | `#FACC15` | noir |
+| Rouge | `#EF4444` | blanc |
+| Vert | `#22C55E` | noir |
+| Bleu | `#3B82F6` | blanc |
+| Violet | `#A855F7` | blanc |
+| Orange | `#F97316` | noir |
+
+Règles :
+- Une seule variable de couleur d'accent dans `Theme.kt` ; aucun jaune écrit en dur ailleurs.
+- Changement **immédiat**, sans redémarrer l'appli ; choix enregistré **par profil**.
+- Le badge « EN DIRECT » reste rouge. Si l'accent est Rouge, le badge passe en blanc sur
+  fond rouge foncé pour rester distinct. Si l'accent est Vert, les éléments « positifs »
+  (en direct, succès) passent en turquoise `#2DD4BF` pour ne pas se confondre avec l'accent.
+- Le focus TV reste toujours bien visible (contraste vérifié pour chaque couleur).
+- Le logo ne change pas de couleur.

@@ -173,6 +173,8 @@ Les bannières et heroes sont trop hauts dans plusieurs univers. Ils repoussent 
 
 ## 9. Style et tokens
 
+> La couleur d'accent est réglable par l'utilisateur : voir la section 17 du cahier des charges. Partout où ce document dit « jaune », lire « couleur d'accent ».
+
 ### Couleurs
 
 - Jaune : `#FACC15` — état actif et action principale uniquement.
