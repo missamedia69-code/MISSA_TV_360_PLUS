@@ -449,7 +449,7 @@ But : permettre au propriétaire d'envoyer des messages personnalisés aux utili
 - Modifiable ou supprimable plus tard : **Paramètres → Compte → Mes coordonnées**.
 - Hors connexion : garder la saisie et l'envoyer dès que le réseau revient.
 
-### 20.4 Serveur et administration (dossier `cloudflare/`)
+### 20.4 Serveur et administration (dossier `cloudflare/`) — FAIT dans la session cloud, ne pas modifier
 - Table `user_contacts` : `device_id`, `type` (`whatsapp` | `email`), `value`,
   `country`, `lang`, `consent` (1), `created_at`, `updated_at`, `source` (`app` | `qr`).
   Ajouter la création de table à `cloudflare/schema.sql`.
@@ -544,21 +544,22 @@ Poids total ajouté à l'APK : environ 1 Mo.
 
 ## 22. Avant la sortie publique (points oubliés, vérifiés dans le code)
 
-### 22.1 BLOQUANT — Les abonnés actuels ne seraient pas reconnus
-`Licence.deviceId()` hache l'`ANDROID_ID`. Depuis Android 8, l'`ANDROID_ID` **dépend de la
-clé de signature** de l'appli : MISSA X TV (clé à elle) obtient donc un autre identifiant
-que MISSA TV 360 PLUS sur le même appareil → le serveur la voit comme un **nouvel appareil**,
-sans abonnement (nouvel essai de 24 h, et l'abonné qui a payé est bloqué ensuite).
-À faire :
-- Écran « **J'ai déjà un abonnement MISSA** » (dans Mon abonnement, et proposé sur l'écran
-  de fin d'essai) : l'utilisateur saisit le **code d'appareil** affiché par MISSA TV 360 PLUS
-  (Paramètres → Compte), ou scanne un QR code.
-- Côté serveur : nouvelle route `POST /api/transfer` (`code` de l'ancienne appli +
-  `deviceId` de la nouvelle) qui **déplace** l'abonnement vers le nouvel appareil, sans le
-  compter comme un appareil de plus (contrairement à `/link`, limité par `MAX_DEVICES`) ;
-  mêmes protections anti-devinette que `/link` (10 essais par heure).
-- Dans MISSA TV 360 PLUS (petite mise à jour) : bouton « Passer à MISSA X TV » qui affiche
-  le code de transfert en grand avec un QR code, et le lien de téléchargement.
+### 22.1 DÉCISION DU PROPRIÉTAIRE — Repartir de zéro, ancienne appli arrêtée définitivement
+L'`ANDROID_ID` dépend de la clé de signature : MISSA X TV est un **nouvel appareil** pour le
+serveur (nouvel essai de 24 h). C'est voulu : **pas de transfert d'abonnement dans l'appli**,
+pas d'écran « J'ai déjà un abonnement », pas de mise à jour de MISSA TV 360 PLUS.
+- Le seul abonné payant est reporté à la main par l'administrateur (`/api/admin/carry-over`).
+- Le jour de la sortie, l'administrateur arrête **définitivement** MISSA TV 360 PLUS
+  (`/api/admin/retire-old-app`) : tout appareil connu avant cette date est bloqué, même s'il
+  se présente comme MISSA X TV, et la protection des contenus passe à « on » pour toujours.
+- Conséquence pour l'appli : **chaque** requête de MISSA X TV vers `/api/*` envoie
+  `app=missax` (paramètre d'adresse `?app=missax` **et** champ `"app":"missax"` dans les
+  corps JSON), et **chaque** demande de contenu (`/tv/`, `/extensions/`, `/jeux/`, `/game/`)
+  envoie l'en-tête `X-Missa-Token` reçu de `/api/licence` (renouvelé avant expiration, 12 h).
+  Sans ce jeton, les contenus sont refusés (401) après l'arrêt.
+- Si `/api/licence` répond `retired: true` (appareil de test apparu avant l'arrêt) : écran
+  de blocage avec le `message` reçu ; l'administrateur peut ajouter une exception.
+- Tout le côté serveur est **déjà fait** dans la session cloud (`cloudflare/lib/missax.js`).
 
 ### 22.2 BLOQUANT — La mise à jour intégrée téléchargerait l'ancienne appli
 `Updater.kt` interroge `/api/version`, qui décrit l'APK de **MISSA TV 360 PLUS**
@@ -583,15 +584,48 @@ paramètre (l'ancienne appli l'utilise).
   si elle est perdue, plus aucune mise à jour ne pourra s'installer par-dessus.
 
 ### 22.5 Passage des utilisateurs de l'ancienne appli
-- Annonce dans MISSA TV 360 PLUS invitant à installer MISSA X TV (lien + transfert 22.1).
-- **NOUVEAU — Transfert des favoris, de l'historique et des profils** : export depuis
-  MISSA TV 360 PLUS (fichier ou code temporaire sur le serveur) et import au premier
-  lancement de MISSA X TV. Facultatif, mais évite de « tout perdre » en changeant d'appli.
+Rien à faire dans l'appli : le site présente MISSA X TV, l'ancienne appli affiche son écran
+d'arrêt avec le lien du site. Pas de transfert de favoris ni d'historique (départ à zéro).
 
 ### 22.6 Recette avant publication
 Liste à cocher, sur **un vrai téléphone, une vraie box Android TV bon marché (1–2 Go)
 et un émulateur sur PC** : installation, démarrage, langue, coordonnées, chaque univers,
 lecture film / série / chaîne / radio, zapping, téléchargement, profil enfant + PIN,
-essai → blocage → paiement → déblocage, transfert d'abonnement (22.1), mise à jour
+essai → blocage → paiement → déblocage, jeton de contenu envoyé partout (22.1), mise à jour
 intégrée (22.2), Noël (changer la date de l'appareil au 1er décembre), couleurs du thème.
 Consigner les résultats dans `docs/RECETTE_MISSAX.md`.
+
+## 23. Logo dans l'appli et bannières publicitaires (demandé par le propriétaire)
+
+### 23.1 Logo toujours visible
+- En haut à gauche de l'accueil et de chaque univers : `Brand.logo()` (logo simplifié MX,
+  version Noël du 1er au 31 décembre), hauteur 28 dp téléphone / 36 dp TV, jamais sur fond
+  noir uni (posé sur le dégradé du haut de l'écran ou sur le fond de l'appli).
+- Écran « À propos » et écran de blocage : logo complet `logo_missax_complet`.
+- Pas de pastille autour du logo ; il n'est pas focalisable sur TV.
+
+### 23.2 Bannières publicitaires dans le carrousel d'accueil
+Créées par le propriétaire dans l'administration web ; le serveur est prêt.
+- Lecture : `GET /api/promos?app=missax&lang=<fr|en>&state=<trial|active|grace|blocked>`
+  → `{promos:[{id, title, subtitle, cta, textInImage, action, actionValue, universes[],
+  position, image, imageMobile}]}`. Mise en cache 5 min ; échec réseau = aucune bannière.
+- `universes` : `home`, `films`, `series`, `documentaries`, `shorts`, `kids`, `live_tv`,
+  `sports`, `music`, `podcasts`, `radio`, `games` → la bannière n'apparaît que dans le
+  carrousel (héros 240 dp) des univers listés. **Jamais** dans l'univers Enfants si le
+  profil est un profil enfant, sauf si `kids` est explicitement listé.
+- `position` (1 à 8) : place dans le carrousel, mêlée aux contenus ; si le carrousel est plus
+  court, à la fin. Au plus 2 bannières par carrousel (les premières reçues).
+- Image : `image` (16:9) sur TV et tablette paysage, `imageMobile` si présente sur
+  téléphone portrait, sinon `image` recadrée au centre. URL absolue à charger avec Coil.
+- `textInImage = true` : ne rien écrire par-dessus (le texte est dans l'image) ;
+  sinon titre, sous-titre et bouton `cta` comme un héros normal.
+- Petite mention discrète « Publicité » / « Sponsored » (10 sp, couleur secondaire) en haut
+  à droite. Pas d'autre pastille.
+- Action au clic (bouton ou OK de la télécommande) :
+  `none` rien · `url` ouvre le navigateur · `universe` ouvre l'univers `actionValue` ·
+  `search` lance la recherche `actionValue` · `channel` ouvre la chaîne TV dont le nom
+  ou l'id vaut `actionValue` · `subscribe` ouvre l'écran d'abonnement.
+- Statistiques : `POST /api/promo-event {"id":<id>,"kind":"view"}` une fois par bannière
+  et par jour quand elle est réellement affichée ≥ 1 s ; `"kind":"click"` à chaque clic.
+  Envoi en tâche de fond, sans réessai.
+- Mode appareil léger : pas de bannière animée, image 16 bits comme les autres.
