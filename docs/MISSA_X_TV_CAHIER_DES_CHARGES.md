@@ -2,6 +2,7 @@
 
 Ce document décrit **ce que l'utilisateur voit et peut faire**, écran par écran.
 Il complète `docs/MISSA_X_TV_PLAN.md` (le moteur, le contrat avec les extensions).
+**Apparence : `docs/MISSA_X_TV_DESIGN_PASTILLES.md` prime sur les sections 1 et 4 ci-dessous.**
 Tout ce qui est décrit ici existe déjà dans MISSA TV 360 PLUS (sauf mention « NOUVEAU ») :
 s'inspirer de son comportement (code dans `app/src/main/java/com/lagradost/cloudstream3/ui/`),
 mais le réécrire en Compose dans `com.missax`, plus simple et plus rapide.
