@@ -1,1 +1,3 @@
 /build
+# Captures avant / après de la refonte (demandées dans docs/) : à garder.
+!captures/

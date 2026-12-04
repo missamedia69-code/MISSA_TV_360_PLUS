@@ -328,13 +328,16 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                 stringResource(
                     when (verdict) {
                         Licence.Verdict.BANNED -> R.string.lic_title_banned
+                        Licence.Verdict.RETIRED -> R.string.lic_title_retired
                         Licence.Verdict.BLOCKED_OFFLINE -> R.string.lic_title_offline
                         else -> if ((snap?.expiresAt ?: 0L) == 0L) R.string.lic_title_trial else R.string.lic_title_expired
                     }
                 ),
                 color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
             )
-            DialogText(
+            // Arrêt de l'ancienne appli : le message du serveur (section 22.1), sinon le nôtre.
+            if (verdict == Licence.Verdict.RETIRED) DialogText(snap?.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.lic_retired))
+            else DialogText(
                 stringResource(
                     when (verdict) {
                         Licence.Verdict.BANNED -> R.string.lic_banned
@@ -381,6 +384,7 @@ private fun LinkDialog(onClose: () -> Unit) {
         Licence.LinkResult.NO_SUBSCRIPTION to stringResource(R.string.lic_link_nosub),
         Licence.LinkResult.TOO_MANY to stringResource(R.string.lic_link_full),
         Licence.LinkResult.LOCKED to stringResource(R.string.lic_link_locked),
+        Licence.LinkResult.RETIRED to stringResource(R.string.lic_link_retired),
         Licence.LinkResult.NETWORK to stringResource(R.string.lic_no_network),
     )
     XDialog(onClose) {

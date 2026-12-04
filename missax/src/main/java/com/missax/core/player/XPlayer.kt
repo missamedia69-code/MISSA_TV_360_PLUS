@@ -116,7 +116,13 @@ object XPlayer {
             setEnableDecoderFallback(true)
             setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         }
+        // Démarrage dès 1 s d'image en mémoire (2,5 s par défaut) : le zapping gagne ~1,5 s
+        // (objectif < 2 s, section 15) ; après une coupure, on attend 2 s pour ne pas hoqueter.
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)
+            .build()
         val player = ExoPlayer.Builder(context, renderers)
+            .setLoadControl(loadControl)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(com.missax.ui.PlayerPrefs.seekMs)
             .setSeekForwardIncrementMs(com.missax.ui.PlayerPrefs.seekMs)

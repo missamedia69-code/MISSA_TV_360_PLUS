@@ -38,14 +38,16 @@ import java.util.concurrent.TimeUnit
  * annonce la dernière version, l'appli prévient (fenêtre, notification), télécharge l'APK,
  * vérifie son empreinte SHA-256 et son identifiant (com.missax.tv), puis l'installe.
  *
- * MISSA X TV demande `version?app=missax` et n'accepte qu'une réponse marquée `"app":"missax"` :
- * la réponse habituelle du serveur décrit MISSA TV 360 PLUS (autre appli, autre clé), qui ne
- * doit jamais être proposée ici.
+ * MISSA X TV demande `version?app=missax` (canal à part, section 22.2) et n'accepte qu'un APK
+ * rangé dans `jeux/app/missax/` ; après téléchargement, l'APK est refusé si son paquet n'est pas
+ * com.missax.tv (MISSA TV 360 PLUS : autre appli, autre clé, jamais proposée ici).
  */
 object Updater {
     private const val TAG = "MissaXUpdate"
     private const val PREFS = "missax_update"
     private const val CHANNEL = "updates"
+    /** Seul paquet accepté par la mise à jour intégrée. */
+    const val PACKAGE = "com.missax.tv"
 
     data class Info(val version: String, val versionCode: Int, val url: String, val sha256: String?, val bytes: Long, val notes: String)
 
@@ -67,10 +69,9 @@ object Updater {
             val res = app.get(Licence.API_BASE + "version?app=missax", timeout = 15L)
             if (!res.isSuccessful) return@runCatching null
             val j = JSONObject(res.text)
-            if (j.optString("app") != "missax") return@runCatching null
             // APK du processeur de l'appareil s'il existe, sinon l'APK complet.
             val abi = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { j.optJSONObject("abis")?.optJSONObject(it) }
-            val url = (abi?.optString("url") ?: j.optString("url")).takeIf { it.startsWith("https://") } ?: return@runCatching null
+            val url = (abi?.optString("url") ?: j.optString("url")).takeIf { isMissaxApk(it) } ?: return@runCatching null
             Info(
                 j.optString("version"), j.optInt("versionCode"), url,
                 (abi?.optString("sha256") ?: j.optString("sha256")).takeIf { Regex("^[a-f0-9]{64}$").matches(it) },
@@ -78,6 +79,9 @@ object Updater {
             ).takeIf { it.versionCode > BuildConfig.VERSION_CODE }
         }.getOrNull()
     }
+
+    /** APK de MISSA X TV sur le site (jeux/app/missax/…), jamais celui de MISSA TV 360 PLUS (jeux/app/…). */
+    fun isMissaxApk(url: String) = url.startsWith(com.missax.core.Content.SITE + "jeux/app/missax/") && url.endsWith(".apk")
 
     /** Vérification depuis l'appli ouverte (au plus toutes les 6 h). « Plus tard » : redemandé après 24 h. */
     suspend fun check(ctx: Context, force: Boolean = false): Info? {
@@ -137,7 +141,7 @@ object Updater {
             // Même appli (com.missax.tv) et plus récente : sinon on n'installe rien.
             @Suppress("DEPRECATION")
             val pkg = ctx.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
-            if (pkg?.packageName != ctx.packageName) error("package")
+            if (pkg?.packageName != PACKAGE || ctx.packageName != PACKAGE) error("package")
             @Suppress("DEPRECATION")
             if (pkg.versionCode <= BuildConfig.VERSION_CODE) error("version")
             progress.value = Progress.Installing

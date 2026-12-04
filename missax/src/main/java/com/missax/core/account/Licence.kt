@@ -21,8 +21,9 @@ import java.util.UUID
  * fonctionner 3 jours hors connexion. Tant que le serveur n'a jamais répondu « enforced »,
  * rien n'est bloqué.
  *
- * Même empreinte d'appareil que MISSA TV 360 PLUS : l'essai et l'abonnement de l'appareil
- * valent pour les deux applis (réinstaller ou changer d'appli ne relance pas l'essai).
+ * Départ à zéro (section 22.1) : l'ANDROID_ID dépend de la clé de signature, MISSA X TV est
+ * donc un nouvel appareil pour le serveur (nouvel essai). Si le serveur répond `retired`
+ * (appareil apparu avant l'arrêt de MISSA TV 360 PLUS), écran de blocage avec son message.
  */
 object Licence {
     private const val TAG = "MissaXLicence"
@@ -41,7 +42,7 @@ object Licence {
      */
     val version: String get() = "X-" + BuildConfig.VERSION_NAME
 
-    enum class Verdict(val blocked: Boolean) { OPEN(false), GRACE(false), BLOCKED_PAY(true), BLOCKED_OFFLINE(true), BANNED(true) }
+    enum class Verdict(val blocked: Boolean) { OPEN(false), GRACE(false), BLOCKED_PAY(true), BLOCKED_OFFLINE(true), BANNED(true), RETIRED(true) }
 
     data class Snapshot(
         val enforced: Boolean,
@@ -53,6 +54,9 @@ object Licence {
         val payUrl: String,
         val serverOffset: Long,
         val lastOk: Long,
+        /** Appareil de l'ancienne appli (arrêt définitif) : bloqué avec [message]. */
+        val retired: Boolean = false,
+        val message: String = "",
     )
 
     /** État lu par l'interface (écran de blocage, Mon abonnement). */
@@ -92,11 +96,14 @@ object Licence {
             payUrl = p.getString("payUrl", "") ?: "",
             serverOffset = p.getLong("serverOffset", 0),
             lastOk = p.getLong("lastOk", 0),
+            retired = p.getBoolean("retired", false),
+            message = p.getString("message", "") ?: "",
         )
     }
 
     fun computeVerdict(ctx: Context, now: Long = System.currentTimeMillis()): Verdict {
         val s = readSnapshot(ctx) ?: return Verdict.OPEN
+        if (s.retired) return Verdict.RETIRED
         if (s.state == "banned") return Verdict.BANNED
         if (!s.enforced) return Verdict.OPEN
         // Trop longtemps sans vérification, ou horloge reculée : il faut se reconnecter.
@@ -126,6 +133,9 @@ object Licence {
     fun shouldRefresh(ctx: Context, now: Long = System.currentTimeMillis()): Boolean {
         val lastTry = prefs(ctx).getLong("lastTry", 0)
         if (now - lastTry > REFRESH_MS || now < lastTry) return true
+        // Jeton de contenu (12 h) renouvelé 30 min avant son expiration : jamais de 401.
+        val p = prefs(ctx)
+        if (p.contains("contentToken") && p.getLong("contentTokenExpiresAt", 0) - now < 30 * 60_000 && now - lastTry > 60_000) return true
         val s = readSnapshot(ctx) ?: return true
         val serverNow = now + s.serverOffset
         val next = listOf(s.trialEndsAt, s.expiresAt, s.graceEndsAt).filter { it > serverNow }.minOrNull()
@@ -163,6 +173,8 @@ object Licence {
                 j.optJSONArray("plans")?.let { putString("plans", it.toString()) }
                 putLong("serverOffset", serverTime - (sent + received) / 2)
                 putLong("lastOk", received)
+                putBoolean("retired", j.optBoolean("retired", false))
+                putString("message", j.optString("message").take(500))
                 val token = j.optString("contentToken")
                 if (token.isNotBlank()) {
                     putString("contentToken", token)
@@ -216,7 +228,7 @@ object Licence {
         }.getOrNull()
     }
 
-    enum class LinkResult { OK, BAD_CODE, NO_SUBSCRIPTION, TOO_MANY, LOCKED, NETWORK }
+    enum class LinkResult { OK, BAD_CODE, NO_SUBSCRIPTION, TOO_MANY, LOCKED, RETIRED, NETWORK }
 
     /** Rattache cet appareil à l'abonnement de l'appareil qui a payé (2 appareils par abonnement). */
     suspend fun link(ctx: Context, ownerCode: String): LinkResult = withContext(Dispatchers.IO) {
@@ -232,6 +244,7 @@ object Licence {
                 "too_many_devices" -> LinkResult.TOO_MANY
                 "too_many_attempts" -> LinkResult.LOCKED
                 "no_subscription" -> LinkResult.NO_SUBSCRIPTION
+                "app_retired" -> LinkResult.RETIRED
                 "unknown_code", "bad_request" -> LinkResult.BAD_CODE
                 else -> LinkResult.NETWORK
             }

@@ -30,10 +30,13 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         // TLS 1.3 sur les vieux Android (box TV, Android 6 à 9) ; Android 10 et plus l’ont déjà.
         if (android.os.Build.VERSION.SDK_INT < 29) runCatching { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
 
-        // Client HTTP partagé avec les extensions (app.get / app.post).
-        app.baseClient = buildDefaultClient(this)
+        // Client HTTP partagé avec les extensions (app.get / app.post). Vers le serveur MISSA :
+        // app=missax et jeton de contenu ajoutés à chaque requête (section 22.1).
+        com.missax.core.net.MissaServer.init(this)
+        app.baseClient = buildDefaultClient(this).newBuilder().addInterceptor(com.missax.core.net.MissaServer).build()
         @Suppress("OPT_IN_USAGE")
-        insecureApp.baseClient = buildDefaultClient(this, ignoreSSL = true)
+        insecureApp.baseClient = buildDefaultClient(this, ignoreSSL = true).newBuilder()
+            .addInterceptor(com.missax.core.net.MissaServer).build()
 
         com.missax.core.Prefs.init(this)
         com.missax.core.Profiles.init()
@@ -62,7 +65,11 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
                     else req.newBuilder().header("User-Agent", USER_AGENT).build()
                 )
             }.build()
+        // Cache d'images en mémoire borné : avec largeHeap, Coil le laisserait grossir jusqu'à
+        // ~100 Mo (objectif PSS < 250 Mo après tous les univers, section 15).
+        val cacheMb = if (com.missax.core.Prefs.lightDevice) 24L else 48L
         return ImageLoader.Builder(context)
+            .memoryCache { coil3.memory.MemoryCache.Builder().maxSizeBytes(cacheMb * 1024 * 1024).build() }
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { client }))
                 add(SvgDecoder.Factory())

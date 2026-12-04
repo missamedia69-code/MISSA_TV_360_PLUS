@@ -35,7 +35,8 @@ object Content {
                 val token = if (url.startsWith(SITE)) com.missax.core.account.Licence.contentToken(context)
                     ?: run { com.missax.core.account.Licence.refresh(context); com.missax.core.account.Licence.contentToken(context) }
                 else null
-                val res = app.get(url, headers = token?.let { mapOf("X-Missa-Token" to it) } ?: emptyMap(), timeout = 20L)
+                // 90 s : la liste des chaînes fait 3 Mo, trop pour 20 s sur une box ou une connexion lente.
+                val res = app.get(url, headers = token?.let { mapOf("X-Missa-Token" to it) } ?: emptyMap(), timeout = 90L)
                 // 401 : le site protège ses contenus par le jeton de licence (étape 3).
                 if (res.isSuccessful) res.text else null.also { Log.w(TAG, "$url : HTTP ${res.code}") }
             }.onFailure { Log.w(TAG, "$url : $it") }.getOrNull() ?: continue

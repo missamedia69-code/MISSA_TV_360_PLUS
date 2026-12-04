@@ -118,3 +118,54 @@ moins de 1,3 Go de RAM au total. Dans ce cas :
 
 Rappel : **toujours tester l'APK release** sur ces appareils. L'APK debug de la CI tourne
 sans les optimisations d'ART et rame beaucoup plus sur une petite TV.
+
+---
+
+# MISSA X TV (`missax/`) — mesures de l'APK release 1.0.0 (étape 8)
+
+Objectifs : cahier des charges MISSA X TV, section 15. Mesures du 4 décembre 2026, APK
+release signé (`missax-release.apk`), sur l'émulateur Android TV 720p (API 36, 4 cœurs,
+2 Go) et un Samsung Galaxy S22 Ultra (Android 16, 1440×3088, 120 Hz).
+**Aucune box 1 Go n'était disponible** : les chiffres « box » restent à relever (section 22.6).
+
+| Objectif | Cible | Émulateur TV | Téléphone | État |
+|---|---|---|---|---|
+| Démarrage à froid jusqu'à l'accueil | < 1,5 s | 1,0 – 1,2 s (après les correctifs ; 2,7 – 3,0 s avant) | 0,2 – 0,3 s | atteint (à vérifier sur box) |
+| Images sautées en défilant l'accueil | 0 sur box 1 Go | fil principal ~2 ms/image ; le GPU émulé (~180 ms/image) fait sauter des images | fil principal ~2 ms, GPU ~21 ms/image à 1440p (dégradés, héros) | à mesurer sur box |
+| Zapping (image de la chaîne suivante) | < 2 s | 2,6 – 8,3 s | — | non atteint : temps réseau des sources (voir plus bas) |
+| Taille de l'APK universel | < 35 Mo | 24,5 Mo | | atteint |
+| Mémoire (PSS) après tous les univers | < 250 Mo | 260 Mo juste après le parcours, 216 Mo quelques secondes plus tard | | limite |
+
+## Ce qui a été corrigé pendant les mesures
+- **Démarrage** : extensions, 11 600 chaînes, guide, YouTube et podcasts chargés *après* la
+  première image (l'accueil ne lit que le catalogue et les univers en cache) ; Conscrypt
+  seulement avant Android 10.
+- **Reclassement des univers** : pendant une actualisation du catalogue, l'accueil gardait
+  son cache mais tous les univers étaient reclassés à chaque envoi partiel (1 à 3 s de calcul
+  et 40 Mo de mémoire à chaque fois, pendant 40 s). Désormais : affichage progressif seulement
+  quand rien n'est en cache, et reclassement seulement si les listes ont vraiment changé.
+- **Zapping** : le lecteur démarre dès 1 s d'image en mémoire (2,5 s par défaut).
+- **Mémoire** : cache d'images en mémoire borné à 48 Mo (24 Mo en mode appareil léger) ;
+  avec `largeHeap`, Coil l'aurait laissé grossir vers 100 Mo.
+- **Liste des chaînes** : 3 Mo, téléchargement autorisé jusqu'à 90 s (20 s ne suffisaient pas
+  sur l'émulateur : la liste n'était jamais mise à jour).
+
+## Zapping : où passe le temps
+Le journal `MissaXZap` donne le temps entre la demande de chaîne et la première image
+(nom de la chaîne seulement, jamais l'adresse du flux). Sur l'émulateur, l'essentiel est le
+temps de réponse des serveurs des chaînes (liste de lecture HLS puis premier segment) ;
+plusieurs chaînes du début de la liste sont en panne chez leur source (403, 404, connexion
+refusée). À refaire sur une vraie box en Wi-Fi.
+
+```bash
+adb logcat -s MissaXZap        # puis CH+ / CH- dans le lecteur
+```
+
+## Refaire les mesures
+```bash
+adb shell am force-stop com.missax.tv
+adb shell am start -W -n com.missax.tv/com.missax.XActivity      # TotalTime, 5 fois
+adb shell dumpsys gfxinfo com.missax.tv reset                     # puis défiler l'accueil
+adb shell dumpsys gfxinfo com.missax.tv                           # Janky frames, percentiles
+adb shell dumpsys meminfo com.missax.tv | grep "TOTAL PSS"        # après tous les univers
+```

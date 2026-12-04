@@ -24,12 +24,15 @@
     <string name="lic_no_network">No connection to the server. Check your Internet connection.</string>
     <string name="lic_opening">Opening the payment page…</string>
     <string name="lic_waiting">Waiting for payment. This screen closes by itself once it is confirmed.</string>
-    <string name="lic_link">I already have a subscription</string>
+    <string name="lic_link">Second device of a MISSA X subscriber</string>
     <string name="lic_link_help">Enter the code of the device that paid for the subscription (shown on that device, e.g. MISSA-7K2Q9P).</string>
     <string name="lic_link_go">Activate this device</string>
     <string name="lic_link_bad">Unknown code. Check the code of the device that paid.</string>
     <string name="lic_link_nosub">That device has no active subscription.</string>
     <string name="lic_link_full">This subscription is already used on 2 devices.</string>
+    <string name="lic_link_retired">This code comes from MISSA TV 360 PLUS, which has been shut down: it is not valid for MISSA X TV.</string>
+    <string name="lic_title_retired">Device not authorised</string>
+    <string name="lic_retired">This device is no longer authorised. Download MISSA X TV from missatv.pages.dev or contact support.</string>
     <string name="lic_link_locked">Too many attempts. Try again in an hour.</string>
     <string name="lic_quit">Quit</string>
     <string name="help">Help</string>
@@ -40,7 +43,7 @@
     <string name="sub_grace">Your subscription has ended. Grace period until %1$s: renew now to keep watching.</string>
     <string name="sub_trial">Free trial until %1$s.</string>
     <string name="sub_expired">Your subscription or trial has ended.</string>
-    <string name="sub_second_device">A subscription covers 2 devices: on the second one, choose “I already have a subscription” and enter this code.</string>
+    <string name="sub_second_device">A subscription covers 2 devices: on the second one, choose “Second device of a MISSA X subscriber” and enter this code.</string>
     <string name="sub_renew">Subscribe / renew</string>
     <string name="sub_later">Later</string>
     <string name="close">Close</string>
