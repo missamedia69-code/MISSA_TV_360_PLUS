@@ -1,0 +1,152 @@
+{
+  "project": "MISSA X TV",
+  "description": "12 individual UI icons based on the approved black-and-white design. The Docs & Live icon retains the red LIVE badge.",
+  "canvas": "512x512",
+  "files": [
+    {
+      "id": "00_accueil",
+      "name": "Accueil",
+      "file": "00_accueil.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "01_films_mangas",
+      "name": "Films & Mangas",
+      "file": "01_films_mangas.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "02_series",
+      "name": "Séries",
+      "file": "02_series.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "03_docs_live",
+      "name": "Docs & Live",
+      "file": "03_docs_live.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white",
+        "red"
+      ]
+    },
+    {
+      "id": "04_courts",
+      "name": "Courts",
+      "file": "04_courts.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "05_enfants",
+      "name": "Enfants",
+      "file": "05_enfants.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "06_tv_direct",
+      "name": "TV Direct",
+      "file": "06_tv_direct.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "07_sports",
+      "name": "Sports",
+      "file": "07_sports.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "08_musiques",
+      "name": "Musiques",
+      "file": "08_musiques.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "09_podcasts",
+      "name": "Podcasts",
+      "file": "09_podcasts.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "10_radio",
+      "name": "Radio",
+      "file": "10_radio.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    },
+    {
+      "id": "11_jeux",
+      "name": "Jeux",
+      "file": "11_jeux.png",
+      "width": 512,
+      "height": 512,
+      "format": "PNG",
+      "background": "transparent",
+      "colors": [
+        "white"
+      ]
+    }
+  ]
+}

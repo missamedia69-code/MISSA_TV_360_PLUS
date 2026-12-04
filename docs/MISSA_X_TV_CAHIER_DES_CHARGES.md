@@ -462,3 +462,77 @@ But : permettre au propriétaire d'envoyer des messages personnalisés aux utili
 - Mettre à jour `site/confidentialite.html` : données collectées (e-mail / WhatsApp,
   langue), finalité (messages de MISSA X TV), consentement, comment les retirer.
 - Ces ajouts ne doivent rien casser pour MISSA TV 360 PLUS (mêmes routes existantes).
+
+## 21. Images fournies par le propriétaire : où et comment les utiliser
+
+Remplace les emplacements provisoires des sections 16 et 20.1. Tout est prêt dans
+`design/missax/android/res/` (déjà aux formats Android) : **copier ce dossier tel quel
+dans `missax/src/main/res/`** (mêmes noms de dossiers), puis brancher le code ci-dessous.
+Les originaux sont dans `design/missax/sources/` (ne pas les mettre dans l'APK).
+Poids total ajouté à l'APK : environ 1 Mo.
+
+### 21.1 Logos
+| Fichier | Contenu | Où l'afficher |
+|---|---|---|
+| `drawable-nodpi/logo_mx.webp` | « MX TV » détouré, fond transparent, contour blanc | En-tête de l'appli (32 dp de haut), écran Langue, écran Coordonnées, notifications du lecteur |
+| `drawable-nodpi/logo_mx_noel.webp` | Le même avec bonnet de Père Noël | **À la place de `logo_mx`** du 1er au 31 décembre |
+| `drawable-nodpi/logo_missax_complet.webp` | « MISSA X TV » complet | Paramètres → À propos, écran de blocage licence, page « Mon abonnement » |
+
+- Une seule fonction `Brand.logo()` renvoie `logo_mx_noel` en décembre (date locale),
+  sinon `logo_mx` ; tous les écrans passent par elle, aucun nom de fichier en dur ailleurs.
+- Les logos ont été détourés (fond blanc retiré) et leur contour blanc reconstruit, pour
+  que les lettres noires restent lisibles sur le fond sombre de l'appli.
+
+### 21.2 Icône de l'appli et bannière Android TV
+| Fichier | Rôle |
+|---|---|
+| `mipmap-*/ic_launcher*` + `mipmap-anydpi-v26/ic_launcher.xml` | Icône normale (adaptative Android 8+, et ancienne pour Android 6–7) |
+| `mipmap-*/ic_launcher_noel*` + `mipmap-anydpi-v26/ic_launcher_noel.xml` | Icône de Noël |
+| `values/ic_launcher_fond.xml` | Fond de l'icône adaptative `#0B0F17` |
+| `drawable-xhdpi/banniere_tv.webp` / `banniere_tv_noel.webp` | Bannière du menu Android TV (320×180 dp) |
+
+- Deux `activity-alias` dans le manifeste : `.LanceurNormal` (icône + bannière normales,
+  activé par défaut) et `.LanceurNoel` (icône + bannière de Noël, désactivé). Au passage
+  en arrière-plan de l'appli, si la période a changé (1er décembre / 1er janvier), activer
+  l'un et désactiver l'autre (`setComponentEnabledSetting`, `DONT_KILL_APP`).
+  **Au plus 2 bascules par an.**
+- Attention : certains lanceurs retirent le raccourci de l'écran d'accueil quand l'icône
+  change. Ajouter dans Paramètres → Général l'interrupteur **« Icône de Noël en décembre »**
+  (activé par défaut) ; s'il est coupé, garder toujours `.LanceurNormal`. Le logo de
+  décembre **dans** l'appli (21.1) ne dépend pas de ce réglage.
+
+### 21.3 Icônes des univers (12 fichiers, blancs sur fond transparent)
+`drawable-nodpi/ic_univers_<id>.webp`, où `<id>` est l'identifiant de `XUniverse` :
+`home`, `films`, `series`, `documentaries`, `shorts`, `kids`, `live_tv`, `sports`,
+`music`, `podcasts`, `radio`, `games`.
+- Remplacer les émojis provisoires de `Universes.kt` par ces icônes (un champ `icon`
+  par univers).
+- Où : cartes « Explorer les univers » de l'Accueil (48 dp), menu « Plus… » des univers
+  sur téléphone, navigation basse / latérale (24 dp), en-têtes d'univers (28 dp à gauche
+  du titre), écran « Univers » des réglages d'extension (section 19).
+- Couleur : les icônes sont blanches ; les **teinter** selon l'état — inactif
+  `#94A3B8`, actif = couleur d'accent (section 17). **Exception** : `ic_univers_documentaries`
+  contient un badge rouge « LIVE » : ne pas la teinter (sinon le rouge disparaît), seulement
+  baisser son opacité à 70 % quand elle est inactive.
+- Dans la barre d'univers en haut (TV / tablette), garder les **onglets texte** (consigne
+  « pastilles ») ; l'icône peut précéder le texte en 20 dp, sans fond ni cadre.
+
+### 21.4 Écrans de démarrage (section 20.1)
+| Fichier | Quand |
+|---|---|
+| `drawable-nodpi/demarrage_portrait.webp` (941×1672) | Écran plus haut que large (téléphone en portrait) |
+| `drawable-nodpi/demarrage_paysage.webp` (1672×941) | Écran plus large que haut (TV, tablette, téléphone couché) |
+
+- Afficher en **recadrage sans déformation** (`ContentScale.Crop`), centré.
+- Ces images contiennent déjà le logo, le slogan et les univers : **ne rien ajouter
+  par-dessus**, sauf, tout en bas (dans les 8 % inférieurs, sur un dégradé noir léger
+  de 55 %), la barre de progression fine (couleur d'accent) et la ligne d'état
+  « Chargement des extensions… 12/39 » en blanc 14 sp.
+- Les images sont en français : en anglais, utiliser les mêmes en attendant une
+  version anglaise (le propriétaire pourra fournir `demarrage_*_en.webp` plus tard : si
+  ces fichiers existent, les prendre quand la langue est l'anglais).
+- Pas d'image de démarrage de Noël pour l'instant : en décembre, garder ces images
+  (si `demarrage_*_noel.webp` est fourni plus tard, le prendre en décembre).
+- Résolution : nette sur téléphone et TV Full HD, un peu douce sur TV 4K (acceptable).
+- Remplacer l'écran de démarrage système Android 12+ (`SplashScreen`) par un fond
+  `#0B0F17` sans icône, pour enchaîner directement sur cette image sans « double » écran.
