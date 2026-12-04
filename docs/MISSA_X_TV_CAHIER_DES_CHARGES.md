@@ -289,3 +289,46 @@ Règles :
   (en direct, succès) passent en turquoise `#2DD4BF` pour ne pas se confondre avec l'accent.
 - Le focus TV reste toujours bien visible (contraste vérifié pour chaque couleur).
 - Le logo ne change pas de couleur.
+
+## 18. Univers Sports : deux onglets toujours visibles (demandé par le propriétaire)
+
+Remplace et précise la section 5.8. Comme dans MISSA TV 360 PLUS
+(`MissaSportsTabs.kt`, `SportsScheduleFragment.kt`), mais plus abouti.
+
+En haut de l'univers, **toujours** les deux onglets (texte + soulignement de la couleur
+d'accent, selon la consigne « pastilles ») :
+**Matchs en direct (N)** · **Toutes les diffusions**. N = nombre de matchs en cours, mis
+à jour en direct. L'univers s'ouvre sur « Matchs en direct » ; le dernier onglet choisi
+est retenu. Les deux onglets restent accessibles à la télécommande (flèche haut).
+
+### Onglet « Matchs en direct » (programme ESPN, `MissaSportsSchedule.kt`)
+- Bandeau des jours : Hier · **Aujourd'hui** · Demain · jours suivants (7 jours).
+- Sport : Tous · Football · Basket · Combat · F1 / autres (onglets texte).
+- Filtre (liste discrète) : Tous · En cours · À venir · **Avec diffusion** · Terminés
+  (comme l'ancienne appli).
+- Rangée « À la une » : les matchs en cours les plus importants.
+- Puis les matchs **groupés par compétition** (logo et nom de la ligue), dans l'ordre :
+  en cours, à venir (heure locale, compte à rebours quand < 1 h), terminés (score final).
+- Carte de match : logos et couleurs des deux équipes, score, minute de jeu avec point
+  rouge clignotant « EN DIRECT », petite icône quand une diffusion a été trouvée.
+- Scores **rafraîchis automatiquement** toutes les 60 s pendant que l'écran est affiché
+  (rien quand l'appli est cachée), plus « Actualiser ».
+- **NOUVEAU — Mes équipes / Mes compétitions** : étoile sur une équipe ou une ligue →
+  ses matchs remontent en tête.
+- **NOUVEAU — Rappel** : sur un match à venir, « Me prévenir » → notification 15 min avant.
+- Clic sur un match → panneau **« Où regarder »** : diffusions trouvées dans les
+  extensions **et** chaînes TV correspondantes (noms d'équipes, compétition, chaîne
+  détentrice), classées de la plus fiable à la moins fiable, avec **Regarder** sur la
+  première. Si rien n'est trouvé : « Aucune diffusion trouvée pour l'instant » + bouton
+  « Voir toutes les diffusions » (bascule sur l'autre onglet, filtré sur ce sport).
+
+### Onglet « Toutes les diffusions »
+- En haut : **« En direct maintenant »** (flux des extensions marqués en direct + chaînes
+  sport qui répondent), avec aperçu au focus (TV) et OK = plein écran.
+- Rangées : Football · Basketball · Sports de combat · Tennis, Rugby, F1 & autres ·
+  **Chaînes sportives** (catégorie sport de `tv/chaines.m3u`, par pays, Afrique d'abord) ·
+  Événements des extensions · Rediffusions & temps forts.
+- Recherche dans les sports, filtre par source (consigne « pastilles » : un seul filtre
+  visible, le reste dans « Filtres »).
+- En plein écran sur une chaîne sportive : **zapping limité aux chaînes sportives**.
+- Les flux souvent en panne sont marqués « Souvent indisponible » et placés en fin de liste.
