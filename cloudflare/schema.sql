@@ -226,3 +226,10 @@ CREATE TABLE IF NOT EXISTS device_transfers (
   ms               INTEGER NOT NULL DEFAULT 0,
   at               INTEGER NOT NULL
 );
+
+-- Appareils MISSA X TV de test de l'administrateur, apparus avant l'arrêt définitif de
+-- MISSA TV 360 PLUS (réglage settings.legacy_cutoff) : ils restent utilisables.
+CREATE TABLE IF NOT EXISTS legacy_exceptions (
+  device_id  TEXT PRIMARY KEY,
+  at         INTEGER NOT NULL
+);

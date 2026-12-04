@@ -84,6 +84,9 @@ export async function contentGatingMode(env) {
   try {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'content_gating'").first();
     m = row ? normMode(row.value) : null;
+    // Ancienne appli arrêtée définitivement (lib/missax.js) : contenus toujours protégés.
+    const off = await env.DB.prepare("SELECT 1 AS k FROM settings WHERE key = 'legacy_cutoff'").first();
+    if (off) m = "on";
   } catch (e) {
     console.error("content_gating", e);
   }

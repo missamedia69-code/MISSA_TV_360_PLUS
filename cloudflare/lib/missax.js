@@ -13,7 +13,8 @@
 //   GET  /api/admin/promos       POST /api/admin/promos        POST /api/admin/promos/delete
 //   GET  /api/admin/contacts     GET  /api/admin/contacts.csv
 //   POST /api/admin/carry-over   {fromCode, toCode}  reporte le temps restant d'un abonné sur MISSA X TV
-//   GET|POST /api/admin/old-app  {retired: true|false}  arrêt de l'ancienne appli (réversible)
+//   GET|POST /api/admin/retire-old-app  {confirm}  arrêt DÉFINITIF de MISSA TV 360 PLUS
+//   POST /api/admin/legacy-exception {code}       appareil MISSA X TV de test, connu avant l'arrêt
 
 export const MISSAX_APP = "missax";
 const DAY = 24 * 60 * 60 * 1000;
@@ -36,8 +37,9 @@ export async function missaxRoute(path, request, env, h) {
   if (path === "/contact" && m === "GET") return h.cors(await contactStatus(request, env, h));
   if (path === "/contact/delete" && m === "POST") return h.cors(await contactDelete(request, env, h));
   if (path === "/admin/carry-over" && m === "POST") return await adminCarryOver(request, env, h);
-  if (path === "/admin/old-app" && m === "GET") return await adminOldApp(request, env, h);
-  if (path === "/admin/old-app" && m === "POST") return await adminOldAppSave(request, env, h);
+  if (path === "/admin/retire-old-app" && m === "GET") return await adminRetireStatus(request, env, h);
+  if (path === "/admin/retire-old-app" && m === "POST") return await adminRetire(request, env, h);
+  if (path === "/admin/legacy-exception" && m === "POST") return await adminLegacyException(request, env, h);
   if (path === "/admin/promos" && m === "GET") return await adminPromos(request, env, h);
   if (path === "/admin/promos" && m === "POST") return await adminPromoSave(request, env, h);
   if (path === "/admin/promos/delete" && m === "POST") return await adminPromoDelete(request, env, h);
@@ -340,6 +342,7 @@ async function adminCarryOver(request, env, h) {
   const old = await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(from).first();
   const target = await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(to).first();
   if (!old || !target) return h.json({ error: "unknown_code" }, 404);
+  if (await isLegacyDevice(env, target)) return h.json({ error: "target_is_old_app" }, 409);
   const sub = old.subscription_id
     ? await env.DB.prepare("SELECT * FROM subscriptions WHERE id = ?").bind(old.subscription_id).first()
     : null;
@@ -358,33 +361,86 @@ async function adminCarryOver(request, env, h) {
     state: await h.deviceState(env, target.id, now, request) });
 }
 
-/** Ancienne appli arrêtée ? (réglage « old_app_retired », gardé 60 s en mémoire) */
-let retiredCache = { at: 0, value: false };
-export async function oldAppRetired(env) {
+// ------------------------------------------------------------------ arrêt définitif de l'ancienne appli
+
+export const RETIRE_CONFIRM = "ARRETER DEFINITIVEMENT";
+
+/**
+ * Date de l'arrêt définitif de MISSA TV 360 PLUS (réglage « legacy_cutoff »), ou 0.
+ * Une fois posée, elle ne change plus : aucune route ne l'efface (gardée en mémoire dès lors).
+ */
+let cutoffCache = { at: 0, value: 0 };
+export async function legacyCutoff(env) {
   const now = Date.now();
-  if (now - retiredCache.at < 60 * 1000) return retiredCache.value;
-  let value = false;
+  if (cutoffCache.value || now - cutoffCache.at < 60 * 1000) return cutoffCache.value;
+  let value = 0;
   try {
-    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'old_app_retired'").first();
-    value = !!row && row.value === "1";
-  } catch (e) { /* base indisponible : l'ancienne appli continue */ }
-  retiredCache = { at: now, value };
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'legacy_cutoff'").first();
+    value = row ? Number(row.value) || 0 : 0;
+  } catch (e) { /* base indisponible : on réessaiera */ }
+  cutoffCache = { at: now, value };
   return value;
 }
 
-async function adminOldApp(request, env, h) {
-  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
-  retiredCache.at = 0;
-  return h.json({ retired: await oldAppRetired(env) });
+/**
+ * Appareil de l'ancienne appli : connu du serveur avant l'arrêt, sauf exception posée par
+ * l'administrateur (ses propres appareils de test de MISSA X TV). L'identifiant d'appareil de
+ * MISSA X TV est différent sur un même téléphone (clé de signature différente) : les vrais
+ * utilisateurs de MISSA X TV sont donc tous des appareils nouveaux.
+ */
+export async function isLegacyDevice(env, device) {
+  if (!device) return false;
+  const cutoff = await legacyCutoff(env);
+  if (!cutoff || !(Number(device.first_seen) < cutoff)) return false;
+  const ex = await env.DB.prepare("SELECT 1 AS k FROM legacy_exceptions WHERE device_id = ?").bind(device.id).first();
+  return !ex;
 }
 
-async function adminOldAppSave(request, env, h) {
+/** Réponse de /licence pour l'ancienne appli : écran de blocage, lien vers le site, aucun jeton. */
+export function legacyBlockedResponse(code, now) {
+  return {
+    enforced: true, state: "blocked", code, trialEndsAt: 0, expiresAt: 0, graceEndsAt: 0,
+    serverTime: now, payUrl: "https://missatv.pages.dev/", plans: [], retired: true,
+    message: "MISSA TV 360 PLUS n'est plus disponible. Téléchargez MISSA X TV sur missatv.pages.dev.",
+  };
+}
+
+async function adminRetireStatus(request, env, h) {
+  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
+  cutoffCache.at = 0;
+  const at = await legacyCutoff(env);
+  const n = at ? await env.DB.prepare("SELECT COUNT(*) AS n FROM legacy_exceptions").first() : null;
+  return h.json({ retired: !!at, at, exceptions: n ? n.n : 0, confirm: RETIRE_CONFIRM });
+}
+
+/** Arrêt définitif : il faut renvoyer exactement RETIRE_CONFIRM. Sans retour possible. */
+async function adminRetire(request, env, h) {
   if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
   const body = await h.readJson(request);
-  if (typeof body.retired !== "boolean") return h.json({ error: "bad_request" }, 400);
-  await env.DB.prepare(
-    "INSERT INTO settings (key, value) VALUES ('old_app_retired', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-  ).bind(body.retired ? "1" : "0").run();
-  retiredCache = { at: Date.now(), value: body.retired };
-  return h.json({ ok: true, retired: body.retired });
+  if (body.confirm !== RETIRE_CONFIRM) return h.json({ error: "confirm_required", confirm: RETIRE_CONFIRM }, 400);
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('legacy_cutoff', ?)").bind(String(now)),
+    env.DB.prepare(
+      "INSERT INTO settings (key, value) VALUES ('content_gating', 'on') ON CONFLICT(key) DO UPDATE SET value = 'on'"
+    ),
+  ]);
+  cutoffCache.at = 0;
+  return h.json({ ok: true, retired: true, at: await legacyCutoff(env) });
+}
+
+/** Appareil MISSA X TV de test, apparu avant l'arrêt : l'administrateur le garde utilisable. */
+async function adminLegacyException(request, env, h) {
+  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
+  const body = await h.readJson(request);
+  const code = h.normCode(body.code);
+  if (!code) return h.json({ error: "bad_request" }, 400);
+  const d = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
+  if (!d) return h.json({ error: "unknown_code" }, 404);
+  if (body.remove === true) {
+    await env.DB.prepare("DELETE FROM legacy_exceptions WHERE device_id = ?").bind(d.id).run();
+  } else {
+    await env.DB.prepare("INSERT OR IGNORE INTO legacy_exceptions (device_id, at) VALUES (?, ?)").bind(d.id, Date.now()).run();
+  }
+  return h.json({ ok: true });
 }

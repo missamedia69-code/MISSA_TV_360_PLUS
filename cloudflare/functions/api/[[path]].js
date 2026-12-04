@@ -1,5 +1,5 @@
 import { issueToken, contentGatingMode, resetContentGatingCache } from "../../lib/gate.js";
-import { missaxRoute, isMissax, oldAppRetired } from "../../lib/missax.js";
+import { missaxRoute, isMissax, legacyCutoff, isLegacyDevice, legacyBlockedResponse } from "../../lib/missax.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
 //
@@ -122,14 +122,10 @@ async function licence(request, env) {
   }
   await saveDeviceInfo(env, deviceId, body, request, now);
   const missax = isMissax(request, body);
-  // Ancienne appli (MISSA TV 360 PLUS) arrêtée depuis l'administration : écran de blocage,
-  // dont le seul bouton mène au site, où se télécharge MISSA X TV.
-  if (!missax && (await oldAppRetired(env))) {
-    return json({
-      enforced: true, state: "blocked", code: device.code, trialEndsAt: 0, expiresAt: 0, graceEndsAt: 0,
-      serverTime: now, payUrl: SITE_URL, plans: [], retired: true,
-      message: "MISSA TV 360 PLUS est remplacée par MISSA X TV. Téléchargez-la sur missatv.pages.dev.",
-    });
+  // MISSA TV 360 PLUS arrêtée définitivement : toute demande sans app=missax, et tout appareil
+  // connu avant l'arrêt (même s'il se dit MISSA X TV), est bloqué, sans jeton de contenu.
+  if ((await legacyCutoff(env)) && (!missax || (await isLegacyDevice(env, device)))) {
+    return json(legacyBlockedResponse(device.code, now));
   }
   // 4.9.8 : protection des contenus active et application trop ancienne pour montrer son
   // jeton (avant 4.9.3) : elle ne recevrait plus rien. Son écran de blocage s'affiche, avec
@@ -196,6 +192,7 @@ async function adminContentGating(request, env) {
   const body = await readJson(request);
   const mode = body.mode === "on" ? "on" : body.mode === "log" ? "log" : null;
   if (!mode) return json({ error: "bad_request" }, 400);
+  if (mode !== "on" && (await legacyCutoff(env))) return json({ error: "old_app_retired" }, 409);
   await env.DB.prepare(
     "INSERT INTO settings (key, value) VALUES ('content_gating', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
   ).bind(mode).run();
@@ -524,8 +521,9 @@ async function deviceState(env, deviceId, now, request) {
 async function codeInfo(request, env) {
   const code = normCode(new URL(request.url).searchParams.get("code"));
   if (!code) return json({ error: "bad_code" }, 400);
-  const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
+  const device = await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(code).first();
   if (!device) return json({ error: "unknown_code" }, 404);
+  if (await isLegacyDevice(env, device)) return json({ error: "app_retired" }, 410);
   const now = Date.now();
   await reconcilePending(env, device.id, now);
   const st = await deviceState(env, device.id, now, request);
@@ -547,6 +545,9 @@ async function pay(request, env) {
   const code = normCode(body.code);
   const plan = Object.prototype.hasOwnProperty.call(PLANS, body.plan) ? PLANS[body.plan] : null;
   if (!code || !plan) return json({ error: "bad_request" }, 400);
+  if (await isLegacyDevice(env, await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(code).first())) {
+    return json({ error: "app_retired" }, 410);
+  }
   if (sebpayReady(env)) return await sebpayPay(request, env, code, body.plan, plan);
   if (!kpayReady(env)) return json({ error: "payments_not_configured" }, 503);
   const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
@@ -604,6 +605,7 @@ async function link(request, env) {
   const owner = await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(ownerCode).first();
   if (!device) return json({ error: "unknown_code" }, 404);
   if (!owner) return await failed({ error: "unknown_code" }, 404);
+  if ((await isLegacyDevice(env, device)) || (await isLegacyDevice(env, owner))) return json({ error: "app_retired" }, 410);
   if (!owner.subscription_id) return await failed({ error: "no_subscription" }, 409);
   const sub = await env.DB.prepare("SELECT * FROM subscriptions WHERE id = ?").bind(owner.subscription_id).first();
   if (!sub || sub.expires_at <= now) return await failed({ error: "no_subscription" }, 409);
@@ -1675,8 +1677,10 @@ async function adminGrant(request, env) {
   const code = normCode(body.code);
   const days = Number(body.days);
   if (!code || !(days > 0 && days <= 3660)) return json({ error: "bad_request" }, 400);
-  const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
+  const device = await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(code).first();
   if (!device) return json({ error: "unknown_code" }, 404);
+  // Code de l'ancienne appli arrêtée : passer par le report d'abonnement (/admin/carry-over).
+  if (await isLegacyDevice(env, device)) return json({ error: "legacy_device" }, 409);
   const now = Date.now();
   await extend(env, device.id, days * DAY, now);
   return json(await deviceState(env, device.id, now, request));
