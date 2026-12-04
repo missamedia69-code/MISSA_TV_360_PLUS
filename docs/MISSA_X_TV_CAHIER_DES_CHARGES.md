@@ -254,3 +254,14 @@ Même serveur et même logique que `ui/activation/` :
 - Zapping : image de la chaîne suivante en < 2 s quand le flux répond.
 - APK universel < 35 Mo.
 - Mémoire (PSS) < 250 Mo après avoir parcouru tous les univers.
+
+## 16. Logo et icônes (fournis plus tard par le propriétaire)
+
+Ne pas créer de logo ni d'icônes d'univers définitifs : le propriétaire va les fournir.
+En attendant, garder l'icône actuelle et préparer le code pour les recevoir :
+- **Deux logos** : le logo normal et un logo de **décembre** (avec chapeau de Père Noël).
+  L'appli choisit toute seule selon la date : logo de décembre du 1er au 31 décembre,
+  logo normal le reste de l'année (écran de démarrage, en-tête, et si possible icône de
+  l'appli via deux `activity-alias`, l'un activé selon la période).
+- **Une icône par univers** (Accueil + 11 univers) : prévoir un emplacement unique par
+  univers (un fichier par univers, même nom partout) pour pouvoir les remplacer d'un coup.
