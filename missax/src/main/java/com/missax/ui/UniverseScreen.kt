@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -97,11 +99,10 @@ class UFilter {
 }
 
 private const val FIRST_ROWS = 8
-private const val FIRST_CHIPS = 8
 
 /** Largeur d'une affiche et nombre de colonnes d'une grille. */
 fun gridColumns(width: Dp, horizontal: Boolean = false): Int {
-    val card = if (horizontal) 220.dp + 14.dp else 128.dp + 14.dp
+    val card = if (horizontal) POSTER_WIDE + 16.dp else POSTER + 16.dp
     return ((width - 48.dp) / card).toInt().coerceAtLeast(2)
 }
 
@@ -126,6 +127,7 @@ fun UniverseScreen(u: XUniverse) {
     }
     var sourcesOpen by remember { mutableStateOf(false) }
     var chipsOpen by remember { mutableStateOf(false) }
+    var sortOpen by remember { mutableStateOf(false) }
     val history by Library.history.collectAsState()
     val resume = remember(history, u) {
         history.filter { !it.finished && (u == XUniverse.HOME || it.universe == u.id) }.take(20)
@@ -141,7 +143,7 @@ fun UniverseScreen(u: XUniverse) {
             // Place du carrousel toujours réservée : sinon la liste garde sa position sous lui.
             if (featured.isNotEmpty() || content.rows.isEmpty()) item(key = "carousel") {
                 if (featured.isNotEmpty()) Carousel(featured, u, wide)
-                else Box(Modifier.fillMaxWidth().height(if (wide) 340.dp else 260.dp).background(XColors.Surface))
+                else Box(Modifier.fillMaxWidth().height(heroHeight(wide)).background(XColors.Surface))
             }
             if (resume.isNotEmpty()) item(key = "resume") {
                 ResumeRow(resume, audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO,
@@ -169,11 +171,9 @@ fun UniverseScreen(u: XUniverse) {
                 return@LazyColumn
             }
 
-            item(key = "chips") {
-                ChipBar(content.rows, f) { chipsOpen = true }
-            }
             item(key = "filters") {
-                FilterBar(content, f, catalog.updatedAt, catalog.refreshing) { sourcesOpen = true }
+                FilterBar(content, f, catalog.updatedAt, catalog.refreshing,
+                    onFilters = { chipsOpen = true }, onSources = { sourcesOpen = true }, onSort = { sortOpen = true })
             }
 
             val chip = f.chip
@@ -195,9 +195,7 @@ fun UniverseScreen(u: XUniverse) {
             }
             if (rows.size > FIRST_ROWS && !f.expanded) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        XButton(stringResource(R.string.more_categories, rows.size - FIRST_ROWS), primary = false) {
-                            f.expanded = true
-                        }
+                        ActionLink(stringResource(R.string.more_categories, rows.size - FIRST_ROWS) + "  ›") { f.expanded = true }
                     }
                 }
             }
@@ -223,6 +221,7 @@ fun UniverseScreen(u: XUniverse) {
     }
     if (sourcesOpen) SourcesDialog(title, content, f) { sourcesOpen = false }
     if (chipsOpen) CategoriesDialog(content.rows, f) { chipsOpen = false }
+    if (sortOpen) SortDialog(f) { sortOpen = false }
 }
 
 /** Grille de tuiles dans une LazyColumn (une ligne = un item). */
@@ -236,7 +235,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
     items(lines.size, key = { "grid_$it" }) { i ->
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             lines[i].forEach { tile -> TileCard(tile, horizontal) { onTile(tile) } }
         }
@@ -262,6 +261,9 @@ private fun featuredOf(rows: List<URow>, accept: (Tile) -> Boolean): List<Tile> 
     return out.values.toList()
 }
 
+/** Hauteur des héros et bannières, partout (consigne « pastilles », section 7) : 240 dp, 230 dp sur téléphone. */
+fun heroHeight(wide: Boolean) = if (wide) 240.dp else 230.dp
+
 @Composable
 private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
     val context = LocalContext.current
@@ -286,7 +288,7 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
     fun step(delta: Int) { index = (index + delta + tiles.size) % tiles.size }
 
     Box(
-        Modifier.fillMaxWidth().height(if (wide) 340.dp else 260.dp)
+        Modifier.fillMaxWidth().height(heroHeight(wide))
             .onFocusChanged { focused = it.hasFocus },
     ) {
         val image = d?.backgroundPosterUrl ?: tile.item.poster
@@ -296,29 +298,35 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(XColors.Background, XColors.Background.copy(alpha = 0.6f), Color.Transparent))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, XColors.Background), startY = 300f)))
+        // Voile localisé derrière le texte (55–65 %), sans flou ; dégradé bas léger, juste pour
+        // fondre l'image dans la page : les couleurs de l'image restent visibles.
+        Box(Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.62f else 1f).background(
+            Brush.horizontalGradient(listOf(XColors.Background.copy(alpha = 0.62f), XColors.Background.copy(alpha = 0.45f), Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.35f).background(
+            Brush.verticalGradient(listOf(Color.Transparent, XColors.Background.copy(alpha = 0.85f)))))
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 20.dp, end = 24.dp)
+            Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 14.dp, end = 24.dp)
                 .fillMaxWidth(if (wide) 0.55f else 1f),
         ) {
-            Text(stringResource(R.string.featured).uppercase(), color = XColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.featured).uppercase(), color = XColors.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp)
             Text(
-                d?.name ?: tile.item.name, color = XColors.Text, fontSize = if (wide) 30.sp else 24.sp,
+                d?.name ?: tile.item.name, color = XColors.Text, fontSize = if (wide) 26.sp else 22.sp, lineHeight = if (wide) 30.sp else 26.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             val meta = listOfNotNull(
                 (d?.year ?: tile.item.year)?.toString(),
                 d?.tags?.take(3)?.joinToString(" · ")?.ifBlank { null },
                 tile.item.subtitle,
-                if (tile.sources.size > 1) stringResource(R.string.badge_sources, tile.sources.size) else tile.item.apiName,
+                tile.item.apiName.takeIf { tile.sources.size <= 1 },
             ).joinToString("   ")
-            Text(meta, color = XColors.TextDim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp))
+            Text(meta, color = XColors.TextDim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(vertical = 3.dp))
             d?.plot?.let {
-                Text(it, color = XColors.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(it, color = XColors.Text, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(10.dp))
+            // Une seule action pleine (Regarder) ; « Plus d'infos » est un lien texte.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val watch = when {
                     audio -> R.string.listen
                     live -> R.string.watch_live
@@ -330,8 +338,8 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { step(-1); true } else false
                     },
                 ) { Play.watch(context, tile) }
-                XButton(
-                    stringResource(R.string.more_info), primary = false,
+                ActionLink(
+                    stringResource(R.string.more_info),
                     modifier = Modifier.onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) { step(1); true } else false
                     },
@@ -339,13 +347,13 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
             }
         }
         Row(
-            Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 26.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             tiles.indices.forEach { i ->
                 Box(
                     Modifier.size(if (i == index) 9.dp else 7.dp)
-                        .background(if (i == index) XColors.Accent else Color(0x88FFFFFF), CircleShape),
+                        .background(if (i == index) XColors.Accent else Color(0x66FFFFFF), CircleShape),
                 )
             }
         }
@@ -357,14 +365,14 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
 private fun ExploreUniverses() {
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(
-            stringResource(R.string.explore_universes), color = XColors.Text, fontSize = 18.sp,
+            stringResource(R.string.explore_universes), color = XColors.Text, fontSize = 19.sp,
             fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(XUniverse.content, key = { it.id }) { u -> UniverseCard(u, Modifier.width(170.dp)) { Nav.go(u) } }
+            items(XUniverse.content, key = { it.id }) { u -> UniverseCard(u, Modifier.width(150.dp)) { Nav.go(u) } }
         }
     }
 }
@@ -373,9 +381,9 @@ private fun ExploreUniverses() {
 fun UniverseCard(u: XUniverse, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Column(
-        modifier.heightIn(min = 96.dp).focusCard(shape, onClick = onClick)
-            .background(Brush.linearGradient(listOf(XColors.SurfaceHigh, XColors.Surface)), shape)
-            .padding(12.dp),
+        // Sans fond ni cadre au repos (consigne « pastilles ») : contour seulement au focus.
+        modifier.heightIn(min = 96.dp).focusCard(shape, onClick = onClick).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(u.icon, fontSize = 24.sp)
         Text(stringResource(u.shortTitle), color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -383,50 +391,52 @@ fun UniverseCard(u: XUniverse, modifier: Modifier = Modifier, onClick: () -> Uni
     }
 }
 
+/**
+ * Barre de filtres (consigne « pastilles », section 2) : 3 contrôles au plus — le filtre
+ * appliqué (seule pastille, supprimable), « Filtres » (catégories dans un panneau), puis les
+ * listes discrètes Source et Tri.
+ */
 @Composable
-private fun ChipBar(rows: List<URow>, f: UFilter, onMore: () -> Unit) {
-    if (rows.size < 2) return
+private fun FilterBar(
+    content: UniverseContent, f: UFilter, updatedAt: Long, refreshing: Boolean,
+    onFilters: () -> Unit, onSources: () -> Unit, onSort: () -> Unit,
+) {
+    val total = content.sources.size
+    val kept = content.sources.keys.count { it !in f.excluded }
+    val chipRow = content.rows.firstOrNull { it.id == f.chip }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        item(key = "all") { Pill(stringResource(R.string.chip_all), f.chip == null) { f.chip = null } }
-        val first = rows.take(FIRST_CHIPS).toMutableList()
-        // La catégorie choisie depuis « Plus… » reste visible.
-        rows.firstOrNull { it.id == f.chip }?.let { if (it !in first) first += it }
-        items(first, key = { it.id }) { row ->
-            Pill(stringResource(row.chipRes), f.chip == row.id) { f.chip = if (f.chip == row.id) null else row.id }
+        if (chipRow != null) item(key = "active") { ActiveFilter(stringResource(chipRow.chipRes)) { f.chip = null } }
+        if (f.excluded.isNotEmpty()) item(key = "active_src") {
+            ActiveFilter(stringResource(R.string.sources_some, kept, total)) { f.excluded = emptySet() }
         }
-        if (rows.size > FIRST_CHIPS) item(key = "more") { Pill(stringResource(R.string.chip_more), false, onClick = onMore) }
+        if (content.rows.size >= 2) item(key = "filters") { ActionLink(stringResource(R.string.filters), icon = "☰", onClick = onFilters) }
+        item(key = "source") {
+            SelectLink(stringResource(R.string.filter_source),
+                if (f.excluded.isEmpty()) stringResource(R.string.filter_all_n, total) else "$kept / $total", onClick = onSources)
+        }
+        item(key = "sort") { SelectLink(stringResource(R.string.filter_sort), stringResource(sortLabel(f.sort)), onClick = onSort) }
+        item(key = "updated") { UpdatedLabel(updatedAt, refreshing, Modifier.padding(start = 8.dp)) }
     }
 }
 
+private fun sortLabel(s: Sort) = when (s) {
+    Sort.RECOMMENDED -> R.string.sort_recommended
+    Sort.AZ -> R.string.sort_az
+    Sort.RATING -> R.string.sort_rating
+}
+
 @Composable
-private fun FilterBar(content: UniverseContent, f: UFilter, updatedAt: Long, refreshing: Boolean, onSources: () -> Unit) {
-    val total = content.sources.size
-    val kept = content.sources.keys.count { it !in f.excluded }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        item {
-            Pill(
-                if (f.excluded.isEmpty()) stringResource(R.string.sources_all, total)
-                else stringResource(R.string.sources_some, kept, total),
-                f.excluded.isNotEmpty(), onClick = onSources,
-            )
+private fun SortDialog(f: UFilter, onClose: () -> Unit) {
+    TvDialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 420.dp).background(XColors.Surface, RoundedCornerShape(20.dp)).padding(20.dp)) {
+            Text(stringResource(R.string.filter_sort), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp))
+            Sort.entries.forEach { s -> ChoiceRow(stringResource(sortLabel(s)), f.sort == s) { f.sort = s; onClose() } }
         }
-        item { Spacer(Modifier.width(8.dp)) }
-        items(Sort.entries.toList()) { s ->
-            val label = when (s) {
-                Sort.RECOMMENDED -> R.string.sort_recommended
-                Sort.AZ -> R.string.sort_az
-                Sort.RATING -> R.string.sort_rating
-            }
-            Pill(stringResource(label), f.sort == s) { f.sort = s }
-        }
-        item { UpdatedLabel(updatedAt, refreshing, Modifier.padding(start = 12.dp)) }
     }
 }
 
@@ -457,7 +467,7 @@ private fun SourcesDialog(title: String, content: UniverseContent, f: UFilter, o
     TvDialog(onDismissRequest = onClose) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 560.dp)
-                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
+                .background(XColors.Surface, RoundedCornerShape(20.dp)).padding(20.dp),
         ) {
             Text(stringResource(R.string.sources_title, title), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             OutlinedTextField(
@@ -465,9 +475,9 @@ private fun SourcesDialog(title: String, content: UniverseContent, f: UFilter, o
                 placeholder = { Text(stringResource(R.string.sources_search)) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(stringResource(R.string.select_all), false) { excluded = emptySet() }
-                Pill(stringResource(R.string.select_none), false) { excluded = content.sources.keys }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ActionLink(stringResource(R.string.select_all)) { excluded = emptySet() }
+                ActionLink(stringResource(R.string.select_none), dim = true) { excluded = content.sources.keys }
             }
             val list = content.sources.entries.sortedByDescending { it.value }
                 .filter { query.isBlank() || it.key.contains(query, true) }
@@ -511,10 +521,12 @@ private fun CategoriesDialog(rows: List<URow>, f: UFilter, onClose: () -> Unit) 
             Modifier.fillMaxWidth().heightIn(max = 560.dp)
                 .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
         ) {
-            Text(stringResource(R.string.categories), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            LazyColumn(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.filters), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.categories), color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+            LazyColumn(Modifier.padding(top = 8.dp)) {
+                item(key = "all") { ChoiceRow(stringResource(R.string.chip_all), f.chip == null) { f.chip = null; onClose() } }
                 items(rows, key = { it.id }) { row ->
-                    Pill(stringResource(row.titleRes) + "  (" + row.tiles.size + ")", f.chip == row.id, Modifier.fillMaxWidth()) {
+                    ChoiceRow(stringResource(row.titleRes), f.chip == row.id, trailing = row.tiles.size.toString()) {
                         f.chip = row.id; onClose()
                     }
                 }
@@ -530,13 +542,13 @@ private fun ResumeRow(entries: List<HistoryEntry>, audio: Boolean, onOptions: (H
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(
             stringResource(if (audio) R.string.universe_resume_listening_title else R.string.universe_resume_watching_title),
-            color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
         )
         val horizontal = entries.all { it.xItem?.isYouTube == true }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(entries, key = { it.showKey }) { e ->
                 val item = e.xItem ?: return@items

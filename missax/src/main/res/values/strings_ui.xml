@@ -204,4 +204,19 @@
     <string name="onb_continue">Continuer</string>
     <string name="onb_start">Commencer</string>
     <string name="onb_skip">Passer</string>
+    <string name="filters">Filtres</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_sort">Tri</string>
+    <string name="filter_all_n">Toutes (%1$d)</string>
+    <string name="tv_country">Pays</string>
+    <string name="tv_category">Catégorie</string>
+    <string name="all_m">Tous</string>
+    <string name="tv_fullscreen">Plein écran</string>
+    <string name="tv_favorite_add">Ajouter aux favoris</string>
+    <string name="tv_favorite_remove">Retirer des favoris</string>
+    <string name="tv_international">International</string>
+    <string name="tv_list">Chaînes</string>
+    <string name="links_searching">Recherche des liens…</string>
+    <string name="links_count">%1$d liens</string>
+    <string name="link_n">Lien %1$d</string>
 </resources>

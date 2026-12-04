@@ -68,17 +68,17 @@ fun DownloadsScreen() {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val active = items.any { !it.done && !it.failed && !it.paused }
                 item {
-                    Pill(stringResource(if (active) R.string.dl_pause_all else R.string.dl_resume_all), false) {
+                    ActionLink(stringResource(if (active) R.string.dl_pause_all else R.string.dl_resume_all), icon = if (active) "❚❚" else "▶") {
                         if (active) Downloads.pauseAll(context) else Downloads.resumeAll(context)
                     }
                 }
                 item {
-                    Pill(stringResource(if (selecting) R.string.cancel else R.string.dl_select), selecting) {
+                    ActionLink(stringResource(if (selecting) R.string.cancel else R.string.dl_select), icon = if (selecting) "✕" else "☐") {
                         selecting = !selecting; selected = emptySet()
                     }
                 }
                 if (selecting) item {
-                    Pill("🗑  " + stringResource(R.string.dl_delete_n, selected.size), false) {
+                    ActionLink(stringResource(R.string.dl_delete_n, selected.size), icon = "🗑") {
                         selected.forEach { Downloads.remove(context, it) }
                         selected = emptySet(); selecting = false
                     }
@@ -136,18 +136,18 @@ private fun DownloadRow(d: Downloads.Item, selecting: Boolean, checked: Boolean,
             // Un seul bouton dont le texte change : la télécommande garde le focus dessus
             // quand on passe de Pause à Reprendre.
             val label = when {
-                d.done -> "▶  " + stringResource(R.string.dl_play)
-                d.paused || d.failed -> "▶  " + stringResource(R.string.dl_resume)
-                else -> "❚❚  " + stringResource(R.string.dl_pause)
+                d.done -> stringResource(R.string.dl_play)
+                d.paused || d.failed -> stringResource(R.string.dl_resume)
+                else -> stringResource(R.string.dl_pause)
             }
-            Pill(label, d.done) {
+            ActionLink(label, icon = if (d.done || d.paused || d.failed) "▶" else "❚❚") {
                 when {
                     d.done -> onPlay()
                     d.paused || d.failed -> Downloads.resume(context, d.id)
                     else -> Downloads.pause(context, d.id)
                 }
             }
-            Pill("✕", false) { Downloads.remove(context, d.id) }
+            ActionLink(stringResource(R.string.remove), icon = "✕", dim = true) { Downloads.remove(context, d.id) }
         }
     }
 }

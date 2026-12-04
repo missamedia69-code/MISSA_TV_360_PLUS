@@ -106,7 +106,7 @@ fun RadioScreen() {
         full {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(RadioTab.entries) { t -> Pill(stringResource(t.label), t == tab) { tab = t } }
-                item { Pill("+ " + stringResource(R.string.radio_add), false) { adding = true } }
+                item { ActionLink(stringResource(R.string.radio_add), icon = "+") { adding = true } }
             }
         }
         when (tab) {

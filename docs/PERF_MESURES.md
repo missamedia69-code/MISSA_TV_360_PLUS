@@ -169,3 +169,17 @@ adb shell dumpsys gfxinfo com.missax.tv reset                     # puis défile
 adb shell dumpsys gfxinfo com.missax.tv                           # Janky frames, percentiles
 adb shell dumpsys meminfo com.missax.tv | grep "TOTAL PSS"        # après tous les univers
 ```
+
+## MISSA X TV — après la refonte « sans pastilles » (étape b, décembre 2026)
+
+Émulateur Android TV 720p (API 36), APK release 1.0.0, seul émulateur lancé.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid (5 essais) | 467 – 507 ms |
+| Mémoire (PSS) juste après le parcours des 11 univers | 272 Mo |
+| Mémoire (PSS) 20 s plus tard | 242 Mo |
+| Zap TV Direct (aperçu, CRTV News / ACN TV) | 3,7 – 9,9 s (selon le réseau) |
+
+Avec un deuxième émulateur (téléphone) lancé en même temps, les mesures montent à 2,9 – 4,9 s
+et 335 Mo : ne pas mesurer avec deux émulateurs ouverts.

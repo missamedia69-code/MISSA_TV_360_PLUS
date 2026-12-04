@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -123,7 +122,7 @@ fun DetailScreen(item: XItem, sources: List<XItem>) {
                 Text(stringResource(R.string.choose_source, item.name), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ordered, key = { it.apiName }) { src ->
-                        Pill(src.apiName, src.apiName == current.apiName, Modifier.fillMaxWidth()) {
+                        ChoiceRow(src.apiName, src.apiName == current.apiName) {
                             Prefs.putString(prefKey(item), src.apiName)
                             current = src
                             choosing = false
@@ -199,12 +198,7 @@ private fun DetailContent(
     Box(Modifier.fillMaxSize()) {
         val backdrop = data.backgroundPosterUrl ?: data.posterUrl ?: item.poster
         if (backdrop != null) {
-            AsyncImage(
-                posterRequest(backdrop, data.posterHeaders ?: item.posterHeaders), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(24.dp) else Modifier)
-                    .alpha(0.22f),
-            )
+            Backdrop(posterRequest(backdrop, data.posterHeaders ?: item.posterHeaders), wide)
         }
         LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(24.dp)) {
             item(key = "head") {
@@ -237,7 +231,7 @@ private fun DetailContent(
                             Text(it, color = XColors.Text, fontSize = 15.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.height(16.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             val first = playable.firstOrNull()
                             if (first != null) item {
                                 // La télécommande arrive directement sur « Regarder » / « Reprendre ».
@@ -257,21 +251,21 @@ private fun DetailContent(
                                 }
                             }
                             if (resume != null && first != null) item {
-                                XButton(stringResource(R.string.from_start), primary = false) {
+                                ActionLink(stringResource(R.string.from_start), icon = "↺") {
                                     play(playable.firstOrNull { it.data == resume.dataUrl } ?: first, fromStart = true)
                                 }
                             }
                             item {
-                                XButton((if (favorite) "♥  " else "♡  ") + stringResource(R.string.favorite), primary = false) {
+                                ActionLink(stringResource(R.string.favorite), icon = if (favorite) "♥" else "♡") {
                                     Library.toggleFavorite(item, Play.universe)
                                 }
                             }
                             if (sourceCount > 1) item {
-                                XButton(stringResource(R.string.source_label, item.apiName) + "  ▾", primary = false, onClick = onChooseSource)
+                                SelectLink(stringResource(R.string.filter_source), item.apiName, onClick = onChooseSource)
                             }
-                            item { XButton(stringResource(R.string.trailer), primary = false) { trailer() } }
-                            item { XButton(stringResource(R.string.share), primary = false) { share() } }
-                            item { XButton(stringResource(R.string.search_elsewhere), primary = false) { Nav.search(data.name) } }
+                            item { ActionLink(stringResource(R.string.trailer), icon = "▷") { trailer() } }
+                            item { ActionLink(stringResource(R.string.share), icon = "↗", dim = true) { share() } }
+                            item { ActionLink(stringResource(R.string.search_elsewhere), icon = "⌕", dim = true) { Nav.search(data.name) } }
                         }
                     }
                 }
@@ -374,10 +368,7 @@ private fun YouTubeDetail(item: XItem) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Box(Modifier.fillMaxSize()) {
         item.poster?.let {
-            AsyncImage(
-                it, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(24.dp) else Modifier).alpha(0.22f),
-            )
+            Backdrop(it, wide)
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
             Row {
@@ -409,5 +400,23 @@ private fun YouTubeDetail(item: XItem) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Image de fond de la fiche : bandeau de 240 dp en haut (230 sur téléphone), sans flou, fondu
+ * vers le fond par un dégradé bas léger (consigne « pastilles », section 7).
+ */
+@Composable
+private fun Backdrop(model: Any, wide: Boolean) {
+    Box(Modifier.fillMaxWidth().height(if (wide) 240.dp else 230.dp)) {
+        AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.45f))
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0.4f to androidx.compose.ui.graphics.Color.Transparent, 1f to XColors.Background,
+                ),
+            ),
+        )
     }
 }

@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,12 +65,14 @@ import com.missax.core.universe.Tile
 import com.missax.core.universe.URow
 
 /**
- * Élément cliquable de la télécommande : anneau vert de 3 dp et léger grossissement (1,05)
- * quand il a le focus. Un seul style partout (cahier des charges, section 1).
+ * Élément cliquable de la télécommande. Au repos : ni bordure ni fond. Avec le focus : léger
+ * agrandissement (1,05) et contour fin clair (2 dp, blanc à 80 %), visible de loin sur une TV
+ * (consigne « pastilles », section 11). Un seul style partout.
  */
 fun Modifier.focusCard(
     shape: RoundedCornerShape = RoundedCornerShape(10.dp),
     onLongClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
@@ -77,9 +84,10 @@ fun Modifier.focusCard(
         .scale(scale)
         .onFocusChanged { focused = it.isFocused }
         .clip(shape)
-        .border(3.dp, if (focused) XColors.Focus else Color.Transparent, shape)
+        .border(2.dp, if (focused) XColors.Focus else Color.Transparent, shape)
         .then(
-            if (onLongClick != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
+            if (onLongClick != null || onDoubleClick != null)
+                Modifier.combinedClickable(onLongClick = onLongClick, onDoubleClick = onDoubleClick, onClick = onClick)
             else Modifier.clickable(onClick = onClick)
         )
 }
@@ -116,13 +124,16 @@ fun PosterCard(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val w = width ?: if (horizontal) 220.dp else 128.dp
+    // 12 % plus petites qu'avant (consigne « pastilles »), ratio conservé.
+    val w = width ?: if (horizontal) POSTER_WIDE else POSTER
     Column(Modifier.width(w)) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (horizontal) 16f / 9f else 2f / 3f)
                 .focusCard(onLongClick = onLongClick, onClick = onClick)
+                // Fond discret sous l'image : la place de l'affiche reste visible pendant le
+                // chargement (sans cadre ni bordure).
                 .background(XColors.Surface),
         ) {
             if (item.poster != null) {
@@ -138,23 +149,17 @@ fun PosterCard(
                     modifier = Modifier.align(Alignment.Center).padding(8.dp),
                 )
             }
-            Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (item.live) Badge(stringResource(R.string.badge_live), XColors.Live)
-                if (sourceCount > 1) Badge(stringResource(R.string.badge_sources, sourceCount), Color(0xCC000000))
-            }
+            // Seuls badges gardés : « EN DIRECT » et la progression de reprise (le nombre de
+            // sources est dans la fiche, la durée sous le titre).
+            if (item.live) Badge(stringResource(R.string.badge_live), XColors.Live, Modifier.align(Alignment.TopStart).padding(6.dp))
             if (progress > 0f) ProgressLine(progress, Modifier.align(Alignment.BottomStart))
-            item.minutes?.takeIf { !item.live && progress == 0f }?.let {
-                Badge(
-                    if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min", Color(0xCC000000),
-                    Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                )
-            }
         }
         Text(
             item.name, color = XColors.Text, fontSize = 13.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp),
         )
-        item.subtitle?.let {
+        val duration = item.minutes?.takeIf { !item.live }?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" }
+        (item.subtitle ?: duration)?.let {
             Text(it, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 2.dp))
         }
@@ -174,19 +179,16 @@ fun RowSection(
     onSeeAll: (() -> Unit)?,
     onTile: (Tile) -> Unit,
 ) {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (onSeeAll != null) {
-                Text(
-                    stringResource(R.string.see_all), color = XColors.Accent, fontSize = 14.sp,
-                    modifier = Modifier.focusCard(RoundedCornerShape(50), onClick = onSeeAll).padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+                ActionLink(stringResource(R.string.see_all) + "  ›", onClick = onSeeAll)
             }
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(tiles, key = { it.key }) { tile -> TileCard(tile, horizontal) { onTile(tile) } }
         }
@@ -212,34 +214,136 @@ fun ItemRow(title: String, items: List<XItem>, onItem: (XItem) -> Unit) {
     }
 }
 
-/** Pastille : jaune quand elle est choisie. */
+/** Largeur des affiches (2:3) et des vignettes (16:9). */
+val POSTER = 112.dp
+val POSTER_WIDE = 194.dp
+
+/**
+ * Onglet texte (consigne « pastilles ») : texte seul ; l'onglet actif est souligné de 2 dp
+ * de la couleur d'accent, sans fond. Remplace les anciennes pastilles de choix.
+ */
 @Composable
-fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier
-            .focusCard(shape, onClick = onClick)
-            .background(if (selected) XColors.Accent else XColors.SurfaceHigh, shape)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
-    ) {
+fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    TextTab(text, selected, modifier, onClick = onClick)
+
+@Composable
+fun TextTab(text: String, selected: Boolean, modifier: Modifier = Modifier, fontSize: Int = 15, onClick: () -> Unit) {
+    val accent = XColors.Accent
+    Box(modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(
-            text, color = if (selected) XColors.OnAccent else Color.White, fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            text, color = if (selected) XColors.Text else XColors.TextDim, fontSize = fontSize.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1,
+            modifier = Modifier.drawBehind {
+                if (selected) {
+                    val h = 2.dp.toPx()
+                    drawRect(accent, topLeft = Offset(0f, size.height + 3.dp.toPx()), size = Size(size.width, h))
+                }
+            }.padding(bottom = 2.dp),
         )
     }
 }
 
-/** Bouton principal (jaune) ou secondaire. */
+/**
+ * Ligne de choix (sources, options, réglages) : bouton radio, texte, détail ; le choix actif a
+ * un liseré d'accent à gauche et un radio rempli, sans grande boîte colorée.
+ */
+@Composable
+fun ChoiceRow(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    trailing: String? = null,
+    radio: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val accent = XColors.Accent
+    Row(
+        modifier.fillMaxWidth().focusCard(RoundedCornerShape(10.dp), onClick = onClick)
+            .drawBehind { if (selected) drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
+            .padding(start = 14.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (radio) RadioDot(selected)
+        Column(Modifier.weight(1f)) {
+            Text(text, color = XColors.Text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            detail?.let { Text(it, color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        trailing?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp) }
+    }
+}
+
+@Composable
+fun RadioDot(selected: Boolean) {
+    Box(
+        Modifier.size(18.dp).border(2.dp, if (selected) XColors.Accent else XColors.TextDim, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Box(Modifier.size(8.dp).background(XColors.Accent, CircleShape))
+    }
+}
+
+/**
+ * Lien texte (avec icône facultative) : « Plus d'infos », « Voir tout », « Mettre à jour la
+ * liste », « Recharger les liens »… Pas de fond, pas de cadre ; contour au focus seulement.
+ */
+@Composable
+fun ActionLink(text: String, modifier: Modifier = Modifier, icon: String? = null, dim: Boolean = false, onClick: () -> Unit) {
+    Row(
+        modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        icon?.let { Text(it, color = XColors.TextDim, fontSize = 15.sp) }
+        Text(text, color = if (dim) XColors.TextDim else XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** Liste discrète « Source : Toutes ▾ » : libellé gris, valeur blanche, sans cadre. */
+@Composable
+fun SelectLink(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$label : ", color = XColors.TextDim, fontSize = 14.sp, maxLines = 1)
+        Text(value, color = XColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text("  ▾", color = XColors.TextDim, fontSize = 12.sp)
+    }
+}
+
+/** Seule pastille admise dans une barre de filtres : le filtre appliqué, supprimable (✕). */
+@Composable
+fun ActiveFilter(text: String, modifier: Modifier = Modifier, onRemove: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.focusCard(shape, onClick = onRemove).background(XColors.Accent, shape)
+            .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text, color = XColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text("✕", color = XColors.OnAccent, fontSize = 12.sp)
+    }
+}
+
+/**
+ * Bouton : plein (couleur d'accent) pour l'action principale, une seule par zone ; sinon
+ * discret (transparent, filet fin).
+ */
 @Composable
 fun XButton(text: String, primary: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier
             .focusCard(shape, onClick = onClick)
-            .background(if (primary) XColors.Accent else XColors.SurfaceHigh, shape)
+            .then(if (primary) Modifier.background(XColors.Accent, shape) else Modifier.border(1.dp, XColors.Divider, shape))
             .padding(horizontal = 20.dp, vertical = 11.dp),
     ) {
-        Text(text, color = if (primary) XColors.OnAccent else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (primary) XColors.OnAccent else XColors.Text, fontSize = 15.sp,
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
@@ -276,7 +380,7 @@ fun ShimmerRows(rows: Int = 3, horizontal: Boolean = false) {
                 .background(XColors.Shimmer, RoundedCornerShape(4.dp)))
             Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 repeat(7) {
-                    Box(Modifier.width(if (horizontal) 220.dp else 128.dp)
+                    Box(Modifier.width(if (horizontal) POSTER_WIDE else POSTER)
                         .aspectRatio(if (horizontal) 16f / 9f else 2f / 3f)
                         .background(XColors.Shimmer, RoundedCornerShape(10.dp)))
                 }
@@ -329,7 +433,7 @@ fun InputField(
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { done() }, onDone = { done() }),
         modifier = modifier.focusRequester(focus)
             .onFocusChanged { if (it.isFocused) had = true else if (had) editing = false }
-            .border(2.dp, XColors.Focus, shape)
+            .border(2.dp, XColors.Accent, shape)
             .background(XColors.SurfaceHigh, shape).padding(horizontal = 14.dp, vertical = 11.dp),
         decorationBox = { inner ->
             if (value.isEmpty()) Text(hint, color = XColors.TextDim, fontSize = 15.sp)
@@ -337,4 +441,21 @@ fun InputField(
         },
     )
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; keyboard?.show() }
+}
+
+/** Icône monochrome (res/drawable, blanche) teintée. */
+@Composable
+fun XIcon(res: Int, tint: Color, modifier: Modifier = Modifier, size: Int = 24, description: String? = null) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(res), description,
+        modifier.size(size.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
+    )
+}
+
+/** Utilitaire en icône seule (Recherche, Téléchargements, Paramètres, Profil) : accent si actif. */
+@Composable
+fun IconAction(res: Int, description: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.focusCard(CircleShape, onClick = onClick).padding(9.dp)) {
+        XIcon(res, if (selected) XColors.Accent else XColors.Text, size = 22, description = description)
+    }
 }

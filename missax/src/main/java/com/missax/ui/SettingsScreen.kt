@@ -64,7 +64,7 @@ private fun ChoiceDialog(title: String, options: List<Option>, selected: String,
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(options) { o ->
                 val on = o.value == selected
-                Pill((if (on) "✓  " else "") + o.label, on, (if (on || (options.none { it.value == selected } && o == options.first())) Modifier.focusRequester(first) else Modifier).fillMaxWidth()) {
+                ChoiceRow(o.label, on, if (on || (options.none { it.value == selected } && o == options.first())) Modifier.focusRequester(first) else Modifier) {
                     onPick(o.value); onClose()
                 }
             }
@@ -288,11 +288,11 @@ private fun ExtensionsDialog(onClose: () -> Unit) {
                             Text(stringResource(R.string.ext_sources, e.sources.size, e.version) + if (e.sources.isNotEmpty()) " · " + e.sources.joinToString(", ") else "",
                                 color = XColors.TextDim, fontSize = 13.sp, maxLines = 1)
                         }
-                        Pill((if (e.priority) "★  " else "☆  ") + stringResource(R.string.ext_priority), e.priority) {
+                        ActionLink(stringResource(R.string.ext_priority), icon = if (e.priority) "★" else "☆", dim = !e.priority) {
                             Extensions.setPriority(e.file, !e.priority); tick++
                         }
                         e.openSettings?.let { open ->
-                            Pill("⚙  " + stringResource(R.string.ext_settings), false, Modifier.padding(start = 8.dp)) {
+                            ActionLink(stringResource(R.string.ext_settings), icon = "⚙") {
                                 runCatching { open(com.lagradost.cloudstream3.CommonActivity.activity ?: context) }
                             }
                         }

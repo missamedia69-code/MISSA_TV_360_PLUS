@@ -89,6 +89,11 @@ object Links {
             playYouTube(context, id, meta.title, meta)
         } else if (api != null) {
             loadAndPlay(context, api, meta.dataUrl, meta.title, meta)
+        } else {
+            // Extension absente (pas encore chargée, retirée) : échec visible au lieu d'une
+            // attente sans fin ; « Recharger les liens » réessaie.
+            XPlayer.loading(meta.title, meta)
+            XPlayer.play(context, meta.title, emptyList())
         }
     }
 
@@ -106,7 +111,7 @@ object Links {
     /** Relance la recherche des liens du titre en cours, à la même position. */
     fun reload(context: android.content.Context) {
         val m = XPlayer.state.value.meta ?: return
-        play(context, lastApi, m.copy(startMs = XPlayer.position()))
+        play(context, lastApi ?: com.missax.core.catalog.Details.api(m.show), m.copy(startMs = XPlayer.position()))
     }
 
     private suspend fun search(

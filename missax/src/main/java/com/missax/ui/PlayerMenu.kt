@@ -24,6 +24,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
+import com.missax.core.player.XSource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -160,21 +166,7 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
     ).joinToString(" · ").ifBlank { context.getString(R.string.default_track, n) }
 
     val choices: List<Choice> = when (tab) {
-        Tab.SOURCES -> listOfNotNull(
-                // Télécharger en tête du menu : seul chemin sûr à la télécommande sur TV.
-                state.meta?.takeIf { !live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(it, state.current) }?.let { m ->
-                    val have = com.missax.core.downloads.Downloads.items.value.any { it.id == com.missax.core.downloads.Downloads.idFor(m) }
-                    Choice(if (have) "✓  " + stringResource(R.string.dl_added) else "⬇  " + stringResource(R.string.dl_download), have) {
-                        val src = state.current
-                        if (!have && src != null) {
-                            com.missax.core.downloads.Downloads.add(context, m, src)
-                            android.widget.Toast.makeText(context, context.getString(R.string.dl_queued, m.title), android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                        onClose()
-                    }
-                },
-            ) + state.sources.mapIndexed { i, s -> Choice(s.label, i == state.index) { XPlayer.selectSource(context, i) } } +
-            listOfNotNull(if (state.meta != null) Choice("↻  " + stringResource(R.string.reload_links), false) { Links.reload(context); onClose() } else null)
+        Tab.SOURCES -> emptyList() // lignes groupées par hébergeur, plus bas
         Tab.QUALITY -> trackChoices(C.TRACK_TYPE_VIDEO, { f, n -> if (f.height > 0) "${f.height}p" + (f.bitrate.takeIf { it > 0 }?.let { " · ${it / 1000} kb/s" } ?: "") else context.getString(R.string.default_track, n) }, stringResource(R.string.auto))
         Tab.AUDIO -> trackChoices(C.TRACK_TYPE_AUDIO, ::langOf, null)
         Tab.SUBTITLES -> trackChoices(C.TRACK_TYPE_TEXT, ::langOf, stringResource(R.string.off))
@@ -189,34 +181,105 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
             Choice(stringResource(label), PlayerPrefs.resizeMode == mode) { PlayerPrefs.resizeMode = mode; view?.resizeMode = mode }
         }
     }
+    // Sources : une ligne par hébergeur (doublons regroupés, « N liens ») ; les liens du
+    // groupe en cours sont listés dessous.
+    val hosts = remember(state.sources) {
+        state.sources.withIndex().groupBy { (_, s) -> sourceName(s) + "|" + hostOf(s.url) }.values.toList()
+    }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
 
-    TvDialog(onDismissRequest = onClose) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = 560.dp)
-                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(18.dp),
-        ) {
-            val first = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(tabs) { t ->
-                    Pill(stringResource(t.label), t == tab, if (t == tabs.first()) Modifier.focusRequester(first) else Modifier) { tab = t }
+    TvDialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        val content: @Composable (Modifier) -> Unit = { modifier ->
+            LazyColumn(modifier) {
+                if (tab == Tab.SOURCES) {
+                    item {
+                        androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
+                            state.meta?.takeIf { !live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(it, state.current) }?.let { m ->
+                                val have = com.missax.core.downloads.Downloads.items.value.any { it.id == com.missax.core.downloads.Downloads.idFor(m) }
+                                ActionLink(stringResource(if (have) R.string.dl_added else R.string.dl_download), icon = if (have) "✓" else "⬇") {
+                                    val src = state.current
+                                    if (!have && src != null) {
+                                        com.missax.core.downloads.Downloads.add(context, m, src)
+                                        android.widget.Toast.makeText(context, context.getString(R.string.dl_queued, m.title), android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                    onClose()
+                                }
+                            }
+                            if (state.meta != null) ActionLink(stringResource(R.string.reload_links), icon = "↻") { Links.reload(context) }
+                        }
+                    }
+                    if (state.sources.isEmpty() && !state.failed) item {
+                        Text(stringResource(R.string.links_searching), color = XColors.TextDim, fontSize = 15.sp, modifier = Modifier.padding(12.dp))
+                    }
+                    hosts.forEach { group ->
+                        val active = group.any { it.index == state.index }
+                        val best = group.firstOrNull { it.index == state.index } ?: group.first()
+                        item(key = "g" + group.first().index) {
+                            ChoiceRow(
+                                sourceName(best.value), active,
+                                detail = listOfNotNull(hostOf(best.value.url).ifBlank { null }, best.value.quality.takeIf { it > 0 }?.let { "${it}p" }).joinToString(" · "),
+                                trailing = if (group.size > 1) stringResource(R.string.links_count, group.size) else null,
+                            ) { if (!active) XPlayer.selectSource(context, best.index) }
+                        }
+                        if (active && group.size > 1) group.forEach { (i, s) ->
+                            item(key = "s$i") {
+                                ChoiceRow(
+                                    stringResource(R.string.link_n, group.indexOfFirst { it.index == i } + 1), i == state.index,
+                                    Modifier.padding(start = 28.dp),
+                                    detail = s.quality.takeIf { it > 0 }?.let { "${it}p" },
+                                ) { XPlayer.selectSource(context, i) }
+                            }
+                        }
+                    }
+                } else {
+                    if (tab == Tab.SUBTITLES) item { SubtitleStyle(view) }
+                    if (choices.isEmpty()) item {
+                        Text(stringResource(R.string.no_tracks), color = XColors.TextDim, fontSize = 15.sp, modifier = Modifier.padding(8.dp))
+                    }
+                    items(choices) { c -> ChoiceRow(c.label, c.selected) { c.action(); refresh++ } }
                 }
             }
-            if (tab == Tab.SUBTITLES) SubtitleStyle(view)
-            LazyColumn(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (choices.isEmpty()) item {
-                    Text(stringResource(R.string.no_tracks), color = XColors.TextDim, fontSize = 15.sp, modifier = Modifier.padding(8.dp))
+        }
+        val panel = Modifier.fillMaxWidth(if (wide) 0.72f else 0.94f).heightIn(max = 560.dp).background(XColors.Surface, RoundedCornerShape(20.dp)).padding(18.dp)
+        if (wide) {
+            Row(panel) {
+                // Onglets verticaux : onglet actif = liseré d'accent de 2 dp, sans fond.
+                Column(Modifier.width(190.dp).padding(end = 12.dp)) {
+                    tabs.forEach { t -> SideTab(stringResource(t.label), t == tab, if (t == tabs.first()) Modifier.focusRequester(first) else Modifier) { tab = t } }
                 }
-                items(choices) { c ->
-                    Pill((if (c.selected) "✓  " else "") + c.label, c.selected, Modifier.fillMaxWidth()) {
-                        c.action()
-                        refresh++
-                    }
+                content(Modifier.weight(1f))
+            }
+        } else {
+            Column(panel) {
+                LazyRow {
+                    items(tabs) { t -> TextTab(stringResource(t.label), t == tab, if (t == tabs.first()) Modifier.focusRequester(first) else Modifier) { tab = t } }
                 }
+                content(Modifier.padding(top = 8.dp))
             }
         }
     }
 }
+
+/** Onglet vertical du menu du lecteur. */
+@Composable
+private fun SideTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val accent = XColors.Accent
+    Text(
+        text, color = if (selected) XColors.Text else XColors.TextDim, fontSize = 15.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
+        modifier = modifier.fillMaxWidth().focusCard(RoundedCornerShape(8.dp), onClick = onClick)
+            .drawBehind { if (selected) drawRect(accent, size = Size(2.dp.toPx(), size.height)) }
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    )
+}
+
+/** Nom de la source sans la qualité (« VidCloud · 1080p » → « VidCloud »). */
+private fun sourceName(s: XSource) = s.label.substringBefore(" · ").ifBlank { s.label }
+
+/** Hébergeur du lien, sans « www. ». */
+private fun hostOf(url: String) = runCatching { android.net.Uri.parse(url).host.orEmpty().removePrefix("www.") }.getOrDefault("")
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -230,7 +293,7 @@ fun SubtitleStyle(view: PlayerView?) {
             Text(stringResource(R.string.sub_size), color = XColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 10.dp))
             listOf(0.045f to "A", 0.0533f to "A+", 0.065f to "A++", 0.08f to "A+++").forEach { (v, l) ->
-                Pill(l, size == v) { size = v; PlayerPrefs.subSize = v; apply() }
+                TextTab(l, size == v) { size = v; PlayerPrefs.subSize = v; apply() }
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -239,14 +302,14 @@ fun SubtitleStyle(view: PlayerView?) {
                     modifier = Modifier.padding(top = 10.dp))
             }
             items(listOf("outline" to R.string.sub_style_outline, "box" to R.string.sub_style_background, "yellow" to R.string.sub_style_yellow)) { (v, l) ->
-                Pill(stringResource(l), style == v) { style = v; PlayerPrefs.subStyle = v; apply() }
+                TextTab(stringResource(l), style == v) { style = v; PlayerPrefs.subStyle = v; apply() }
             }
             item {
                 Text(stringResource(R.string.sub_position), color = XColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp, top = 10.dp))
             }
             items(listOf(0.08f to "▁", 0.18f to "▃")) { (v, l) ->
-                Pill(l, bottom == v) { bottom = v; PlayerPrefs.subBottom = v; apply() }
+                TextTab(l, bottom == v) { bottom = v; PlayerPrefs.subBottom = v; apply() }
             }
         }
     }

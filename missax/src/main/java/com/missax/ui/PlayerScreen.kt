@@ -77,6 +77,7 @@ fun PlayerScreen(zap: List<Channel>?) {
     val live = zap != null
     val channel = if (live) LiveZap.current else null
     val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val narrow = !tv && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
 
     var banner by remember { mutableIntStateOf(0) } // incrémenté = bandeau ré-affiché
     var bannerVisible by remember { mutableStateOf(true) }
@@ -219,7 +220,8 @@ fun PlayerScreen(zap: List<Channel>?) {
 
         if ((bannerVisible || typed.isNotEmpty() || controls) && !locked) {
             if (live && channel != null) {
-                ChannelBanner(channel, typed, Modifier.align(Alignment.TopStart))
+                // Téléphone en portrait : sous la rangée « Options », pas dessous.
+                ChannelBanner(channel, typed, Modifier.align(Alignment.TopStart).padding(top = if (narrow) 64.dp else 0.dp))
                 Column(
                     Modifier.align(Alignment.CenterEnd).padding(end = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -229,7 +231,7 @@ fun PlayerScreen(zap: List<Channel>?) {
                 }
             } else if (!live) {
                 Column(
-                    Modifier.align(Alignment.TopStart).padding(24.dp)
+                    Modifier.align(Alignment.TopStart).padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = if (narrow) 88.dp else 24.dp)
                         .background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(14.dp),
                 ) {
                     Text(state.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -247,15 +249,17 @@ fun PlayerScreen(zap: List<Channel>?) {
         // Boutons du lecteur (visibles avec les contrôles).
         if (controls && !locked) {
             Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 24.dp)
+                    .background(Color(0x66000000), RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (state.meta?.next != null) Pill("⏭  " + stringResource(R.string.next_episode_short), false) { Links.playNext(context) }
+                // Actions discrètes (consigne « pastilles », section 3) : texte et icône, sans fond.
+                if (state.meta?.next != null) ActionLink(stringResource(R.string.next_episode_short), icon = "⏭") { Links.playNext(context) }
                 if (!live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(state.meta, state.current)) {
                     val dl by com.missax.core.downloads.Downloads.items.collectAsState()
                     val id = state.meta?.let { com.missax.core.downloads.Downloads.idFor(it) }
                     val have = dl.any { it.id == id }
-                    Pill(if (have) "✓  " + stringResource(R.string.dl_added) else "⬇  " + stringResource(R.string.dl_download), false) {
+                    ActionLink(stringResource(if (have) R.string.dl_added else R.string.dl_download), icon = if (have) "✓" else "⬇") {
                         val m = state.meta; val src = state.current
                         if (!have && m != null && src != null) {
                             com.missax.core.downloads.Downloads.add(context, m, src)
@@ -263,14 +267,15 @@ fun PlayerScreen(zap: List<Channel>?) {
                         }
                     }
                 }
-                Pill("⚙  " + stringResource(R.string.player_menu), false) { menu = true }
-                if (!tv) Pill("🔒", false) { locked = true; view?.hideController() }
+                ActionLink(stringResource(R.string.player_menu), icon = "⚙") { menu = true }
+                if (!tv) ActionLink("🔒") { locked = true; view?.hideController() }
             }
         }
         if (locked) {
             var hintVisible by remember { mutableStateOf(true) }
             LaunchedEffect(unlockHint) { hintVisible = true; delay(3_000); hintVisible = false }
-            if (hintVisible) Pill("🔓  " + stringResource(R.string.unlock), false, Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) {
+            if (hintVisible) ActionLink(stringResource(R.string.unlock), Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
+                .background(Color(0x66000000), RoundedCornerShape(12.dp)), icon = "🔓") {
                 locked = false
             }
         }

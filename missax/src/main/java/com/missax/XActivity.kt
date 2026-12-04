@@ -31,7 +31,11 @@ class XActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CommonActivity.setActivityInstance(this)
-        enableEdgeToEdge()
+        // Fond toujours sombre : icônes claires dans les barres système, quel que soit le thème du téléphone.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         com.missax.ui.LiveZap.appContext = applicationContext
         // L'accueil ne lit que le catalogue et les univers (caches locaux) : ils partent tout de suite.
         Catalog.start(this)

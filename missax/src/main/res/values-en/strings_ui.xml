@@ -204,4 +204,19 @@
     <string name="onb_continue">Continue</string>
     <string name="onb_start">Get started</string>
     <string name="onb_skip">Skip</string>
+    <string name="filters">Filters</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_sort">Sort</string>
+    <string name="filter_all_n">All (%1$d)</string>
+    <string name="tv_country">Country</string>
+    <string name="tv_category">Category</string>
+    <string name="all_m">All</string>
+    <string name="tv_fullscreen">Full screen</string>
+    <string name="tv_favorite_add">Add to favourites</string>
+    <string name="tv_favorite_remove">Remove from favourites</string>
+    <string name="tv_international">International</string>
+    <string name="tv_list">Channels</string>
+    <string name="links_searching">Searching for links…</string>
+    <string name="links_count">%1$d links</string>
+    <string name="link_n">Link %1$d</string>
 </resources>

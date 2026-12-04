@@ -12,22 +12,29 @@ import androidx.compose.ui.text.font.FontWeight
 import com.missax.R
 import com.missax.core.Prefs
 
-/** Couleurs reprises de MISSA TV 360 PLUS (cahier des charges, section 1). */
+/**
+ * Jetons de couleur de la consigne « pastilles » (docs/MISSA_X_TV_DESIGN_PASTILLES.md, section 9).
+ * La couleur d'accent n'est utilisée que pour l'état actif et l'action principale.
+ */
 object XColors {
-    /** missaYellowPrimary : sélection, boutons principaux. */
-    val Accent = Color(0xFFF5BB00)
-    val OnAccent = Color(0xFF111111)
-    /** missaGreenNavigation : anneau de focus TV (3 dp, un seul style partout). */
-    val Focus = Color(0xFF2FD37A)
-    /** missaRedLive : badges « EN DIRECT ». */
+    /** Accent : onglet actif (soulignement), action principale, liseré de sélection, progression. */
+    val Accent = Color(0xFFFACC15)
+    val OnAccent = Color(0xFF0B0F17)
+    /** Focus TV : contour fin blanc à 80 % (+ agrandissement 1,05), visible de loin, partout. */
+    val Focus = Color(0xCCFFFFFF)
+    /** Badge « EN DIRECT ». */
     val Live = Color(0xFFE53935)
+    /** Éléments positifs (en direct, succès). */
+    val Positive = Color(0xFF22C55E)
 
-    val Background get() = if (Prefs.amoled) Color.Black else Color(0xFF0B0B0F)
-    val Surface get() = if (Prefs.amoled) Color(0xFF0C0C0C) else Color(0xFF17171D)
-    val SurfaceHigh get() = if (Prefs.amoled) Color(0xFF181818) else Color(0xFF24242C)
-    val Text = Color(0xFFF2F2F5)
-    val TextDim = Color(0xFF9C9CA8)
-    val Shimmer = Color(0xFF2A2A33)
+    val Background get() = if (Prefs.amoled) Color.Black else Color(0xFF0B0F17)
+    val Surface get() = if (Prefs.amoled) Color(0xFF0B0F17) else Color(0xFF111827)
+    val SurfaceHigh get() = if (Prefs.amoled) Color(0xFF161B26) else Color(0xFF1F2937)
+    val Text = Color(0xFFF8FAFC)
+    val TextDim = Color(0xFF94A3B8)
+    val Shimmer = Color(0xFF1F2937)
+    /** Filets (séparateur des utilitaires, lignes de liste). */
+    val Divider = Color(0x24FFFFFF)
 }
 
 val GoogleSans = FontFamily(

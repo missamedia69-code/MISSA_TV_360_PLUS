@@ -202,20 +202,45 @@ Les bannières et heroes sont trop hauts dans plusieurs univers. Ils repoussent 
 
 ## 10. Checklist de validation
 
-- [ ] Une seule pastille jaune visible par zone.
-- [ ] Les univers sont reconnus comme une navigation, pas comme des boutons.
-- [ ] Les utilitaires sont séparés des univers.
-- [ ] La barre de filtres affiche 3 contrôles maximum.
-- [ ] Les genres sont dans un panneau.
-- [ ] Une seule action pleine par carte ou section.
-- [ ] Les cartes n’ont pas de bordure au repos.
-- [ ] Live TV fonctionne en clic simple et double-clic.
-- [ ] Les sources du lecteur sont des lignes, pas des cartes.
-- [ ] Les doublons de sources sont regroupés.
-- [ ] Les tuiles de films sont réduites d’environ 10 à 15 %.
-- [ ] Tous les heroes et bannières font environ 240 px, pas seulement ceux des films.
-- [ ] L’effet estompe est réduit et les couleurs des images restent visibles.
-- [ ] Le rendu mobile reste lisible et sans entassement.
+- [x] Une seule pastille jaune visible par zone.
+- [x] Les univers sont reconnus comme une navigation, pas comme des boutons.
+- [x] Les utilitaires sont séparés des univers.
+- [x] La barre de filtres affiche 3 contrôles maximum.
+- [x] Les genres sont dans un panneau.
+- [x] Une seule action pleine par carte ou section.
+- [x] Les cartes n’ont pas de bordure au repos.
+- [x] Live TV fonctionne en clic simple et double-clic.
+- [x] Les sources du lecteur sont des lignes, pas des cartes.
+- [x] Les doublons de sources sont regroupés.
+- [x] Les tuiles de films sont réduites d’environ 10 à 15 %.
+- [x] Tous les heroes et bannières font environ 240 px, pas seulement ceux des films.
+- [x] L’effet estompe est réduit et les couleurs des images restent visibles.
+- [x] Le rendu mobile reste lisible et sans entassement.
+
+### Vérification (MISSA X TV 1.0.0, décembre 2026)
+
+Testé à la télécommande (émulateur Android TV 720p) et au doigt (émulateur Pixel 8) ;
+captures avant / après dans `docs/captures/` (`avant_*`, `apres_*`, `*_tel.png` pour le téléphone).
+
+| Point | Où / comment |
+|---|---|
+| Une seule pastille jaune par zone | « Regarder » seul bouton plein ; filtre actif seule pastille ; onglets soulignés |
+| Univers = navigation | Onglets texte soulignés (2 dp), sans fond |
+| Utilitaires séparés | Filet vertical puis icônes Recherche, Téléchargements, Réglages, Profil |
+| Barre de filtres ≤ 3 contrôles | Filtre actif · « Filtres » · listes Source et Tri |
+| Genres dans un panneau | Boîte « Filtres » (lignes radio, nombre de titres) |
+| Une action pleine par zone | Fiche : « Regarder » plein, le reste en liens (Favori, Bande-annonce, Source…) |
+| Cartes sans bordure au repos | Contour 2 dp et agrandissement 1,05 au focus seulement |
+| Live TV clic / double-clic | Téléphone : appui = aperçu, double appui ou « Plein écran » = plein écran ; TV : focus 1 s = aperçu, OK = plein écran |
+| Sources en lignes | Menu du lecteur : radio, nom, hébergeur, qualité ; onglets verticaux |
+| Doublons regroupés | Une ligne par hébergeur avec « N liens », liens détaillés sous la source en cours |
+| Tuiles −12 % | Affiches 128 → 112 dp, vignettes 220 → 194 dp, ratio 2:3 gardé |
+| Heroes ≈ 240 dp partout | Carrousels 240 dp (230 sur téléphone) ; fond de fiche en bandeau 240 dp |
+| Estompe réduite | Voile localisé 62 → 45 % derrière le texte, dégradé bas léger, plus de flou |
+| Mobile lisible | En-tête logo / recherche / profil, onglets + « Plus… », barre basse à 4 entrées, liste TV repliable |
+
+Nombre de spectateurs (section 5) : aucune source ne le fournit ; le programme en cours (guide)
+est affiché à la place sous l'aperçu.
 
 ---
 

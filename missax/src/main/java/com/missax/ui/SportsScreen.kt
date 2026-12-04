@@ -180,7 +180,7 @@ private fun MatchSources(m: Sports.Match, onClose: () -> Unit) {
                         is Found.Tv -> "📡 ${f.ch.name}"
                         is Found.Ext -> "${f.item.name} · ${f.item.apiName}"
                     }
-                    Pill(stringResource(R.string.source_n_of, i + 1, found.size) + "  " + label, false, Modifier.fillMaxWidth()) {
+                    ChoiceRow(label, false, detail = stringResource(R.string.source_n_of, i + 1, found.size), radio = false) {
                         onClose()
                         when (f) {
                             is Found.Tv -> playChannel(f.ch, sportChannels.ifEmpty { listOf(f.ch) })

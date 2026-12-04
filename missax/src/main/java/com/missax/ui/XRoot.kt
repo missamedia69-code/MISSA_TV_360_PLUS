@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -94,7 +96,7 @@ fun XRoot() {
     }
 }
 
-/** Barre d'univers en haut (TV, tablette) ou barre du bas + « Univers » (téléphone). */
+/** En-tête d'univers (TV, tablette) ou en-tête + navigation basse (téléphone). */
 @Composable
 private fun MainScreen() {
     val context = LocalContext.current
@@ -104,10 +106,10 @@ private fun MainScreen() {
 
     Column(Modifier.fillMaxSize()) {
         if (wide) TopBar(Modifier.statusBarsPadding())
-        else PhoneHeader(Modifier.statusBarsPadding())
+        else PhoneHeader(Modifier.statusBarsPadding()) { sheet = true }
         Box(Modifier.weight(1f).fillMaxWidth()) { PageContent() }
         MiniPlayer()
-        if (!wide) BottomBar(Modifier.navigationBarsPadding()) { sheet = true }
+        if (!wide) BottomBar(Modifier.navigationBarsPadding())
     }
     if (sheet) UniverseSheet { sheet = false }
 }
@@ -140,38 +142,64 @@ fun Logo(modifier: Modifier = Modifier, size: Int = 22) {
     )
 }
 
+/** Utilitaires de l'en-tête, à droite des univers (icônes seules). */
+private fun utilities() = if (Profiles.kidsMode) listOf(Page.PROFILE, Page.SETTINGS)
+else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)
+
+/**
+ * En-tête TV / tablette (consigne « pastilles », section 1) : logo, univers en onglets texte
+ * (l'actif souligné), filet vertical, puis les utilitaires en icônes seules.
+ */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun TopBar(modifier: Modifier) {
     // En entrant dans la barre, le focus revient sur l'univers (ou la page) affiché.
     val selected = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(modifier.fillMaxWidth().padding(start = 24.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(Modifier.padding(end = 16.dp))
-        LazyRow(
-            modifier = Modifier.focusRestorer(selected),
-            contentPadding = PaddingValues(end = 24.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList(), key = { it.id }) { u ->
-                val on = Nav.page == Page.UNIVERSE && Nav.universe == u
-                Pill(stringResource(u.shortTitle), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
+    Row(modifier.fillMaxWidth().height(64.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo(Modifier.padding(end = 20.dp))
+        Row(Modifier.weight(1f).focusRestorer(selected), verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items(if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList(), key = { it.id }) { u ->
+                    val on = Nav.page == Page.UNIVERSE && Nav.universe == u
+                    TextTab(stringResource(u.shortTitle), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
+                }
             }
-            item { Box(Modifier.padding(horizontal = 4.dp)) }
-            items(if (Profiles.kidsMode) listOf(Page.PROFILE, Page.SETTINGS) else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)) { p ->
-                Pill(pageIcon(p) + "  " + stringResource(pageTitle(p)), Nav.page == p, if (Nav.page == p) Modifier.focusRequester(selected) else Modifier) { Nav.go(p) }
+            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(24.dp).background(XColors.Divider))
+            utilities().forEach { p ->
+                val on = Nav.page == p
+                IconAction(pageIconRes(p), stringResource(pageTitle(p)), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(p) }
             }
         }
     }
 }
 
+/** Univers montrés directement sur téléphone ; les autres sont dans « Plus… ». */
+private val PHONE_TABS = listOf(XUniverse.HOME, XUniverse.FILMS, XUniverse.SERIES, XUniverse.LIVE, XUniverse.SPORTS)
+
+/**
+ * En-tête téléphone (section 8) : logo, recherche et profil ; dessous, les univers en onglets
+ * texte qui défilent, les univers secondaires derrière « Plus… ».
+ */
 @Composable
-private fun PhoneHeader(modifier: Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo()
-        Text(
-            if (Nav.page == Page.UNIVERSE) stringResource(Nav.universe.shortTitle) else stringResource(pageTitle(Nav.page)),
-            color = XColors.TextDim, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp),
-        )
+private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Logo(Modifier.weight(1f))
+            if (!Profiles.kidsMode) IconAction(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
+            IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
+        }
+        if (Profiles.kidsMode) return@Column
+        val current = Nav.universe.takeIf { Nav.page == Page.UNIVERSE }
+        val tabs = PHONE_TABS + listOfNotNull(current?.takeIf { it !in PHONE_TABS })
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(tabs, key = { it.id }) { u -> TextTab(stringResource(u.shortTitle), u == current, fontSize = 14) { Nav.go(u) } }
+            item { TextTab(stringResource(R.string.chip_more), false, fontSize = 14, onClick = onMore) }
+        }
     }
 }
 
@@ -183,44 +211,42 @@ private fun pageTitle(p: Page) = when (p) {
     Page.UNIVERSE -> R.string.nav_universes
 }
 
-private fun pageIcon(p: Page) = when (p) {
-    Page.SEARCH -> "🔍"
-    Page.DOWNLOADS -> "⬇"
-    Page.SETTINGS -> "⚙"
-    Page.PROFILE -> "👤"
-    Page.UNIVERSE -> "▦"
+private fun pageIconRes(p: Page) = when (p) {
+    Page.SEARCH -> R.drawable.ic_search
+    Page.DOWNLOADS -> R.drawable.ic_download
+    Page.SETTINGS -> R.drawable.ic_settings
+    Page.PROFILE -> R.drawable.ic_person
+    Page.UNIVERSE -> R.drawable.ic_more
 }
 
+/** Navigation basse du téléphone (section 8) : Accueil, Recherche, Téléchargements, Profil. */
 @Composable
-private fun BottomBar(modifier: Modifier, onUniverses: () -> Unit) {
+private fun BottomBar(modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().background(XColors.Surface).padding(vertical = 6.dp),
+        modifier.fillMaxWidth().background(XColors.Surface).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         if (Profiles.kidsMode) {
-            BottomItem(XUniverse.KIDS.icon, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
-            BottomItem(pageIcon(Page.PROFILE), stringResource(R.string.nav_profile), Nav.page != Page.UNIVERSE) { Nav.go(Page.PROFILE) }
+            BottomItem(R.drawable.ic_home, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
+            BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page != Page.UNIVERSE) { Nav.go(Page.PROFILE) }
             return@Row
         }
-        BottomItem("⌂", stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) {
-            Nav.go(XUniverse.HOME)
-        }
-        BottomItem("▦", stringResource(R.string.nav_universes), Nav.page == Page.UNIVERSE && Nav.universe != XUniverse.HOME, onUniverses)
-        BottomItem(pageIcon(Page.SEARCH), stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
-        BottomItem(pageIcon(Page.DOWNLOADS), stringResource(R.string.nav_downloads), Nav.page == Page.DOWNLOADS) { Nav.go(Page.DOWNLOADS) }
-        BottomItem(pageIcon(Page.PROFILE), stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) {
+        BottomItem(R.drawable.ic_home, stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) { Nav.go(XUniverse.HOME) }
+        BottomItem(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
+        BottomItem(R.drawable.ic_download, stringResource(R.string.nav_downloads), Nav.page == Page.DOWNLOADS) { Nav.go(Page.DOWNLOADS) }
+        BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) {
             Nav.go(Page.PROFILE)
         }
     }
 }
 
 @Composable
-private fun BottomItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun BottomItem(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(icon, fontSize = 18.sp, color = if (selected) XColors.Accent else XColors.TextDim)
+        XIcon(icon, if (selected) XColors.Accent else XColors.TextDim, size = 22)
         Text(label, fontSize = 11.sp, color = if (selected) XColors.Accent else XColors.TextDim, maxLines = 1)
     }
 }

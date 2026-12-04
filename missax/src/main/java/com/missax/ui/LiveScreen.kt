@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,12 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,11 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,15 +94,19 @@ object LiveZap {
 
     fun setList(channels: List<Channel>) { list = channels }
 
-    fun tune(channel: Channel, preview: Boolean = false) {
+    /**
+     * [preview] : aperçu dans l'écran TV Direct (arrêté en le quittant). Sans le son sur TV
+     * (focus), avec le son au doigt (appui sur la chaîne) : [muted].
+     */
+    fun tune(channel: Channel, preview: Boolean = false, muted: Boolean = preview) {
         hook()
         current = channel
         previewing = preview
         reported = false
         tunedAt = android.os.SystemClock.elapsedRealtime()
         XPlayer.play(appContext, channel.name, listOf(channel.toSource()))
-        XPlayer.player(appContext).volume = if (preview) 0f else 1f
-        if (!preview) Channels.watched(channel)
+        XPlayer.player(appContext).volume = if (muted) 0f else 1f
+        if (!muted) Channels.watched(channel)
     }
 
     fun unmute() {
@@ -162,8 +168,7 @@ object LiveZap {
 }
 
 private enum class LiveTab(val label: Int) {
-    ALL(R.string.chip_all), FAVORITES(R.string.favorites), RECENT(R.string.tv_recent),
-    CATEGORIES(R.string.tv_categories), COUNTRIES(R.string.radio_countries)
+    ALL(R.string.all_channels), FAVORITES(R.string.favorites), RECENT(R.string.tv_recent)
 }
 
 /** Cameroun puis Afrique francophone en premier (5.7). */
@@ -172,12 +177,27 @@ private val FIRST_COUNTRIES = listOf("CM", "CI", "SN", "CD", "CG", "GA", "BJ", "
 
 fun countryLabel(code: String) = Locale("", code).getDisplayCountry(Locale.getDefault()).ifBlank { code }
 
-/** Univers TV Direct (5.7). */
+/** Au-delà, les groupes s'ouvrent fermés (sauf le premier) : 11 600 chaînes à la télécommande. */
+private const val OPEN_LIMIT = 300
+
+/** Ligne de la liste : en-tête de groupe repliable ou chaîne. */
+private sealed interface LiveLine {
+    data class Header(val name: String, val count: Int, val open: Boolean) : LiveLine
+    data class Item(val ch: Channel) : LiveLine
+}
+
+/**
+ * Univers TV Direct (5.7, consigne « pastilles » section 5) : liste des chaînes à gauche (lignes
+ * groupées, en-têtes repliables), aperçu à droite avec le programme en cours. TV : le focus lance
+ * l'aperçu sans le son après 1 s, OK = plein écran. Au doigt : appui = aperçu, double appui ou
+ * « Plein écran » = plein écran ; la liste se replie sous le lecteur.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun LiveScreen() {
     val context = LocalContext.current
     val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val wide = tv || LocalConfiguration.current.screenWidthDp >= 600
     val state by LiveTv.state.collectAsState()
     remember { Channels.ensure() }
     val favorites by Channels.favorites
@@ -189,6 +209,9 @@ fun LiveScreen() {
     var country by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf<Channel?>(null) }
+    var countryOpen by remember { mutableStateOf(false) }
+    var groupOpen by remember { mutableStateOf(false) }
+    var listOpen by rememberSaveable { mutableStateOf(true) }
 
     val byUrl = remember(state.channels) { state.channels.associateBy { it.url } }
     val countries = remember(state.channels) {
@@ -197,17 +220,41 @@ fun LiveScreen() {
             .sortedByDescending { it.value }.map { it.key }
     }
     val channels = remember(state.channels, tab, group, country, query, favorites, recent) {
-        val base = when (tab) {
+        var base = when (tab) {
             LiveTab.ALL -> state.channels
             LiveTab.FAVORITES -> state.channels.filter { it.url in favorites }
             LiveTab.RECENT -> recent.mapNotNull { byUrl[it] }
-            LiveTab.CATEGORIES -> group?.let { g -> state.channels.filter { it.group == g } } ?: state.channels
-            LiveTab.COUNTRIES -> country?.let { c -> state.channels.filter { it.country?.split(';')?.contains(c) == true } } ?: state.channels
         }
+        group?.let { g -> base = base.filter { it.group == g } }
+        country?.let { c -> base = base.filter { it.country?.split(';')?.contains(c) == true } }
         val q = XItem.normalize(query)
         if (q.isBlank()) base else base.filter { ch ->
             XItem.normalize(ch.name).contains(q) || XItem.normalize(ch.group).contains(q) ||
                 ch.country?.let { XItem.normalize(countryLabel(it.substringBefore(';'))).contains(q) } == true
+        }
+    }
+    // Groupes : par catégorie, ou par pays quand une catégorie est choisie. Favoris, récentes
+    // et recherche : liste simple.
+    val international = stringResource(R.string.tv_international)
+    val grouped = tab == LiveTab.ALL && query.isBlank()
+    val groups = remember(channels, grouped, group) {
+        if (!grouped) emptyList()
+        else channels.groupBy { ch ->
+            if (group != null) ch.country?.substringBefore(';')?.let(::countryLabel) ?: international else ch.group
+        }.toList()
+    }
+    var toggled by remember(groups) { mutableStateOf(emptySet<String>()) }
+    val lines: List<LiveLine> = remember(channels, groups, toggled) {
+        if (!grouped) channels.map<Channel, LiveLine> { LiveLine.Item(it) }
+        else {
+            val small = channels.size <= OPEN_LIMIT
+            buildList<LiveLine> {
+                groups.forEachIndexed { i, (name, list) ->
+                    val open = (small || i == 0) != (name in toggled)
+                    add(LiveLine.Header(name, list.size, open))
+                    if (open) list.forEach { add(LiveLine.Item(it)) }
+                }
+            }
         }
     }
 
@@ -225,73 +272,86 @@ fun LiveScreen() {
         Message(stringResource(R.string.loading))
         return
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InputField(query, { query = it }, stringResource(R.string.tv_search_hint), Modifier.weight(1f), search = true)
-                    XButton(stringResource(if (LiveTv.updating) R.string.tv_updating else R.string.tv_update), primary = false) { LiveTv.refresh(context) }
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(LiveTab.entries) { t -> Pill(stringResource(t.label), t == tab) { tab = t } }
-                    last?.let { byUrl[it] }?.let { ch ->
-                        item { Pill("▶ " + stringResource(R.string.tv_resume_last, ch.name), false) { playChannel(ch, channels.ifEmpty { listOf(ch) }) } }
-                    }
-                }
+    val shown = if (tv) focused ?: LiveZap.current else LiveZap.current
+    val preview: (Channel) -> Unit = { ch ->
+        if (LiveZap.current?.url != ch.url || XPlayer.state.value.failed) LiveZap.tune(ch, preview = true, muted = false)
+    }
+    val full: (Channel) -> Unit = { ch -> playChannel(ch, channels.ifEmpty { listOf(ch) }) }
+
+    val list: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            InputField(query, { query = it }, stringResource(R.string.tv_search_hint), Modifier.fillMaxWidth(), search = true)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                SelectLink(stringResource(R.string.tv_country), country?.let(::countryLabel) ?: stringResource(R.string.all_m)) { countryOpen = true }
+                SelectLink(stringResource(R.string.tv_category), group ?: stringResource(R.string.all_channels)) { groupOpen = true }
             }
-            if (tv) PreviewFrame(focused)
-        }
-        Row(Modifier.fillMaxSize()) {
-            if (tab == LiveTab.CATEGORIES || tab == LiveTab.COUNTRIES) {
-                LazyColumn(
-                    Modifier.width(220.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(start = 24.dp, end = 8.dp, top = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (tab == LiveTab.CATEGORIES) {
-                        item { GroupItem(stringResource(R.string.all_channels), state.channels.size, group == null) { group = null } }
-                        items(state.groups) { g -> GroupItem(g, null, group == g) { group = g } }
-                    } else {
-                        item { GroupItem(stringResource(R.string.all_channels), state.channels.size, country == null) { country = null } }
-                        items(countries) { c -> GroupItem(countryLabel(c), null, country == c) { country = c } }
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LiveTab.entries.forEach { t -> TextTab(stringResource(t.label), t == tab) { tab = t } }
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.channel_count, channels.size), color = XColors.TextDim, fontSize = 12.sp, maxLines = 1)
             }
-            Column(Modifier.fillMaxSize()) {
-                Text(
-                    stringResource(R.string.channel_count, channels.size),
-                    color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(start = 24.dp, top = 8.dp),
-                )
-                if (channels.isEmpty()) {
-                    EmptyState(stringResource(if (tab == LiveTab.FAVORITES) R.string.tv_no_favorites else R.string.tv_none), null)
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(150.dp),
-                    contentPadding = PaddingValues(start = if (tab == LiveTab.CATEGORIES || tab == LiveTab.COUNTRIES) 8.dp else 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(channels, key = { it.number }) { ch ->
-                        ChannelCard(
-                            ch, ch.url in favorites, ch.url in unreliable,
-                            Modifier.onFocusChanged { if (it.isFocused) focused = ch },
-                            onLongClick = { Channels.toggleFavorite(ch) },
-                        ) { playChannel(ch, channels) }
+            if (channels.isEmpty()) {
+                EmptyState(stringResource(if (tab == LiveTab.FAVORITES) R.string.tv_no_favorites else R.string.tv_none), null)
+            }
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                state = rememberLazyListState(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+            ) {
+                items(lines, key = { l -> if (l is LiveLine.Header) "h_" + l.name else "c_" + (l as LiveLine.Item).ch.number }) { l ->
+                    when (l) {
+                        is LiveLine.Header -> GroupHeader(l) { toggled = if (l.name in toggled) toggled - l.name else toggled + l.name }
+                        is LiveLine.Item -> ChannelRow(
+                            l.ch, l.ch.url in favorites, l.ch.url in unreliable, l.ch.url == LiveZap.current?.url,
+                            Modifier.onFocusChanged { if (it.isFocused) focused = l.ch },
+                            onFavorite = { Channels.toggleFavorite(l.ch) },
+                            onDoubleClick = if (tv) null else ({ full(l.ch) }),
+                        ) { if (tv) full(l.ch) else preview(l.ch) }
                     }
                 }
             }
         }
     }
+
+    if (wide) {
+        Row(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            list(Modifier.width(340.dp).fillMaxSize())
+            PreviewPane(shown, shown?.url in favorites, byUrl[last], Modifier.weight(1f), onFull = full, onResume = full)
+        }
+    } else {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            PreviewPane(shown, shown?.url in favorites, byUrl[last], Modifier.fillMaxWidth(), onFull = full, onResume = full)
+            ActionLink(
+                stringResource(R.string.tv_list) + " (" + channels.size + ")", icon = if (listOpen) "▴" else "▾",
+            ) { listOpen = !listOpen }
+            if (listOpen) list(Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+
+    if (countryOpen) PickDialog(
+        stringResource(R.string.tv_country), stringResource(R.string.all_m), countries, country, ::countryLabel,
+        onClose = { countryOpen = false },
+    ) { country = it }
+    if (groupOpen) PickDialog(
+        stringResource(R.string.tv_category), stringResource(R.string.all_channels), state.groups, group, { it },
+        onClose = { groupOpen = false },
+    ) { group = it }
 }
 
-/** Cadre d'aperçu (son coupé) de la chaîne focalisée, avec son programme en cours. */
+/** Aperçu de la chaîne (son coupé sur TV) avec nom, catégorie, pays et programme en cours. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun PreviewFrame(focused: Channel?) {
+private fun PreviewPane(
+    ch: Channel?, favorite: Boolean, last: Channel?, modifier: Modifier,
+    onFull: (Channel) -> Unit, onResume: (Channel) -> Unit,
+) {
     val context = LocalContext.current
     val guide by Epg.guide.collectAsState()
-    Column(Modifier.width(240.dp)) {
-        Box(Modifier.size(240.dp, 135.dp).background(XColors.Surface, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Column(modifier) {
+        Box(
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().aspectRatio(16f / 9f).background(XColors.Surface, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
             AndroidView(
                 factory = {
                     PlayerView(it).apply {
@@ -304,52 +364,112 @@ private fun PreviewFrame(focused: Channel?) {
                 onRelease = { it.player = null },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (focused == null) Text(stringResource(R.string.tv_preview_hint), color = XColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+            if (ch == null) Text(stringResource(R.string.tv_preview_hint), color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(12.dp))
         }
-        guide.hashCode()
-        val (now, _) = Epg.nowNext(focused)
-        Text(
-            focused?.let { (it.name + (now?.let { p -> " · " + p.title } ?: "")) }.orEmpty(),
-            color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        if (ch != null) {
+            Text(ch.name, color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+            Text(
+                listOfNotNull(ch.group.ifBlank { null }, ch.country?.split(';')?.joinToString(", ") { countryLabel(it) }).joinToString(" · "),
+                color = XColors.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            guide.hashCode()
+            val (now, next) = Epg.nowNext(ch)
+            now?.let {
+                Text(stringResource(R.string.epg_now, clock(it.start), clock(it.end), it.title), color = XColors.Text, fontSize = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                ProgressLine(it.fraction(), Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 4.dp))
+            }
+            next?.let {
+                Text(stringResource(R.string.epg_next, clock(it.start), it.title), color = XColors.TextDim, fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp)) {
+            if (ch != null) {
+                ActionLink(stringResource(R.string.tv_fullscreen), icon = "⛶") { onFull(ch) }
+                ActionLink(stringResource(if (favorite) R.string.tv_favorite_remove else R.string.tv_favorite_add), icon = if (favorite) "★" else "☆") {
+                    Channels.toggleFavorite(ch)
+                }
+            }
+            val context2 = LocalContext.current
+            ActionLink(stringResource(if (LiveTv.updating) R.string.tv_updating else R.string.tv_update), icon = "↻", dim = true) {
+                LiveTv.refresh(context2)
+            }
+        }
+        if (last != null && last.url != ch?.url) {
+            ActionLink(stringResource(R.string.tv_resume_last, last.name), icon = "▶", dim = true) { onResume(last) }
+        }
     }
 }
 
 @Composable
-private fun GroupItem(name: String, count: Int?, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    Text(
-        if (count != null) "$name ($count)" else name,
-        color = if (selected) XColors.OnAccent else XColors.TextDim,
-        fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusCard(shape, onClick = onClick)
-            .background(if (selected) XColors.Accent else XColors.Surface, shape)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-    )
+private fun GroupHeader(h: LiveLine.Header, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp).focusCard(RoundedCornerShape(8.dp), onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (h.open) "▾" else "▸", color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.width(18.dp))
+        Text(h.name, color = XColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(h.count.toString(), color = XColors.TextDim, fontSize = 12.sp)
+    }
 }
 
+/** Ligne de chaîne : logo, nom, pays/catégorie, favori. Chaîne en cours : liseré d'accent à gauche. */
 @Composable
-private fun ChannelCard(ch: Channel, favorite: Boolean, unreliable: Boolean, modifier: Modifier, onLongClick: () -> Unit, onClick: () -> Unit) {
-    Column(
-        modifier.focusCard(onLongClick = onLongClick, onClick = onClick).background(XColors.Surface).padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-            if (ch.logo != null) {
-                AsyncImage(ch.logo, ch.name, contentScale = ContentScale.Fit, modifier = Modifier.size(110.dp, 60.dp))
-            } else {
-                Text(ch.name.take(3).uppercase(), color = XColors.TextDim, fontSize = 22.sp)
+private fun ChannelRow(
+    ch: Channel, favorite: Boolean, unreliable: Boolean, current: Boolean, modifier: Modifier,
+    onFavorite: () -> Unit, onDoubleClick: (() -> Unit)?, onClick: () -> Unit,
+) {
+    val accent = XColors.Accent
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier.weight(1f)
+                .focusCard(RoundedCornerShape(8.dp), onLongClick = onFavorite, onDoubleClick = onDoubleClick, onClick = onClick)
+                .drawBehind { if (current) drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
+                .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(56.dp, 32.dp), contentAlignment = Alignment.Center) {
+                // Logo absent ou lien mort (fréquent dans la liste iptv-org) : initiales.
+                var failed by remember(ch.logo) { mutableStateOf(false) }
+                if (ch.logo != null && !failed) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit,
+                    onError = { failed = true }, modifier = Modifier.fillMaxSize())
+                else Text(ch.name.take(3).uppercase(), color = XColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
-            Text("CH ${ch.number}", color = XColors.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart))
-            if (favorite) Text("♥", color = XColors.Accent, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd))
+            Column(Modifier.weight(1f)) {
+                Text(ch.name, color = XColors.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
+                val detail = listOfNotNull(ch.country?.substringBefore(';')?.let(::countryLabel), ch.group.ifBlank { null }).joinToString(" · ")
+                if (unreliable) Text(stringResource(R.string.tv_unreliable), color = XColors.Live, fontSize = 11.sp, maxLines = 1)
+                else if (detail.isNotEmpty()) Text(detail, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(ch.number.toString(), color = XColors.TextDim, fontSize = 11.sp)
         }
-        Text(
-            ch.name, color = XColors.Text, fontSize = 13.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
+        IconAction(
+            if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+            stringResource(if (favorite) R.string.tv_favorite_remove else R.string.tv_favorite_add),
+            selected = favorite, onClick = onFavorite,
         )
-        if (unreliable) Text(stringResource(R.string.tv_unreliable), color = XColors.Live, fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+/** Liste de choix (pays, catégorie) en lignes radio, « Tous » en tête. */
+@Composable
+private fun PickDialog(
+    title: String, allLabel: String, values: List<String>, selected: String?, label: (String) -> String,
+    onClose: () -> Unit, onPick: (String?) -> Unit,
+) {
+    TvDialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 440.dp).heightIn(max = 560.dp).background(XColors.Surface, RoundedCornerShape(20.dp)).padding(20.dp)) {
+            Text(title, color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+            LazyColumn {
+                item { ChoiceRow(allLabel, selected == null) { onPick(null); onClose() } }
+                items(values) { v -> ChoiceRow(label(v), selected == v) { onPick(v); onClose() } }
+            }
+        }
     }
 }
