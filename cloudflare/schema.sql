@@ -168,3 +168,61 @@ CREATE TABLE IF NOT EXISTS payment_customers (
   at           INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS payment_customers_device ON payment_customers(device_id, at);
+
+-- MISSA X TV (cloudflare/lib/missax.js) -------------------------------------------------------
+
+-- Bannières publicitaires créées depuis l'administration, montrées dans le carrousel d'accueil.
+-- Images dans R2 : promos/<id>-wide (16:9) et promos/<id>-mobile (facultative).
+CREATE TABLE IF NOT EXISTS promos (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  title          TEXT NOT NULL,
+  subtitle       TEXT,
+  cta            TEXT,                   -- texte du bouton
+  text_in_image  INTEGER NOT NULL DEFAULT 0, -- 1 : le texte est déjà dans l'image
+  action         TEXT NOT NULL DEFAULT 'none', -- none, url, universe, search, channel, subscribe
+  action_value   TEXT,
+  universes      TEXT NOT NULL DEFAULT 'home', -- liste séparée par des virgules
+  lang           TEXT NOT NULL DEFAULT 'all',  -- fr, en, all
+  audience       TEXT NOT NULL DEFAULT 'all',  -- all, trial, subscribed, unpaid
+  position       INTEGER NOT NULL DEFAULT 2,   -- place dans le carrousel (1 à 8)
+  priority       INTEGER NOT NULL DEFAULT 50,
+  starts_at      INTEGER,
+  ends_at        INTEGER,
+  active         INTEGER NOT NULL DEFAULT 1,
+  has_mobile     INTEGER NOT NULL DEFAULT 0,
+  updated_at     INTEGER NOT NULL,
+  created_at     INTEGER NOT NULL
+);
+
+-- Affichages et clics par bannière et par jour (AAAA-MM-JJ).
+CREATE TABLE IF NOT EXISTS promo_stats (
+  promo_id  INTEGER NOT NULL,
+  day       TEXT NOT NULL,
+  views     INTEGER NOT NULL DEFAULT 0,
+  clicks    INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (promo_id, day)
+);
+
+-- E-mail ou WhatsApp laissé volontairement par l'utilisateur (consentement obligatoire).
+CREATE TABLE IF NOT EXISTS user_contacts (
+  device_id   TEXT PRIMARY KEY,
+  type        TEXT NOT NULL,             -- email, whatsapp
+  value       TEXT NOT NULL,
+  country     TEXT,
+  lang        TEXT,
+  consent     INTEGER NOT NULL DEFAULT 1,
+  source      TEXT,                      -- app, qr
+  app         TEXT,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  changes     INTEGER NOT NULL DEFAULT 0
+);
+
+-- Temps d'abonnement reporté de MISSA TV 360 PLUS vers MISSA X TV par l'administrateur.
+CREATE TABLE IF NOT EXISTS device_transfers (
+  from_device      TEXT NOT NULL,
+  to_device        TEXT NOT NULL,
+  subscription_id  TEXT,
+  ms               INTEGER NOT NULL DEFAULT 0,
+  at               INTEGER NOT NULL
+);

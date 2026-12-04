@@ -1,4 +1,5 @@
 import { issueToken, contentGatingMode, resetContentGatingCache } from "../../lib/gate.js";
+import { missaxRoute, isMissax, oldAppRetired } from "../../lib/missax.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
 //
@@ -79,7 +80,7 @@ export async function onRequest(context) {
     if (path === "/admin/tickets" && request.method === "GET") return await adminTickets(request, env);
     if (path === "/admin/tickets" && request.method === "POST") return await adminTicketUpdate(request, env);
     if (path === "/dl" && request.method === "GET") return await download(request, env);
-    if (path === "/version" && request.method === "GET") return cors(await latestVersion(env));
+    if (path === "/version" && request.method === "GET") return cors(await latestVersion(env, isMissax(request)));
     if (path === "/stats" && request.method === "GET") return cors(await publicStats(env));
     if (path === "/announcement" && request.method === "GET") return cors(await announcement(env));
     if (path === "/admin/announcements" && request.method === "GET") return await adminAnnouncements(request, env);
@@ -92,6 +93,9 @@ export async function onRequest(context) {
     if (path === "/admin/content-gating" && request.method === "POST") return await adminContentGating(request, env);
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
     if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
+    // MISSA X TV : bannières publicitaires, contacts, report d'abonnement, arrêt de l'ancienne appli.
+    const mx = await missaxRoute(path, request, env, { cors, json, readJson, isAdmin, normCode, extend, deviceState, DAY });
+    if (mx) return mx;
     return json({ error: "not_found" }, 404);
   } catch (e) {
     console.error(e && e.stack ? e.stack : e);
@@ -117,11 +121,22 @@ async function licence(request, env) {
       .bind(now, model || device.model, deviceId).run();
   }
   await saveDeviceInfo(env, deviceId, body, request, now);
+  const missax = isMissax(request, body);
+  // Ancienne appli (MISSA TV 360 PLUS) arrêtée depuis l'administration : écran de blocage,
+  // dont le seul bouton mène au site, où se télécharge MISSA X TV.
+  if (!missax && (await oldAppRetired(env))) {
+    return json({
+      enforced: true, state: "blocked", code: device.code, trialEndsAt: 0, expiresAt: 0, graceEndsAt: 0,
+      serverTime: now, payUrl: SITE_URL, plans: [], retired: true,
+      message: "MISSA TV 360 PLUS est remplacée par MISSA X TV. Téléchargez-la sur missatv.pages.dev.",
+    });
+  }
   // 4.9.8 : protection des contenus active et application trop ancienne pour montrer son
   // jeton (avant 4.9.3) : elle ne recevrait plus rien. Son écran de blocage s'affiche, avec
   // pour seule action le lien vers le site pour télécharger la dernière version, et la
   // fenêtre de mise à jour marquée « importante ».
-  if (isTooOldForToken(body.version) && (await contentGatingMode(env)) === "on") {
+  // MISSA X TV recommence à 1.0.0 : la règle des versions ne concerne que l'ancienne appli.
+  if (!missax && isTooOldForToken(body.version) && (await contentGatingMode(env)) === "on") {
     const v = await versionInfo(env);
     return json({
       enforced: true,
@@ -142,7 +157,7 @@ async function licence(request, env) {
   const st = await deviceState(env, deviceId, now, request);
   // Formules proposées sur l'écran de blocage de l'appli (prix fixés ici, jamais par l'appli).
   // Dernière version et rappel de mise à jour éventuel (fenêtre « Mise à jour » de l'appli).
-  st.update = await updateHint(env);
+  st.update = await updateHint(env, missax);
   st.plans = ["m1", "m3", "m6", "year"].map((id) => ({
     id, amount: PLANS[id].amount, currency: PLANS[id].currency, days: PLANS[id].days, label: PLANS[id].label,
   }));
@@ -205,7 +220,7 @@ async function ping(request, env) {
   ).bind(deviceId, Date.now(), version).run();
   // Dernière version et rappel éventuel : l'appli prévient l'utilisateur (notification) même
   // quand elle n'est pas ouverte.
-  return json({ ok: true, update: await updateHint(env) });
+  return json({ ok: true, update: await updateHint(env, isMissax(request, body)) });
 }
 
 /**
@@ -244,8 +259,8 @@ async function updateReminder(env) {
 }
 
 /** Ce que l'appli doit savoir pour rappeler la mise à jour (null si pas de version publiée). */
-async function updateHint(env) {
-  const v = await versionInfo(env);
+async function updateHint(env, missax = false) {
+  const v = await versionInfo(env, missax);
   if (!v) return null;
   const r = await updateReminder(env);
   return {
@@ -989,13 +1004,14 @@ const SITE_URL = "https://missatv.pages.dev/";
 const APK_FALLBACK_URL = SITE_URL;
 
 /** Fiche de la dernière version publiée (R2 app/version.json), ou null. */
-async function versionInfo(env) {
+/** Fiche de MISSA X TV si [missax] : R2 app/missax/version.json, APK dans app/missax/. */
+async function versionInfo(env, missax = false) {
   if (!env.JEUX) return null;
   try {
-    const obj = await env.JEUX.get("app/version.json");
+    const obj = await env.JEUX.get(missax ? "app/missax/version.json" : "app/version.json");
     if (!obj) return null;
     const v = JSON.parse(await obj.text());
-    if (!v || !/^[0-9]+(\.[0-9]+)*$/.test(String(v.version || "")) || !/^app\/[A-Za-z0-9._-]+\.apk$/.test(String(v.file || ""))) return null;
+    if (!v || !/^[0-9]+(\.[0-9]+)*$/.test(String(v.version || "")) || !/^app\/(missax\/)?[A-Za-z0-9._-]+\.apk$/.test(String(v.file || ""))) return null;
     return v;
   } catch (e) {
     console.error("version.json", e);
@@ -1016,7 +1032,8 @@ async function download(request, env) {
   } catch (e) {
     console.error("download count", e);
   }
-  const v = await versionInfo(env);
+  // ?app=missax : MISSA X TV.
+  const v = await versionInfo(env, isMissax(request));
   // 4.9.8 : ?v=legere (ou light) : version légère, celle des téléphones à processeur 64 bits
   // (arm64-v8a), produite à chaque publication avec la complète. Toutes les fonctions sont
   // les mêmes ; seule la partie propre aux autres processeurs est retirée (45 Mo au lieu de 72).
@@ -1024,7 +1041,7 @@ async function download(request, env) {
   const variant = String(new URL(request.url).searchParams.get("v") || "").toLowerCase();
   const wantsLight = variant === "legere" || variant === "light";
   const light = v && v.abis && v.abis["arm64-v8a"] && v.abis["arm64-v8a"].file;
-  const lightOk = wantsLight && typeof light === "string" && /^app\/[A-Za-z0-9._-]+\.apk$/.test(light);
+  const lightOk = wantsLight && typeof light === "string" && /^app\/(missax\/)?[A-Za-z0-9._-]+\.apk$/.test(light);
   try {
     await env.DB.prepare("INSERT INTO download_variants (at, variant) VALUES (?, ?)")
       .bind(Date.now(), lightOk ? "legere" : "complete").run();
@@ -1039,8 +1056,8 @@ async function download(request, env) {
  * Dernière version, pour la mise à jour intégrée de l'application (et la taille affichée sur
  * le site). Gardée 5 min en cache : une nouvelle version est vue au plus 5 min après.
  */
-async function latestVersion(env) {
-  const v = await versionInfo(env);
+async function latestVersion(env, missax = false) {
+  const v = await versionInfo(env, missax);
   if (!v) return json({ error: "no_version" }, 404);
   const body = {
     version: String(v.version),
@@ -1076,7 +1093,7 @@ function abiFiles(v) {
   const abis = v && typeof v.abis === "object" && v.abis ? v.abis : {};
   for (const abi of KNOWN_ABIS) {
     const a = abis[abi];
-    if (!a || !/^app\/[A-Za-z0-9._-]+\.apk$/.test(String(a.file || ""))) continue;
+    if (!a || !/^app\/(missax\/)?[A-Za-z0-9._-]+\.apk$/.test(String(a.file || ""))) continue;
     const sha = String(a.sha256 || "");
     if (!/^[a-f0-9]{64}$/.test(sha)) continue;
     out[abi] = { url: SITE_URL + "jeux/" + a.file, bytes: Number(a.bytes) || 0, sha256: sha };
