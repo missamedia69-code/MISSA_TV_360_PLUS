@@ -474,7 +474,8 @@ Poids total ajouté à l'APK : environ 1 Mo.
 ### 21.1 Logos
 
 > **Choix du propriétaire : ne jamais poser les logos sur un fond noir.** Quand un logo a besoin
-> d'un fond à lui (icône, bannière, carte, écran sans image), utiliser le **blanc**. Dans
+> d'un fond à lui (icône, bannière, carte, écran sans image), utiliser le **dégradé jaune → vert**
+> (`#FDE047` en haut à gauche → `#22C55E` en bas à droite). Dans
 > l'interface sombre, le logo détouré se pose directement, sans pavé derrière.
 | Fichier | Contenu | Où l'afficher |
 |---|---|---|
@@ -492,8 +493,8 @@ Poids total ajouté à l'APK : environ 1 Mo.
 |---|---|
 | `mipmap-*/ic_launcher*` + `mipmap-anydpi-v26/ic_launcher.xml` | Icône normale (adaptative Android 8+, et ancienne pour Android 6–7) |
 | `mipmap-*/ic_launcher_noel*` + `mipmap-anydpi-v26/ic_launcher_noel.xml` | Icône de Noël |
-| `values/ic_launcher_fond.xml` | Fond de l'icône adaptative **blanc** `#FFFFFF` (choix du propriétaire : pas de fond noir) |
-| `drawable-xhdpi/banniere_tv.webp` / `banniere_tv_noel.webp` | Bannière du menu Android TV (320×180 dp), fond blanc |
+| `mipmap-*/ic_launcher_fond.webp` | Fond de l'icône adaptative : **dégradé jaune → vert** (`#FDE047` → `#22C55E`, en diagonale), choix du propriétaire |
+| `drawable-xhdpi/banniere_tv.webp` / `banniere_tv_noel.webp` | Bannière du menu Android TV (320×180 dp), fond dégradé jaune → vert |
 
 - Deux `activity-alias` dans le manifeste : `.LanceurNormal` (icône + bannière normales,
   activé par défaut) et `.LanceurNoel` (icône + bannière de Noël, désactivé). Au passage
