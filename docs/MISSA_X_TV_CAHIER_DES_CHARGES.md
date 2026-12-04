@@ -342,3 +342,60 @@ est retenu. Les deux onglets restent accessibles à la télécommande (flèche h
   visible, le reste dans « Filtres »).
 - En plein écran sur une chaîne sportive : **zapping limité aux chaînes sportives**.
 - Les flux souvent en panne sont marqués « Souvent indisponible » et placés en fin de liste.
+
+## 19. Gestionnaire d'extensions complet (demandé par le propriétaire)
+
+Remplace l'écran actuel « Extensions » des Paramètres, qui ne montre que les extensions
+déjà chargées. Le propriétaire doit pouvoir **construire et modifier une configuration
+complète depuis l'appli** (dépôts + extensions + univers), puis la diffuser à tous les
+appareils via `extensions/config.json`. Reprendre tout ce que fait MISSA TV 360 PLUS
+(`ui/settings/extensions/ExtensionsScreen.kt`, `PluginsFragment`,
+`plugins/RepositoryManager.kt`, `plugins/PluginManager.kt`, `MissaExtensionGroups.kt`),
+dans le style moderne sans pastilles (listes, texte, icônes, menus « ⋮ »).
+
+Accès : **Paramètres → Extensions**, protégé par le **code administrateur** (même
+mécanisme que l'ancienne appli). Trois onglets texte : **Dépôts · Installées · Configuration**.
+
+### Onglet « Dépôts »
+- Liste des dépôts : icône, nom, adresse, « N extensions · M installées ».
+- **Ajouter un dépôt** : champ adresse acceptant une URL `repo.json`, un lien GitHub
+  (converti en lien brut, `convertRawGitUrl`) ou un **code court** (`parseRepoUrl`) ;
+  aperçu du dépôt (nom, description, nombre d'extensions) avant de confirmer.
+  Saisie possible à la télécommande ; **NOUVEAU** : sur TV, un QR code permet de taper
+  l'adresse depuis le téléphone.
+- Par dépôt (menu ⋮) : Actualiser · Tout installer · Tout mettre à jour · Copier l'adresse ·
+  **Retirer le dépôt** (confirmation : ses extensions sont désinstallées).
+- **Ouvrir un dépôt** → toutes ses extensions : icône, nom, version, langue, types
+  (films, séries, direct, anime…), taille, état (**Installer** · Installée ·
+  **Mettre à jour** · Hors service). Recherche, filtres Langue et Type dans « Filtres ».
+  Installer / désinstaller **sans redémarrer** l'appli, avec la vérification SHA-256 déjà en place.
+
+### Onglet « Installées »
+Pour chaque extension : icône, nom, dépôt, version, nombre de sources, et :
+- **Activer / désactiver** (interrupteur) ;
+- **Univers** : choix des univers de l'extension entière **et**, si elle contient
+  plusieurs sources, source par source (« Toute l'extension » / hérité / Auto / Aucun) ;
+- **Prioritaire** (chargée en premier) ;
+- **Réglages** propres à l'extension (`Plugin.openSettings`) ;
+- **Tester** : lance le test des sources (accueil, recherche, lien vidéo) et affiche
+  le résultat ✓ / ✗ avec le message d'erreur ;
+- Mettre à jour · Désinstaller.
+En haut : « Tout mettre à jour », recherche, tri (nom, dépôt, état), filtre « Avec erreurs ».
+
+### Onglet « Configuration » (diffusion à tous les appareils)
+- État : « Cet appareil suit la configuration MISSA (dernière vérification il y a N min) »
+  ou « Synchronisation désactivée sur cet appareil ».
+- Interrupteur **« Synchroniser avec la configuration MISSA »** (l'actuel « Ne plus
+  synchroniser »). **Quand le propriétaire ajoute ou retire un dépôt / une extension alors
+  que la synchronisation est active**, prévenir : « Cette modification sera annulée au prochain
+  démarrage par la configuration MISSA. Désactiver la synchronisation sur cet appareil ? »
+  (Oui / Non) — sinon ses ajouts disparaissent tout seuls (`"exclusif": true`).
+- **Exporter la configuration** (fichier `missa_extensions_config_<date>.json`, même
+  format que `extensions/config.json`, avec les univers) + **Partager** (feuille de partage
+  Android) pour l'envoyer facilement.
+- **NOUVEAU — Comparer** avec la configuration MISSA en ligne : liste des différences
+  (+ ajouté, − retiré, univers modifiés) avant d'exporter.
+- **NOUVEAU — Importer une configuration** (fichier ou adresse) pour l'appliquer à cet appareil.
+- **Revenir à la configuration MISSA** : réactive la synchronisation et l'applique.
+
+Écrans testés à la télécommande (émulateur TV) et au doigt (téléphone).
