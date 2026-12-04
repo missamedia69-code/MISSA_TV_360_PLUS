@@ -541,3 +541,57 @@ Poids total ajouté à l'APK : environ 1 Mo.
 - Résolution : nette sur téléphone et TV Full HD, un peu douce sur TV 4K (acceptable).
 - Remplacer l'écran de démarrage système Android 12+ (`SplashScreen`) par un fond
   `#0B0F17` sans icône, pour enchaîner directement sur cette image sans « double » écran.
+
+## 22. Avant la sortie publique (points oubliés, vérifiés dans le code)
+
+### 22.1 BLOQUANT — Les abonnés actuels ne seraient pas reconnus
+`Licence.deviceId()` hache l'`ANDROID_ID`. Depuis Android 8, l'`ANDROID_ID` **dépend de la
+clé de signature** de l'appli : MISSA X TV (clé à elle) obtient donc un autre identifiant
+que MISSA TV 360 PLUS sur le même appareil → le serveur la voit comme un **nouvel appareil**,
+sans abonnement (nouvel essai de 24 h, et l'abonné qui a payé est bloqué ensuite).
+À faire :
+- Écran « **J'ai déjà un abonnement MISSA** » (dans Mon abonnement, et proposé sur l'écran
+  de fin d'essai) : l'utilisateur saisit le **code d'appareil** affiché par MISSA TV 360 PLUS
+  (Paramètres → Compte), ou scanne un QR code.
+- Côté serveur : nouvelle route `POST /api/transfer` (`code` de l'ancienne appli +
+  `deviceId` de la nouvelle) qui **déplace** l'abonnement vers le nouvel appareil, sans le
+  compter comme un appareil de plus (contrairement à `/link`, limité par `MAX_DEVICES`) ;
+  mêmes protections anti-devinette que `/link` (10 essais par heure).
+- Dans MISSA TV 360 PLUS (petite mise à jour) : bouton « Passer à MISSA X TV » qui affiche
+  le code de transfert en grand avec un QR code, et le lien de téléchargement.
+
+### 22.2 BLOQUANT — La mise à jour intégrée téléchargerait l'ancienne appli
+`Updater.kt` interroge `/api/version`, qui décrit l'APK de **MISSA TV 360 PLUS**
+(`com.missatv.app`). MISSA X TV doit avoir **son propre canal** : `/api/version?app=missax`
+(même format, fichier et numéro de version de MISSA X TV), et l'Updater doit refuser un
+APK dont le nom de paquet n'est pas `com.missax.tv`. Ne pas changer la réponse sans
+paramètre (l'ancienne appli l'utilise).
+
+### 22.3 Distribution et serveur
+- Site : page de téléchargement de MISSA X TV (lien `/dl?app=missax`), statistiques de
+  téléchargement séparées.
+- Toutes les requêtes de MISSA X TV vers `/api/*` envoient `app=missax` et sa version :
+  dans l'administration, pouvoir filtrer appareils, plantages, annonces et contacts
+  **par appli** (une annonce peut viser l'une, l'autre ou les deux).
+- Mentions légales et confidentialité du site : ajouter MISSA X TV.
+
+### 22.4 Construction et clé de signature
+- Workflow GitHub Actions `missax.yml` : construit l'APK release signé (clé dans les
+  secrets du dépôt, comme pour MISSA TV 360 PLUS) et le publie dans une Release
+  `missax-v<version>`.
+- **Sauvegarder la clé de signature de MISSA X TV en lieu sûr (2 copies hors du PC)** :
+  si elle est perdue, plus aucune mise à jour ne pourra s'installer par-dessus.
+
+### 22.5 Passage des utilisateurs de l'ancienne appli
+- Annonce dans MISSA TV 360 PLUS invitant à installer MISSA X TV (lien + transfert 22.1).
+- **NOUVEAU — Transfert des favoris, de l'historique et des profils** : export depuis
+  MISSA TV 360 PLUS (fichier ou code temporaire sur le serveur) et import au premier
+  lancement de MISSA X TV. Facultatif, mais évite de « tout perdre » en changeant d'appli.
+
+### 22.6 Recette avant publication
+Liste à cocher, sur **un vrai téléphone, une vraie box Android TV bon marché (1–2 Go)
+et un émulateur sur PC** : installation, démarrage, langue, coordonnées, chaque univers,
+lecture film / série / chaîne / radio, zapping, téléchargement, profil enfant + PIN,
+essai → blocage → paiement → déblocage, transfert d'abonnement (22.1), mise à jour
+intégrée (22.2), Noël (changer la date de l'appareil au 1er décembre), couleurs du thème.
+Consigner les résultats dans `docs/RECETTE_MISSAX.md`.
