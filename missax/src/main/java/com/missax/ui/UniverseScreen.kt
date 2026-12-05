@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -125,6 +126,12 @@ fun UniverseScreen(u: XUniverse) {
         val youtubeFed = u == XUniverse.DOCS || u == XUniverse.KIDS
         featuredOf(content.rows) { youtubeFed || !it.item.isYouTube }.ifEmpty { featuredOf(content.rows) { true } }
     }
+    // Bannières publicitaires (section 23.2) : au plus 2, mêlées aux contenus du carrousel.
+    val promos by com.missax.core.account.Promos.state.collectAsState()
+    val ads = remember(promos, u) { com.missax.core.account.Promos.forUniverse(promos, u.id) }
+    val lang = if (androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().toLanguageTags().startsWith("en") ||
+        java.util.Locale.getDefault().language == "en") "en" else "fr"
+    LaunchedEffect(u, lang) { com.missax.core.account.Promos.refresh(lang) }
     var sourcesOpen by remember { mutableStateOf(false) }
     var chipsOpen by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -142,7 +149,7 @@ fun UniverseScreen(u: XUniverse) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             // Place du carrousel toujours réservée : sinon la liste garde sa position sous lui.
             if (featured.isNotEmpty() || content.rows.isEmpty()) item(key = "carousel") {
-                if (featured.isNotEmpty()) Carousel(featured, u, wide)
+                if (featured.isNotEmpty()) Carousel(featured, ads, u, wide)
                 else Box(Modifier.fillMaxWidth().height(heroHeight(wide)).background(XColors.Surface))
             }
             if (resume.isNotEmpty()) item(key = "resume") {
@@ -265,18 +272,36 @@ private fun featuredOf(rows: List<URow>, accept: (Tile) -> Boolean): List<Tile> 
 fun heroHeight(wide: Boolean) = if (wide) 240.dp else 230.dp
 
 @Composable
-private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
+private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos.Promo>, u: XUniverse, wide: Boolean) {
     val context = LocalContext.current
-    var index by remember(tiles) { mutableIntStateOf(0) }
+    // Contenus et bannières : chaque bannière à sa place (1 à 8), sinon à la fin.
+    val slides = remember(tiles, ads) {
+        val l: MutableList<Any> = tiles.toMutableList()
+        ads.sortedBy { it.position }.forEach { l.add((it.position - 1).coerceAtMost(l.size), it) }
+        l.toList()
+    }
+    var index by remember(slides) { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(tiles, focused, Prefs.dataSaver) {
-        if (Prefs.dataSaver || focused || tiles.size < 2) return@LaunchedEffect
+    var refocus by remember { mutableStateOf(false) }
+    var subscribe by remember { mutableStateOf(false) }
+    val primary = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(slides, focused, Prefs.dataSaver) {
+        if (Prefs.dataSaver || focused || slides.size < 2) return@LaunchedEffect
         while (true) {
             delay(8_000)
-            index = (index + 1) % tiles.size
+            index = (index + 1) % slides.size
         }
     }
-    val tile = tiles[index % tiles.size]
+    // Le bouton change en passant d'un contenu à une bannière : on lui rend le focus.
+    LaunchedEffect(index) {
+        if (!refocus) return@LaunchedEffect
+        // Le nouveau bouton peut mettre quelques images à apparaître : on réessaie un court instant.
+        repeat(10) { delay(40); runCatching { primary.requestFocus() }; if (focused) { refocus = false; return@LaunchedEffect } }
+        refocus = false
+    }
+    val slide = slides[index % slides.size]
+    val ad = slide as? com.missax.core.account.Promos.Promo
+    val tile = slide as? Tile ?: tiles.first()
     var details by remember(tile) { mutableStateOf(Details.cached(tile.item)) }
     LaunchedEffect(tile) {
         if (details == null && !Prefs.dataSaver && !tile.item.isYouTube) details = Details.load(tile.item, 12_000)
@@ -285,12 +310,15 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
     val live = tile.item.live || u == XUniverse.LIVE || u == XUniverse.SPORTS
     val audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO
 
-    fun step(delta: Int) { index = (index + delta + tiles.size) % tiles.size }
+    fun step(delta: Int) { refocus = focused; index = (index + delta + slides.size) % slides.size }
+    if (subscribe) SubscriptionDialog(startOnPlans = true) { subscribe = false }
 
     Box(
         Modifier.fillMaxWidth().height(heroHeight(wide))
             .onFocusChanged { focused = it.hasFocus },
     ) {
+        if (ad != null) AdSlide(ad, wide, primary, ::step) { promoAction(context, ad) { subscribe = true } }
+        else {
         val image = d?.backgroundPosterUrl ?: tile.item.poster
         if (image != null) {
             AsyncImage(
@@ -334,7 +362,7 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
                 }
                 XButton(
                     "▶  " + stringResource(watch),
-                    modifier = Modifier.onPreviewKeyEvent {
+                    modifier = Modifier.focusRequester(primary).onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { step(-1); true } else false
                     },
                 ) { Play.watch(context, tile) }
@@ -346,17 +374,79 @@ private fun Carousel(tiles: List<Tile>, u: XUniverse, wide: Boolean) {
                 ) { Nav.openTile(tile) }
             }
         }
+        }
         Row(
             Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            tiles.indices.forEach { i ->
+            slides.indices.forEach { i ->
                 Box(
                     Modifier.size(if (i == index) 9.dp else 7.dp)
                         .background(if (i == index) XColors.Accent else Color(0x66FFFFFF), CircleShape),
                 )
             }
         }
+    }
+}
+
+/**
+ * Bannière publicitaire (section 23.2) : image 16:9 (ou mobile sur téléphone en portrait),
+ * texte et bouton sauf si le texte est dans l'image, mention discrète « Publicité ».
+ * Vue comptée après 1 s d'affichage réel (une fois par jour).
+ */
+@Composable
+private fun AdSlide(
+    p: com.missax.core.account.Promos.Promo, wide: Boolean, primary: androidx.compose.ui.focus.FocusRequester,
+    step: (Int) -> Unit, onClick: () -> Unit,
+) {
+    LaunchedEffect(p.id) { delay(1_000); com.missax.core.account.Promos.viewed(p) }
+    val arrows = Modifier.onPreviewKeyEvent {
+        if (it.type != KeyEventType.KeyDown) false
+        else when (it.key) { Key.DirectionLeft -> { step(-1); true }; Key.DirectionRight -> { step(1); true }; else -> false }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = if (!wide && p.imageMobile != null) p.imageMobile else p.image, contentDescription = p.title.ifBlank { null },
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+        )
+        if (p.textInImage) {
+            // Le texte est dans l'image : toute la bannière est le bouton (OK de la télécommande).
+            Box(Modifier.fillMaxSize().focusRequester(primary).then(arrows).focusCard(RoundedCornerShape(0.dp), onClick = onClick))
+        } else {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.62f else 1f).background(
+                Brush.horizontalGradient(listOf(XColors.Background.copy(alpha = 0.62f), XColors.Background.copy(alpha = 0.45f), Color.Transparent))))
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 14.dp, end = 24.dp).fillMaxWidth(if (wide) 0.55f else 1f),
+            ) {
+                if (p.title.isNotBlank()) Text(p.title, color = XColors.Text, fontSize = if (wide) 26.sp else 22.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (p.subtitle.isNotBlank()) Text(p.subtitle, color = XColors.Text, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                Spacer(Modifier.height(10.dp))
+                XButton(p.cta.ifBlank { stringResource(R.string.ad_cta_default) }, modifier = Modifier.focusRequester(primary).then(arrows), onClick = onClick)
+            }
+        }
+        Text(stringResource(R.string.ad_label), color = XColors.TextDim, fontSize = 10.sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp))
+    }
+}
+
+/** Action d'une bannière : rien, lien, univers, recherche, chaîne TV ou abonnement. */
+private fun promoAction(context: android.content.Context, p: com.missax.core.account.Promos.Promo, onSubscribe: () -> Unit) {
+    com.missax.core.account.Promos.clicked(p)
+    val v = p.actionValue.trim()
+    when (p.action) {
+        "url" -> if (v.startsWith("https://") || v.startsWith("http://")) runCatching {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(v))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        "universe" -> XUniverse.byId(v)?.let { Nav.go(it) }
+        "search" -> if (v.isNotBlank()) Nav.search(v)
+        "channel" -> {
+            val list = com.missax.core.live.LiveTv.state.value.channels
+            list.firstOrNull { it.name.equals(v, true) || it.url == v || it.number.toString() == v }?.let { playChannel(it, list) }
+        }
+        "subscribe" -> onSubscribe()
     }
 }
 

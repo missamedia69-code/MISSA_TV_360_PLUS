@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bannières publicitaires du carrousel (section 23.2) -->
+    <string name="ad_label">Sponsored</string>
+    <string name="ad_cta_default">Learn more</string>
+</resources>

@@ -247,3 +247,23 @@ redémarrage à froid. Captures : `captures/logo_accueil_tv.png`, `banniere_lanc
 
 Logo MX : 36 dp dans l'en-tête TV/tablette, 28 dp sur téléphone, jamais focalisable,
 présent en haut de l'accueil et de chaque univers (l'en-tête ne se masque pas).
+
+## MISSA X TV — bannières publicitaires du carrousel (étape h, décembre 2026)
+
+Même émulateur (1 h après le redémarrage à froid), APK release, écran de blocage.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid (5 essais) | 877 – 1 576 ms |
+| Mémoire (PSS) après le parcours | 507 Mo (extensions chargées, fenêtres d'extensions tierces) |
+
+Les bannières ne s'affichent que dans l'accueil et les univers listés, 2 au plus ; aucune
+requête au démarrage (chargées à l'ouverture d'un univers, cache 5 min). Le serveur de
+production ne sert pas encore `/api/promos` (`not_found`) : aucune bannière, sans erreur.
+Testé avec deux bannières factices (retirées) : captures `captures/pub_banniere_texte_tv.png`,
+`pub_banniere_image_tv.png`, `pub_action_abonnement_tv.png`.
+
+Icône de Noël vérifiée : l'émulateur est passé au 5 décembre, l'appli mise en arrière-plan
+active `LanceurNoel` (`captures/banniere_lanceur_noel_tv.png`).
+
+À surveiller (étape k) : la mémoire monte avec le temps sur l'émulateur (281 → 507 Mo).
