@@ -183,7 +183,7 @@ private fun TopBar(modifier: Modifier) {
     // En entrant dans la barre, le focus revient sur l'univers (ou la page) affiché.
     val selected = remember { androidx.compose.ui.focus.FocusRequester() }
     Row(modifier.fillMaxWidth().height(64.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(Modifier.padding(end = 20.dp))
+        Logo(Modifier.padding(end = 20.dp), height = 36) // section 23.1 : 36 dp sur TV, jamais focalisable
         Row(Modifier.weight(1f).focusRestorer(selected), verticalAlignment = Alignment.CenterVertically) {
             LazyRow(
                 modifier = Modifier.weight(1f),
@@ -216,7 +216,7 @@ private val PHONE_TABS = listOf(XUniverse.HOME, XUniverse.FILMS, XUniverse.SERIE
 private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Logo(Modifier.weight(1f))
+            Logo(Modifier.weight(1f), height = 28) // section 23.1 : 28 dp sur téléphone
             if (!Profiles.kidsMode) IconAction(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
             IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
         }

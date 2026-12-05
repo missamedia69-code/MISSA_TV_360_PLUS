@@ -235,3 +235,15 @@ Même émulateur (en route depuis plusieurs heures, lent), APK release, écran d
 Émulateur ralenti (les commandes adb mettaient plusieurs minutes) : à remesurer après un
 redémarrage à froid. Captures : `captures/logo_accueil_tv.png`, `banniere_lanceur_tv.png`,
 `logo_a_propos_tv.png`, `logo_blocage_tv.png`.
+
+## MISSA X TV — logo toujours visible (étape g, décembre 2026)
+
+Émulateur redémarré à froid, APK release, écran de blocage au démarrage.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid (5 essais) | 506 – 639 ms |
+| Mémoire (PSS) après le parcours | 406 Mo (extensions chargées, fenêtre d'une extension tierce ouverte) |
+
+Logo MX : 36 dp dans l'en-tête TV/tablette, 28 dp sur téléphone, jamais focalisable,
+présent en haut de l'accueil et de chaque univers (l'en-tête ne se masque pas).
