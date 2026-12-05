@@ -1,0 +1,127 @@
+name: MISSA X TV — publier une version (APK)
+
+# Section 22.4 du cahier des charges : APK release signé avec la clé de MISSA X TV (jamais
+# celle de MISSA TV 360 PLUS), publié dans une Release « missax-v<version> ».
+# Secrets à ajouter une fois dans le dépôt (Settings → Secrets and variables → Actions) :
+#   MISSAX_KEYSTORE_BASE64   le fichier missax.jks encodé en base64
+#   MISSAX_KEYSTORE_PASSWORD mot de passe du fichier
+#   MISSAX_KEY_ALIAS         alias de la clé
+#   MISSAX_KEY_PASSWORD      mot de passe de la clé
+
+on:
+  push:
+    tags:
+      - 'missax-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (ex. 1.0.0) : la même que versionName dans missax/build.gradle.kts'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: missax-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Construire et publier MISSA X TV
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APK_NAME: MISSA-X-TV.apk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="missax-v${{ github.event.inputs.version }}"
+          fi
+          if [[ ! "$TAG" =~ ^missax-v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::Étiquette invalide : $TAG (attendu : missax-v1.0.0)"
+            exit 1
+          fi
+          NAME=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' missax/build.gradle.kts | head -n 1)
+          if [[ "missax-v$NAME" != "$TAG" ]]; then
+            echo "::error::L'étiquette $TAG ne correspond pas à versionName ($NAME) dans missax/build.gradle.kts."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Clé de signature de MISSA X TV
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MISSAX_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MISSAX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MISSAX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MISSAX_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error title=Clé de MISSA X TV absente::Ajoutez les secrets MISSAX_KEYSTORE_BASE64, MISSAX_KEYSTORE_PASSWORD, MISSAX_KEY_ALIAS et MISSAX_KEY_PASSWORD."
+            exit 1
+          fi
+          DIR="$RUNNER_TEMP/missax-key"
+          mkdir -p "$DIR"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$DIR/missax.jks"
+          {
+            echo "storeFile=$DIR/missax.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$DIR/missax-signing.properties"
+          echo "MISSAX_SIGNING=$DIR/missax-signing.properties" >> "$GITHUB_ENV"
+
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Construire l'APK release
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :missax:assembleRelease --stacktrace
+          cp missax/build/outputs/apk/release/missax-release.apk "$APK_NAME"
+          sha256sum "$APK_NAME" | tee "$APK_NAME.sha256"
+
+      - name: Vérifier la signature et le paquet
+        shell: bash
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BT/apksigner" verify --print-certs "$APK_NAME" | tee signature.txt
+          if grep -q "CN=Android Debug" signature.txt; then
+            echo "::error::APK signé avec la clé de debug : publication annulée."
+            exit 1
+          fi
+          PKG=$("$BT/aapt2" dump packagename "$APK_NAME")
+          if [[ "$PKG" != "com.missax.tv" ]]; then
+            echo "::error::Paquet inattendu : $PKG (attendu : com.missax.tv)"
+            exit 1
+          fi
+
+      - name: Publier la Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_NAME" "$APK_NAME.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK_NAME" "$APK_NAME.sha256" \
+              --title "MISSA X TV $NAME" --notes "MISSA X TV $NAME (com.missax.tv)" --target "$GITHUB_SHA"
+          fi
