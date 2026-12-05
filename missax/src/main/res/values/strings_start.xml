@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Démarrage, langue, coordonnées (section 20) -->
+    <string name="boot_ext">Chargement des extensions… %1$d/%2$d</string>
+    <string name="boot_ext_start">Chargement des extensions…</string>
+    <string name="boot_catalog">Préparation du catalogue…</string>
+    <string name="boot_ready">Prêt</string>
+    <string name="boot_continue">Continuer</string>
+    <string name="contact_title">Restons en contact</string>
+    <string name="contact_text">Recevez les nouveautés, les offres et l’aide de MISSA X TV.</string>
+    <string name="contact_whatsapp">WhatsApp</string>
+    <string name="contact_email">E-mail</string>
+    <string name="contact_country">Pays</string>
+    <string name="contact_number">Numéro WhatsApp</string>
+    <string name="contact_email_hint">Adresse e-mail</string>
+    <string name="contact_consent">J’accepte de recevoir des messages de MISSA X TV</string>
+    <string name="contact_privacy">Politique de confidentialité</string>
+    <string name="contact_validate">Valider</string>
+    <string name="contact_later">Plus tard</string>
+    <string name="contact_bad_phone">Numéro incorrect pour ce pays (%1$s chiffres attendus).</string>
+    <string name="contact_bad_email">Adresse e-mail incorrecte.</string>
+    <string name="contact_need_consent">Cochez la case pour accepter de recevoir nos messages.</string>
+    <string name="contact_saved_ok">Merci ! Vos coordonnées sont enregistrées.</string>
+    <string name="contact_saved_later">Pas de connexion : vos coordonnées partiront dès que le réseau reviendra.</string>
+    <string name="contact_too_many">Trop de modifications aujourd’hui. Réessayez demain.</string>
+    <string name="contact_qr">Plus simple : scannez ce code avec votre téléphone et saisissez-y vos coordonnées.</string>
+    <string name="contact_via_phone">saisies sur le téléphone</string>
+    <string name="set_contact">Mes coordonnées</string>
+    <string name="set_contact_none">Non renseignées</string>
+    <string name="contact_edit">Modifier</string>
+    <string name="contact_delete">Supprimer mes coordonnées</string>
+    <string name="contact_deleted">Coordonnées supprimées.</string>
+    <string name="contact_delete_failed">Suppression impossible pour l’instant (pas de connexion ?).</string>
+</resources>

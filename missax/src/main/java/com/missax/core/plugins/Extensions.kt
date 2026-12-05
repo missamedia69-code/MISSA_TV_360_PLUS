@@ -53,6 +53,10 @@ object Extensions {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Écran de chargement (section 20.1) : extensions prêtes / à préparer. */
+    private val _progress = MutableStateFlow(0 to 0)
+    val progress: StateFlow<Pair<Int, Int>> = _progress.asStateFlow()
+
     @Volatile
     var currentlyLoading: String? = null
         private set
@@ -398,9 +402,9 @@ object Extensions {
             ?: HashMap()
 
     private suspend fun loadLocal(config: List<ExtensionEntry>) = coroutineScope {
-        config.map { entry -> entry to fileFor(entry) }
-            .filter { (_, file) -> file.isFile }
-            .forEach { (entry, file) -> load(file, entry) }
+        val local = config.map { entry -> entry to fileFor(entry) }.filter { (_, file) -> file.isFile }
+        _progress.value = 0 to local.size
+        local.forEachIndexed { i, (entry, file) -> load(file, entry); _progress.value = (i + 1) to local.size }
     }
 
     private suspend fun sync(force: Boolean = false) {
@@ -422,12 +426,18 @@ object Extensions {
         val off = disabled()
         val versions = readVersions()
         var changed = false
+        // Première installation : la progression suit les téléchargements.
+        val done = java.util.concurrent.atomic.AtomicInteger(0)
+        val track = _progress.value.second == 0
+        if (track) _progress.value = 0 to config.size
+        fun step() { if (track) _progress.value = done.incrementAndGet() to config.size }
 
         coroutineScope {
             config.groupBy { it.repositoryUrl }.map { (repoUrl, entries) ->
                 async {
                     val available = Repositories.plugins(repoUrl)
                     for (entry in entries) {
+                        step()
                         val plugin = available.firstOrNull { it.internalName.equals(entry.internalName, true) }
                             ?: available.firstOrNull { it.name.equals(entry.internalName, true) }
                         if (plugin == null) {

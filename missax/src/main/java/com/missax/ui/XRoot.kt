@@ -58,11 +58,27 @@ import com.missax.core.universe.XUniverse
 fun XRoot() {
     val activity = LocalContext.current as Activity
     var onboarded by remember { mutableStateOf(Prefs.getBoolean("onboarded")) }
+    // Section 20 : chargement → langue → coordonnées → accueil en 3 étapes → profil → accueil.
+    var booted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var langChosen by remember { mutableStateOf(Prefs.getBoolean("lang_chosen") || Prefs.getBoolean("onboarded")) }
+    var askContact by remember { mutableStateOf(com.missax.core.account.Contact.shouldAsk()) }
     XTheme {
         BackHandler {
             val leaving = Nav.current
             if (!Nav.back()) activity.finish()
             else if (leaving is Screen.Player) XPlayer.stop()
+        }
+        if (!booted) {
+            BootScreen { booted = true }
+            return@XTheme
+        }
+        if (!langChosen) {
+            LanguageScreen { langChosen = true }
+            return@XTheme
+        }
+        if (askContact) {
+            ContactScreen(onDone = { askContact = false }, onLater = { com.missax.core.account.Contact.later(); askContact = false })
+            return@XTheme
         }
         if (!onboarded) {
             Onboarding { Prefs.putBoolean("onboarded", true); onboarded = true }

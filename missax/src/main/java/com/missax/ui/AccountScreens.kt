@@ -141,6 +141,7 @@ fun LicenceGate() {
                 if (!v.blocked) withContext(Dispatchers.IO) {
                     Announcements.check(context)
                     Updater.check(context)
+                    com.missax.core.account.Contact.flush() // coordonnées saisies hors connexion
                 }
                 delay(60_000)
             }

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Démarrage, langue, coordonnées (section 20) -->
+    <string name="boot_ext">Loading extensions… %1$d/%2$d</string>
+    <string name="boot_ext_start">Loading extensions…</string>
+    <string name="boot_catalog">Preparing the catalogue…</string>
+    <string name="boot_ready">Ready</string>
+    <string name="boot_continue">Continue</string>
+    <string name="contact_title">Let’s stay in touch</string>
+    <string name="contact_text">Get news, offers and help from MISSA X TV.</string>
+    <string name="contact_whatsapp">WhatsApp</string>
+    <string name="contact_email">E-mail</string>
+    <string name="contact_country">Country</string>
+    <string name="contact_number">WhatsApp number</string>
+    <string name="contact_email_hint">E-mail address</string>
+    <string name="contact_consent">I agree to receive messages from MISSA X TV</string>
+    <string name="contact_privacy">Privacy policy</string>
+    <string name="contact_validate">Confirm</string>
+    <string name="contact_later">Later</string>
+    <string name="contact_bad_phone">Wrong number for this country (%1$s digits expected).</string>
+    <string name="contact_bad_email">Wrong e-mail address.</string>
+    <string name="contact_need_consent">Tick the box to agree to receive our messages.</string>
+    <string name="contact_saved_ok">Thank you! Your details are saved.</string>
+    <string name="contact_saved_later">No connection: your details will be sent as soon as the network is back.</string>
+    <string name="contact_too_many">Too many changes today. Try again tomorrow.</string>
+    <string name="contact_qr">Easier: scan this code with your phone and enter your details there.</string>
+    <string name="contact_via_phone">entered on the phone</string>
+    <string name="set_contact">My contact details</string>
+    <string name="set_contact_none">Not provided</string>
+    <string name="contact_edit">Edit</string>
+    <string name="contact_delete">Delete my contact details</string>
+    <string name="contact_deleted">Contact details deleted.</string>
+    <string name="contact_delete_failed">Cannot delete right now (no connection?).</string>
+</resources>

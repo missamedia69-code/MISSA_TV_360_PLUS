@@ -94,7 +94,7 @@ private fun SettingRow(title: String, value: String? = null, onClick: () -> Unit
     }
 }
 
-private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES }
+private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES, CONTACT }
 
 /** Paramètres : un seul écran, par sections (cahier des charges, section 13). */
 @Composable
@@ -171,6 +171,7 @@ fun SettingsPage() {
         // Compte
         item { Section(stringResource(R.string.set_account)) }
         item { SettingRow(stringResource(R.string.sub_title)) { open = Open.SUBSCRIPTION } }
+        item { SettingRow(stringResource(R.string.set_contact), com.missax.core.account.Contact.saved.value ?: stringResource(R.string.set_contact_none)) { open = Open.CONTACT } }
         item {
             val code = snap?.code?.takeIf { it.isNotBlank() }
             SettingRow(stringResource(R.string.set_device_code), code ?: "—") { code?.let { copyText(context, it) } }
@@ -246,6 +247,7 @@ fun SettingsPage() {
             Downloads.parallel.toString(), close,
         ) { Downloads.parallel = it.toInt() }
         Open.SUBSCRIPTION -> SubscriptionDialog(onClose = close)
+        Open.CONTACT -> ContactDialog(onClose = close)
         Open.SUPPORT -> SupportDialog(close)
         Open.LEGAL -> TextDialog(stringResource(R.string.set_legal), stringResource(R.string.legal_text), close)
         Open.LICENSES -> TextDialog(stringResource(R.string.set_licenses), stringResource(R.string.licenses_text), close)

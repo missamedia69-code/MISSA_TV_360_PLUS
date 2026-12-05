@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Images de démarrage cherchées par leur nom (variantes _en et _noel, fournies plus tard) :
+     ne pas les retirer au rétrécissement des ressources. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/demarrage_*" />

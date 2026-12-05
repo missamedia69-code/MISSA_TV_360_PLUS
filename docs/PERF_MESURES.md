@@ -267,3 +267,21 @@ Icône de Noël vérifiée : l'émulateur est passé au 5 décembre, l'appli mis
 active `LanceurNoel` (`captures/banniere_lanceur_noel_tv.png`).
 
 À surveiller (étape k) : la mémoire monte avec le temps sur l'émulateur (281 → 507 Mo).
+
+## MISSA X TV — chargement, langue, coordonnées (étape i, décembre 2026)
+
+Même émulateur, APK release ; données de l'appli effacées pour rejouer la première ouverture.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid jusqu'à l'image de chargement (5 essais) | 537 – 663 ms |
+| Ouvertures suivantes : passage à l'accueil | dès que l'accueil est prêt (0,7 s au moins, 3 s au plus) |
+| Mémoire (PSS) après le parcours | 300 Mo |
+
+Première ouverture vérifiée à la télécommande : image + « Chargement des extensions… 12/39 »,
+« Continuer », langue (English présélectionné sur un émulateur en anglais, passage immédiat
+en français), « Restons en contact » (case obligatoire, numéro vérifié selon le pays, QR code
+sur TV), « Plus tard », puis l'accueil en 3 étapes. Captures `captures/demarrage_*.png`.
+Non envoyé pour de vrai : le serveur de production ne sert pas encore `/api/contact`
+(`not_found`) ni la page `/contact-appareil` ; la saisie serait gardée et renvoyée plus tard.
+Android 12+ : écran de démarrage système sans icône, fond `#0B0F17`.
