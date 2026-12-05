@@ -129,7 +129,7 @@ private fun DownloadRow(d: Downloads.Item, selecting: Boolean, checked: Boolean,
                 d.state == Download.STATE_QUEUED -> stringResource(R.string.dl_waiting)
                 else -> "${d.percent.toInt()} %"
             }
-            Text("$state · $size", color = if (d.failed) XColors.Live else XColors.TextDim, fontSize = 13.sp)
+            Text("$state · $size", color = if (d.failed) XColors.Error else XColors.TextDim, fontSize = 13.sp)
             if (!d.done) ProgressLine(d.percent / 100f, Modifier.fillMaxWidth())
         }
         if (!selecting) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

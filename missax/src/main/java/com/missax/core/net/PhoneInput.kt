@@ -14,7 +14,13 @@ import kotlin.concurrent.thread
  * sur le réseau local, le temps de la saisie. Le QR code contient l'adresse de la TV et un jeton
  * aléatoire : seul celui qui l'a scanné peut envoyer le texte. Rien ne passe par Internet.
  */
-class PhoneInput(private val title: String, private val onText: (String) -> Unit) {
+class PhoneInput(
+    private val title: String,
+    /** Couleur du thème (« #RRGGBB ») et couleur du texte posé dessus. */
+    private val accent: String = "#FACC15",
+    private val onAccent: String = "#0B0F17",
+    private val onText: (String) -> Unit,
+) {
     private var server: ServerSocket? = null
     private val token = ByteArray(9).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
@@ -74,7 +80,7 @@ class PhoneInput(private val title: String, private val onText: (String) -> Unit
         "<meta name='viewport' content='width=device-width,initial-scale=1'><title>MISSA X TV</title>" +
         "<style>body{font-family:sans-serif;background:#0B0F17;color:#F8FAFC;padding:24px}" +
         "input{width:100%;font-size:18px;padding:12px;margin:12px 0;border-radius:10px;border:1px solid #94A3B8;box-sizing:border-box}" +
-        "button{font-size:18px;padding:12px 20px;border:0;border-radius:10px;background:#FACC15;color:#0B0F17;font-weight:bold}</style>" +
+        "button{font-size:18px;padding:12px 20px;border:0;border-radius:10px;background:$accent;color:$onAccent;font-weight:bold}</style>" +
         "<body><h2>MISSA X TV</h2>$content</body></html>"
 
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

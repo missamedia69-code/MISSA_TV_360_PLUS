@@ -196,3 +196,15 @@ et 335 Mo : ne pas mesurer avec deux émulateurs ouverts.
 
 Après 4 h d'émulateur (mémoire en swap, charge 3,5), les mêmes mesures montaient à
 1,2 – 2,4 s : redémarrer l'émulateur avant de mesurer.
+
+## MISSA X TV — couleur du thème (étape d, décembre 2026)
+
+Même émulateur, APK release. L'essai de cet émulateur est terminé : l'appli s'ouvre sur
+l'écran de blocage (QR code de paiement dessiné au démarrage).
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid sur l'écran de blocage (5 essais) | 803 – 1 018 ms |
+
+Le changement de couleur est immédiat (aucun redémarrage) ; captures :
+`captures/theme_jaune_tv.png`, `theme_rouge_tv.png`, `theme_choix_tv.png`.

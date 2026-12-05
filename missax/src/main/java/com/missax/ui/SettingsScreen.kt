@@ -12,7 +12,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -91,7 +94,7 @@ private fun SettingRow(title: String, value: String? = null, onClick: () -> Unit
     }
 }
 
-private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES }
+private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES }
 
 /** Paramètres : un seul écran, par sections (cahier des charges, section 13). */
 @Composable
@@ -123,6 +126,7 @@ fun SettingsPage() {
             }) { open = Open.LANGUAGE }
         }
         item { Toggle(stringResource(R.string.settings_amoled), Prefs.amoled) { Prefs.amoled = it } }
+        item { SettingRow(stringResource(R.string.set_accent), stringResource(AccentColor.current.label)) { open = Open.ACCENT } }
         item { Toggle(stringResource(R.string.settings_data_saver), Prefs.dataSaver) { Prefs.dataSaver = it } }
         item { SettingRow(stringResource(R.string.set_light), when (Prefs.lightMode) { "on" -> on; "off" -> off; else -> auto }) { open = Open.LIGHT } }
 
@@ -221,6 +225,7 @@ fun SettingsPage() {
             PlayerPrefs.seekMs.toString(), close,
         ) { PlayerPrefs.seekMs = it.toLong() }
         Open.PIN_NEW -> NewPinDialog(R.string.pin_parental_new, close) { Profiles.parentalPin = it; close() }
+        Open.ACCENT -> AccentDialog(close)
         Open.ADMIN -> AdminCodeDialog(close) { open = null; Nav.open(Screen.Extensions) }
         Open.FOLDER -> {
             val busy = stringResource(R.string.set_dl_folder_busy)
@@ -245,6 +250,30 @@ fun SettingsPage() {
         Open.PIN_CHECK, null -> {}
     }
     dlItems.size.hashCode()
+}
+
+/** Couleur du thème : six choix avec leur pastille d'aperçu, appliqués tout de suite. */
+@Composable
+private fun AccentDialog(onClose: () -> Unit) {
+    XDialog(onClose, width = 520.dp) {
+        DialogTitle(stringResource(R.string.set_accent))
+        DialogText(stringResource(R.string.set_accent_desc), dim = true)
+        AccentColor.entries.forEach { a ->
+            val selected = a == AccentColor.current
+            Row(
+                Modifier.fillMaxWidth().focusCard(RoundedCornerShape(10.dp)) { AccentColor.set(a) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.size(24.dp).background(a.color, CircleShape), contentAlignment = Alignment.Center) {
+                    if (selected) Text("✓", color = a.on, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(stringResource(a.label), color = XColors.Text, fontSize = 16.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+            }
+        }
+        XButton(stringResource(R.string.done), onClick = onClose)
+    }
 }
 
 @Composable

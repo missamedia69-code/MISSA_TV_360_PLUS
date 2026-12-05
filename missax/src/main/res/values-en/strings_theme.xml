@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_accent">Theme colour</string>
+    <string name="set_accent_desc">Active tab, main button, progress (per profile)</string>
+    <string name="accent_yellow">MISSA yellow</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_orange">Orange</string>
+</resources>

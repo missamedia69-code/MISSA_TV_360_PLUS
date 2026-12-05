@@ -174,7 +174,7 @@ private fun ReposTab(cache: MutableMap<String, RepoInfo?>, guard: (() -> Unit) -
                                 info.manifest == null -> stringResource(R.string.ext_repo_unreachable)
                                 else -> stringResource(R.string.ext_repo_count, info.plugins.size, count)
                             },
-                            color = if (info != null && info.manifest == null) XColors.Live else XColors.TextDim, fontSize = 12.sp,
+                            color = if (info != null && info.manifest == null) XColors.Error else XColors.TextDim, fontSize = 12.sp,
                         )
                     }
                 }
@@ -238,7 +238,7 @@ private fun AddRepoDialog(onClose: () -> Unit, onAdd: (String, RepoInfo) -> Unit
     var found by remember { mutableStateOf<Pair<String, RepoInfo>?>(null) }
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.ext_repo_address)
-    val phone = remember { if (tv) PhoneInput(title) { v -> XApp.scope.launch(Dispatchers.Main) { text = v; found = null } } else null }
+    val phone = remember { if (tv) PhoneInput(title, AccentColor.current.hex(), AccentColor.current.hex(AccentColor.current.on)) { v -> XApp.scope.launch(Dispatchers.Main) { text = v; found = null } } else null }
     val qr = remember { phone?.start() }
     val main = remember { FocusRequester() }
     LaunchedEffect(found) { if (found != null) runCatching { main.requestFocus() } }
@@ -263,7 +263,7 @@ private fun AddRepoDialog(onClose: () -> Unit, onAdd: (String, RepoInfo) -> Unit
                 InputField(text, { text = it; found = null; error = false }, title, Modifier.fillMaxWidth(), onSubmit = { check() })
                 when {
                     checking -> DialogText(stringResource(R.string.ext_repo_checking), dim = true)
-                    error -> Text(stringResource(R.string.ext_repo_invalid), color = XColors.Live, fontSize = 14.sp)
+                    error -> Text(stringResource(R.string.ext_repo_invalid), color = XColors.Error, fontSize = 14.sp)
                     found != null -> found?.let { (url, info) ->
                         Column {
                             Text(stringResource(R.string.ext_repo_preview, info.manifest?.name ?: url, info.plugins.size),
@@ -455,7 +455,7 @@ private fun InstalledTab(guard: (() -> Unit) -> Unit) {
                                 if (e.sources.isNotEmpty()) " · " + e.sources.joinToString(", ") else "",
                             color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        e.error?.let { Text(it, color = XColors.Live, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        e.error?.let { Text(it, color = XColors.Error, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                     ActionLink(stringResource(if (e.enabled) R.string.ext_enabled else R.string.ext_disabled), icon = if (e.enabled) "●" else "○", dim = !e.enabled) {
                         guard { scope.launch { Extensions.setEnabled(e.file, !e.enabled); tick++ } }
@@ -579,7 +579,7 @@ private fun TestDialog(e: Extensions.Info, onClose: () -> Unit) {
                         }
                     )
                     Row {
-                        Text(if (r.ok) "✓" else "✗", color = if (r.ok) XColors.Positive else XColors.Live, fontSize = 14.sp,
+                        Text(if (r.ok) "✓" else "✗", color = if (r.ok) XColors.Positive else XColors.Error, fontSize = 14.sp,
                             fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp))
                         Text("$step : ${r.detail}", color = XColors.TextDim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -664,11 +664,11 @@ private fun ConfigTab() {
                 ActionLink(stringResource(R.string.ext_cfg_revert), icon = "⟲", dim = true) { revert = true }
             }
         }
-        if (compareFailed) item { Text(stringResource(R.string.ext_cfg_compare_failed), color = XColors.Live, fontSize = 14.sp) }
+        if (compareFailed) item { Text(stringResource(R.string.ext_cfg_compare_failed), color = XColors.Error, fontSize = 14.sp) }
         diff?.let { d ->
             if (d.added.isEmpty() && d.removed.isEmpty() && d.universes.isEmpty()) item { DialogText(stringResource(R.string.ext_cfg_same)) }
             items(d.added) { Text("+ $it", color = XColors.Positive, fontSize = 14.sp) }
-            items(d.removed) { Text("− $it", color = XColors.Live, fontSize = 14.sp) }
+            items(d.removed) { Text("− $it", color = XColors.Error, fontSize = 14.sp) }
             items(d.universes) { Text("~ $it · " + stringResource(R.string.ext_universes), color = XColors.Text, fontSize = 14.sp) }
         }
     }

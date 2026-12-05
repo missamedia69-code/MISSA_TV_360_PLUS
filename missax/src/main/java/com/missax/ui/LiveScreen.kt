@@ -444,7 +444,7 @@ private fun ChannelRow(
                 Text(ch.name, color = XColors.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
                 val detail = listOfNotNull(ch.country?.substringBefore(';')?.let(::countryLabel), ch.group.ifBlank { null }).joinToString(" · ")
-                if (unreliable) Text(stringResource(R.string.tv_unreliable), color = XColors.Live, fontSize = 11.sp, maxLines = 1)
+                if (unreliable) Text(stringResource(R.string.tv_unreliable), color = XColors.Error, fontSize = 11.sp, maxLines = 1)
                 else if (detail.isNotEmpty()) Text(detail, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(ch.number.toString(), color = XColors.TextDim, fontSize = 11.sp)

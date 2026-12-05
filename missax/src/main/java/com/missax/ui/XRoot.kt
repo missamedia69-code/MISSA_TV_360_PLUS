@@ -137,7 +137,7 @@ fun Logo(modifier: Modifier = Modifier, size: Int = 22) {
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = Color.White)) { append("MISSA ") }
-            withStyle(SpanStyle(color = XColors.Accent)) { append("X") }
+            withStyle(SpanStyle(color = XColors.Logo)) { append("X") }
         },
         fontSize = size.sp, fontWeight = FontWeight.Black, modifier = modifier,
     )

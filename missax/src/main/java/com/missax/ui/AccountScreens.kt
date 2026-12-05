@@ -391,7 +391,7 @@ private fun LinkDialog(onClose: () -> Unit) {
         DialogTitle(stringResource(R.string.lic_link))
         DialogText(stringResource(R.string.lic_link_help), dim = true)
         InputField(code, { code = it.uppercase().take(14) }, "MISSA-XXXXXX", Modifier.fillMaxWidth())
-        message?.let { Text(it, color = XColors.Live, fontSize = 14.sp) }
+        message?.let { Text(it, color = XColors.Error, fontSize = 14.sp) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             XButton(stringResource(R.string.lic_link_go)) {
                 if (code.isBlank()) return@XButton

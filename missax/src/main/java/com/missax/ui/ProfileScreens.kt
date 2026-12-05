@@ -222,7 +222,7 @@ fun PinPad(title: String, error: String?, onDone: (String) -> Unit, onCancel: ()
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 repeat(4) { i -> Box(Modifier.size(18.dp).background(if (i < code.length) XColors.Accent else XColors.SurfaceHigh, CircleShape)) }
             }
-            error?.let { Text(it, color = XColors.Live, fontSize = 14.sp) }
+            error?.let { Text(it, color = XColors.Error, fontSize = 14.sp) }
             listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✕")).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { k ->

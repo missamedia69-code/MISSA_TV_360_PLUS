@@ -159,7 +159,7 @@ fun NowPlayingScreen() {
                     )
                     Text(state.title, color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     audio.artist?.let { Text(it, color = XColors.TextDim, fontSize = 15.sp, maxLines = 2) }
-                    if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Live, fontSize = 14.sp)
+                    if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp)
                     if (q.sleepAt > 0) {
                         val min = ((q.sleepAt - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)
                         Text(stringResource(R.string.sleep_in, min), color = XColors.Accent, fontSize = 14.sp)
