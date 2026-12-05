@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -132,15 +134,39 @@ private fun PageContent() {
     }
 }
 
+/** Logo « MX TV » détouré (bonnet de Noël en décembre), posé sans fond (section 21.1). */
 @Composable
-fun Logo(modifier: Modifier = Modifier, size: Int = 22) {
-    Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = Color.White)) { append("MISSA ") }
-            withStyle(SpanStyle(color = XColors.Logo)) { append("X") }
-        },
-        fontSize = size.sp, fontWeight = FontWeight.Black, modifier = modifier,
+fun Logo(modifier: Modifier = Modifier, height: Int = 32) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.missax.core.brand.Brand.logo()), stringResource(R.string.app_name),
+        modifier.height(height.dp), alignment = Alignment.CenterStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
     )
+}
+
+/** Logo complet « MISSA X TV » : À propos, écran de blocage, Mon abonnement. */
+@Composable
+fun FullLogo(modifier: Modifier = Modifier, height: Int = 64) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.missax.core.brand.Brand.fullLogo), stringResource(R.string.app_name),
+        modifier.height(height.dp), alignment = Alignment.CenterStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+    )
+}
+
+/**
+ * Icône d'univers (section 21.3) : grise au repos, couleur d'accent quand l'univers est actif.
+ * Exception : Docs & Live garde son badge rouge « LIVE » (pas de teinte, 70 % au repos).
+ */
+@Composable
+fun UniverseIcon(u: XUniverse, active: Boolean, size: Int, modifier: Modifier = Modifier) {
+    val painter = androidx.compose.ui.res.painterResource(u.icon)
+    if (u == XUniverse.DOCS) {
+        androidx.compose.foundation.Image(painter, null, modifier.size(size.dp).alpha(if (active) 1f else 0.7f))
+    } else {
+        androidx.compose.foundation.Image(
+            painter, null, modifier.size(size.dp),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (active) XColors.Accent else Color(0xFF94A3B8)),
+        )
+    }
 }
 
 /** Utilitaires de l'en-tête, à droite des univers (icônes seules). */
@@ -228,11 +254,11 @@ private fun BottomBar(modifier: Modifier) {
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         if (Profiles.kidsMode) {
-            BottomItem(R.drawable.ic_home, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
+            BottomItem(XUniverse.KIDS.icon, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
             BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page != Page.UNIVERSE) { Nav.go(Page.PROFILE) }
             return@Row
         }
-        BottomItem(R.drawable.ic_home, stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) { Nav.go(XUniverse.HOME) }
+        BottomItem(XUniverse.HOME.icon, stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) { Nav.go(XUniverse.HOME) }
         BottomItem(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
         BottomItem(R.drawable.ic_download, stringResource(R.string.nav_downloads), Nav.page == Page.DOWNLOADS) { Nav.go(Page.DOWNLOADS) }
         BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) {

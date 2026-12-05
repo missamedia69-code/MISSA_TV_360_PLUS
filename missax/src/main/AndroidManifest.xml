@@ -18,7 +18,7 @@
     <application
         android:name=".XApp"
         android:allowBackup="false"
-        android:banner="@drawable/banner"
+        android:banner="@drawable/banniere_tv"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:largeHeap="true"
@@ -31,13 +31,36 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:supportsPictureInPicture="true">
+            android:supportsPictureInPicture="true" />
+
+        <!-- Lanceur (section 21.2) : icône et bannière normales, ou de Noël en décembre.
+             Un seul des deux est activé (Brand.syncLauncher, au plus 2 bascules par an). -->
+        <activity-alias
+            android:name=".LanceurNormal"
+            android:banner="@drawable/banniere_tv"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".XActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".LanceurNoel"
+            android:banner="@drawable/banniere_tv_noel"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_noel"
+            android:targetActivity=".XActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Univers Jeux : moteur Neo Geo natif téléchargé à la demande, plein écran -->
         <activity

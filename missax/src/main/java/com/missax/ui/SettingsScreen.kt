@@ -127,6 +127,7 @@ fun SettingsPage() {
         }
         item { Toggle(stringResource(R.string.settings_amoled), Prefs.amoled) { Prefs.amoled = it } }
         item { SettingRow(stringResource(R.string.set_accent), stringResource(AccentColor.current.label)) { open = Open.ACCENT } }
+        item { Toggle(stringResource(R.string.set_xmas_icon), com.missax.core.brand.Brand.xmasIcon) { com.missax.core.brand.Brand.xmasIcon = it; tick++ } }
         item { Toggle(stringResource(R.string.settings_data_saver), Prefs.dataSaver) { Prefs.dataSaver = it } }
         item { SettingRow(stringResource(R.string.set_light), when (Prefs.lightMode) { "on" -> on; "off" -> off; else -> auto }) { open = Open.LIGHT } }
 
@@ -179,6 +180,7 @@ fun SettingsPage() {
         item { Section(stringResource(R.string.support_title)) }
         item { SettingRow(stringResource(R.string.support_title)) { open = Open.SUPPORT } }
         item { Section(stringResource(R.string.set_about)) }
+        item { FullLogo(Modifier.padding(vertical = 8.dp), height = 56) }
         item { SettingRow(stringResource(R.string.set_version), appVersion) {} }
         item {
             SettingRow(stringResource(R.string.update_check)) {

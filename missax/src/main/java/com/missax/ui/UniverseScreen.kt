@@ -380,12 +380,13 @@ private fun ExploreUniverses() {
 @Composable
 fun UniverseCard(u: XUniverse, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
+    var focused by remember { mutableStateOf(false) }
     Column(
         // Sans fond ni cadre au repos (consigne « pastilles ») : contour seulement au focus.
-        modifier.heightIn(min = 96.dp).focusCard(shape, onClick = onClick).padding(12.dp),
+        modifier.heightIn(min = 96.dp).onFocusChanged { focused = it.hasFocus }.focusCard(shape, onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(u.icon, fontSize = 24.sp)
+        UniverseIcon(u, focused, 48, Modifier.padding(bottom = 4.dp))
         Text(stringResource(u.shortTitle), color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(stringResource(u.subtitle), color = XColors.TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

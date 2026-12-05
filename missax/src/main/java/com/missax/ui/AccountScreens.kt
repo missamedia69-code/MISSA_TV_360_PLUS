@@ -323,7 +323,9 @@ private fun BlockScreen(verdict: Licence.Verdict) {
             Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Logo(size = 28)
+            // Logo et titre sur une ligne : la page tient en hauteur sur une TV 720p.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            FullLogo(Modifier.padding(end = 20.dp), height = 44)
             Text(
                 stringResource(
                     when (verdict) {
@@ -335,6 +337,7 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                 ),
                 color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
             )
+            }
             // Arrêt de l'ancienne appli : le message du serveur (section 22.1), sinon le nôtre.
             if (verdict == Licence.Verdict.RETIRED) DialogText(snap?.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.lic_retired))
             else DialogText(
@@ -417,6 +420,7 @@ fun SubscriptionDialog(startOnPlans: Boolean = false, onClose: () -> Unit) {
     LaunchedEffect(Unit) { Licence.refresh(context) }
     if (devices) { DevicesDialog { devices = false }; return }
     XDialog(onClose, width = 720.dp) {
+        FullLogo(height = 48)
         DialogTitle(stringResource(R.string.sub_title))
         val s = snap
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {

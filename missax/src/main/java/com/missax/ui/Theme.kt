@@ -62,7 +62,6 @@ object XColors {
     val Accent: Color get() = AccentColor.current.color
     val OnAccent: Color get() = AccentColor.current.on
     /** Le « X » du logo : ne suit pas la couleur du thème. */
-    val Logo = Color(0xFFFACC15)
     /** Focus TV : contour fin blanc à 80 % (+ agrandissement 1,05), visible de loin, partout. */
     val Focus = Color(0xCCFFFFFF)
     /** Badge « EN DIRECT » : rouge ; rouge foncé si l'accent est déjà rouge, pour rester distinct. */

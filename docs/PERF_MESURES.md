@@ -222,3 +222,16 @@ Même émulateur, APK release (écran de blocage au démarrage : essai terminé)
 Scores rafraîchis toutes les 60 s seulement quand l'écran Sports est affiché (aujourd'hui
 uniquement). Captures : `captures/sports_matchs_tv.png`, `sports_ou_regarder_tv.png`,
 `sports_diffusions_tv.png`.
+
+## MISSA X TV — logos et icônes fournis (étape f, décembre 2026)
+
+Même émulateur (en route depuis plusieurs heures, lent), APK release, écran de blocage.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid sur l'écran de blocage (5 essais) | 1 166 – 1 218 ms (1 992 ms une fois) |
+| Poids de l'APK | 25,1 Mo (+0,6 Mo d'images) |
+
+Émulateur ralenti (les commandes adb mettaient plusieurs minutes) : à remesurer après un
+redémarrage à froid. Captures : `captures/logo_accueil_tv.png`, `banniere_lanceur_tv.png`,
+`logo_a_propos_tv.png`, `logo_blocage_tv.png`.

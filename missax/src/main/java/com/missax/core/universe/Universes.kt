@@ -1,5 +1,6 @@
 package com.missax.core.universe
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.TvType
@@ -29,20 +30,21 @@ enum class XUniverse(
     @StringRes val title: Int,
     @StringRes val shortTitle: Int,
     @StringRes val subtitle: Int,
-    val icon: String,
+    /** Icône fournie par le propriétaire (section 21.3), blanche : à teinter selon l'état. */
+    @DrawableRes val icon: Int,
 ) {
-    HOME("home", R.string.universe_home_title, R.string.universe_home_title, R.string.universe_shortcuts_title, "⌂"),
-    FILMS("films", R.string.universe_films_title, R.string.universe_films_title_short, R.string.universe_card_films_sub, "🎬"),
-    SERIES("series", R.string.universe_series_title, R.string.universe_series_title, R.string.universe_card_series_sub, "📺"),
-    DOCS("documentaries", R.string.universe_documentaries_title_short, R.string.universe_documentaries_title_short, R.string.universe_card_documentaries_sub, "🌍"),
-    SHORTS("shorts", R.string.universe_shorts_title, R.string.universe_shorts_title, R.string.universe_card_shorts_sub, "⏱"),
-    KIDS("kids", R.string.universe_kids_title, R.string.universe_kids_title, R.string.universe_card_kids_sub, "🧸"),
-    LIVE("live_tv", R.string.universe_live_tv_title, R.string.universe_live_tv_title, R.string.universe_card_live_tv_sub, "📡"),
-    SPORTS("sports", R.string.universe_sports_title, R.string.universe_sports_title, R.string.universe_card_sports_sub, "⚽"),
-    MUSIC("music", R.string.universe_music_title, R.string.universe_music_title, R.string.universe_card_music_sub, "🎵"),
-    PODCASTS("podcasts", R.string.universe_podcasts_title, R.string.universe_podcasts_title, R.string.universe_card_podcasts_sub, "🎙"),
-    RADIO("radio", R.string.universe_radio_title, R.string.universe_radio_title, R.string.universe_card_radio_sub, "📻"),
-    GAMES("games", R.string.universe_games_title, R.string.universe_games_title_short, R.string.universe_card_games_sub, "🎮");
+    HOME("home", R.string.universe_home_title, R.string.universe_home_title, R.string.universe_shortcuts_title, R.drawable.ic_univers_home),
+    FILMS("films", R.string.universe_films_title, R.string.universe_films_title_short, R.string.universe_card_films_sub, R.drawable.ic_univers_films),
+    SERIES("series", R.string.universe_series_title, R.string.universe_series_title, R.string.universe_card_series_sub, R.drawable.ic_univers_series),
+    DOCS("documentaries", R.string.universe_documentaries_title_short, R.string.universe_documentaries_title_short, R.string.universe_card_documentaries_sub, R.drawable.ic_univers_documentaries),
+    SHORTS("shorts", R.string.universe_shorts_title, R.string.universe_shorts_title, R.string.universe_card_shorts_sub, R.drawable.ic_univers_shorts),
+    KIDS("kids", R.string.universe_kids_title, R.string.universe_kids_title, R.string.universe_card_kids_sub, R.drawable.ic_univers_kids),
+    LIVE("live_tv", R.string.universe_live_tv_title, R.string.universe_live_tv_title, R.string.universe_card_live_tv_sub, R.drawable.ic_univers_live_tv),
+    SPORTS("sports", R.string.universe_sports_title, R.string.universe_sports_title, R.string.universe_card_sports_sub, R.drawable.ic_univers_sports),
+    MUSIC("music", R.string.universe_music_title, R.string.universe_music_title, R.string.universe_card_music_sub, R.drawable.ic_univers_music),
+    PODCASTS("podcasts", R.string.universe_podcasts_title, R.string.universe_podcasts_title, R.string.universe_card_podcasts_sub, R.drawable.ic_univers_podcasts),
+    RADIO("radio", R.string.universe_radio_title, R.string.universe_radio_title, R.string.universe_card_radio_sub, R.drawable.ic_univers_radio),
+    GAMES("games", R.string.universe_games_title, R.string.universe_games_title_short, R.string.universe_card_games_sub, R.drawable.ic_univers_games);
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id }

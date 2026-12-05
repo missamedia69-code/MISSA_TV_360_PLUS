@@ -74,7 +74,7 @@ fun ProfileChooser() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
     ) {
-        Logo(size = 28)
+        Logo(height = 48)
         Text(stringResource(if (manage) R.string.profiles_manage else R.string.profiles_who), color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(8.dp)) {
             items(Profiles.list, key = { it.id }) { p ->
@@ -315,7 +315,7 @@ fun Onboarding(onDone: () -> Unit) {
         Modifier.fillMaxSize().background(XColors.Background).padding(horizontal = 48.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
-        Logo(size = 30)
+        Logo(height = 56)
         Text(stringResource(listOf(R.string.onb_title_1, R.string.onb_title_2, R.string.onb_title_3)[step]),
             color = XColors.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         when (step) {
@@ -325,7 +325,7 @@ fun Onboarding(onDone: () -> Unit) {
                     items(XUniverse.entries.filter { it != XUniverse.HOME }) { u ->
                         Column(Modifier.width(96.dp).background(XColors.Surface, RoundedCornerShape(12.dp)).padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(u.icon, fontSize = 28.sp)
+                            UniverseIcon(u, true, 36)
                             Text(stringResource(u.shortTitle), color = XColors.Text, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
                         }
                     }
