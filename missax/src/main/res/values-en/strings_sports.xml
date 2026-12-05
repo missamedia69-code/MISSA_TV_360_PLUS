@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sports_tab_matches">Live matches (%1$d)</string>
+    <string name="sports_tab_streams">All streams</string>
+    <string name="sports_status">Status</string>
+    <string name="sports_f_all">All (%1$d)</string>
+    <string name="sports_f_live">Live (%1$d)</string>
+    <string name="sports_f_upcoming">Upcoming (%1$d)</string>
+    <string name="sports_f_streams">With a stream (%1$d)</string>
+    <string name="sports_f_finished">Finished (%1$d)</string>
+    <string name="sports_all_sports">All</string>
+    <string name="sport_other">F1 / other</string>
+    <string name="sports_featured">Featured</string>
+    <string name="sports_mine">My teams and competitions</string>
+    <string name="sports_refresh">Refresh</string>
+    <string name="sports_in_min">in %1$d min</string>
+    <string name="sports_remind">Remind me</string>
+    <string name="sports_reminded">Reminder set ✓</string>
+    <string name="sports_reminder_channel">Match reminders</string>
+    <string name="sports_reminder_text">The match starts in 15 minutes.</string>
+    <string name="sports_watch">Watch</string>
+    <string name="sports_no_stream">No stream found yet.</string>
+    <string name="sports_see_streams">See all streams</string>
+    <string name="sports_stream_found">Stream found</string>
+    <string name="sports_live_now">Live now</string>
+    <string name="sports_row_football">Football</string>
+    <string name="sports_row_basket">Basketball</string>
+    <string name="sports_row_combat">Combat sports</string>
+    <string name="sports_row_other">Tennis, rugby, F1 and more</string>
+    <string name="sports_row_channels">Sports channels (%1$d)</string>
+    <string name="sports_row_events">Extension events</string>
+    <string name="sports_row_replays">Replays and highlights</string>
+    <string name="sports_search_hint">Search sports</string>
+    <string name="sports_source">Source</string>
+    <string name="sports_all_sources">All</string>
+    <string name="sports_ext">Extension · %1$s</string>
+    <string name="sports_channel">Channel · %1$s</string>
+    <string name="sports_searching">Searching extensions…</string>
+</resources>

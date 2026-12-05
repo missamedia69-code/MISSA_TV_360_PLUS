@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sports_tab_matches">Matchs en direct (%1$d)</string>
+    <string name="sports_tab_streams">Toutes les diffusions</string>
+    <string name="sports_status">Statut</string>
+    <string name="sports_f_all">Tous (%1$d)</string>
+    <string name="sports_f_live">En cours (%1$d)</string>
+    <string name="sports_f_upcoming">À venir (%1$d)</string>
+    <string name="sports_f_streams">Avec diffusion (%1$d)</string>
+    <string name="sports_f_finished">Terminés (%1$d)</string>
+    <string name="sports_all_sports">Tous</string>
+    <string name="sport_other">F1 / autres</string>
+    <string name="sports_featured">À la une</string>
+    <string name="sports_mine">Mes équipes et compétitions</string>
+    <string name="sports_refresh">Actualiser</string>
+    <string name="sports_in_min">dans %1$d min</string>
+    <string name="sports_remind">Me prévenir</string>
+    <string name="sports_reminded">Rappel prévu ✓</string>
+    <string name="sports_reminder_channel">Rappels de matchs</string>
+    <string name="sports_reminder_text">Le match commence dans 15 minutes.</string>
+    <string name="sports_watch">Regarder</string>
+    <string name="sports_no_stream">Aucune diffusion trouvée pour l’instant.</string>
+    <string name="sports_see_streams">Voir toutes les diffusions</string>
+    <string name="sports_stream_found">Diffusion trouvée</string>
+    <string name="sports_live_now">En direct maintenant</string>
+    <string name="sports_row_football">Football</string>
+    <string name="sports_row_basket">Basketball</string>
+    <string name="sports_row_combat">Sports de combat</string>
+    <string name="sports_row_other">Tennis, Rugby, F1 et autres</string>
+    <string name="sports_row_channels">Chaînes sportives (%1$d)</string>
+    <string name="sports_row_events">Événements des extensions</string>
+    <string name="sports_row_replays">Rediffusions et temps forts</string>
+    <string name="sports_search_hint">Rechercher dans les sports</string>
+    <string name="sports_source">Source</string>
+    <string name="sports_all_sources">Toutes</string>
+    <string name="sports_ext">Extension · %1$s</string>
+    <string name="sports_channel">Chaîne · %1$s</string>
+    <string name="sports_searching">Recherche dans les extensions…</string>
+</resources>

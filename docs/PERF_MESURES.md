@@ -208,3 +208,17 @@ l'écran de blocage (QR code de paiement dessiné au démarrage).
 
 Le changement de couleur est immédiat (aucun redémarrage) ; captures :
 `captures/theme_jaune_tv.png`, `theme_rouge_tv.png`, `theme_choix_tv.png`.
+
+## MISSA X TV — univers Sports, deux onglets (étape e, décembre 2026)
+
+Même émulateur, APK release (écran de blocage au démarrage : essai terminé).
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid sur l'écran de blocage (5 essais) | 862 – 1 130 ms |
+| Mémoire (PSS) après le parcours des 11 univers | 311 Mo |
+| Premier affichage des matchs (8 jours, 4 sports) | ≈ 20 s sur l'émulateur, ensuite immédiat (cache) |
+
+Scores rafraîchis toutes les 60 s seulement quand l'écran Sports est affiché (aujourd'hui
+uniquement). Captures : `captures/sports_matchs_tv.png`, `sports_ou_regarder_tv.png`,
+`sports_diffusions_tv.png`.

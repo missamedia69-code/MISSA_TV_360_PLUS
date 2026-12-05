@@ -91,13 +91,13 @@ object Sports {
 
     fun cached(): List<Match> = cache
 
-    /** Programme d'hier à dans 7 jours ; relu toutes les 15 min (2 min si un match est en cours). */
+    /** Programme d'hier à dans 6 jours ; relu toutes les 15 min (2 min si un match est en cours). */
     suspend fun load(force: Boolean = false): List<Match> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val now = System.currentTimeMillis()
             val maxAge = if (cache.any { it.state == State.LIVE }) 2 * 60_000L else 15 * 60_000L
             if (!force && cache.isNotEmpty() && now - cacheTimeMs < maxAge) return@withLock cache
-            val days = (-1..2).map { offset ->
+            val days = (-1..6).map { offset ->
                 val c = Calendar.getInstance()
                 c.add(Calendar.DAY_OF_YEAR, offset)
                 SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(c.time)
@@ -125,6 +125,28 @@ object Sports {
                 cacheTimeMs = now
             }
             Log.i(TAG, "${cache.size} matchs (${cache.count { it.state == State.LIVE }} en direct)")
+            cache
+        }
+    }
+
+    /**
+     * Scores du jour seulement (deux requêtes pour le football et la NBA, plus UFC et F1) :
+     * appelé toutes les 60 s pendant que l'écran Sports est affiché.
+     */
+    suspend fun refreshToday(): List<Match> = withContext(Dispatchers.IO) {
+        if (cache.isEmpty()) return@withContext load()
+        val today = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Calendar.getInstance().time)
+        val requests = listOf(
+            "soccer/all/scoreboard?limit=400&dates=$today" to Sport.FOOTBALL,
+            "basketball/nba/scoreboard?dates=$today" to Sport.BASKET,
+            "mma/ufc/scoreboard" to Sport.COMBAT,
+            "racing/f1/scoreboard" to Sport.MOTORS,
+        )
+        val fresh = coroutineScope {
+            requests.map { (path, sport) -> async { fetch(path)?.let { parse(it, sport) }.orEmpty() } }.awaitAll()
+        }.flatten().associateBy { it.id }
+        mutex.withLock {
+            if (fresh.isNotEmpty()) cache = cache.map { fresh[it.id] ?: it }
             cache
         }
     }
