@@ -91,7 +91,7 @@ private fun SettingRow(title: String, value: String? = null, onClick: () -> Unit
     }
 }
 
-private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, EXTENSIONS, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES }
+private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES }
 
 /** Paramètres : un seul écran, par sections (cahier des charges, section 13). */
 @Composable
@@ -149,7 +149,7 @@ fun SettingsPage() {
         item { Section(stringResource(R.string.set_extensions)) }
         item {
             SettingRow("🔒  " + stringResource(R.string.set_extensions_manage), stringResource(R.string.set_extensions_desc)) {
-                open = if (AdminLock.unlocked) Open.EXTENSIONS else Open.ADMIN
+                if (AdminLock.unlocked) Nav.open(Screen.Extensions) else open = Open.ADMIN
             }
         }
 
@@ -221,8 +221,7 @@ fun SettingsPage() {
             PlayerPrefs.seekMs.toString(), close,
         ) { PlayerPrefs.seekMs = it.toLong() }
         Open.PIN_NEW -> NewPinDialog(R.string.pin_parental_new, close) { Profiles.parentalPin = it; close() }
-        Open.ADMIN -> AdminCodeDialog(close) { open = Open.EXTENSIONS }
-        Open.EXTENSIONS -> ExtensionsDialog(close)
+        Open.ADMIN -> AdminCodeDialog(close) { open = null; Nav.open(Screen.Extensions) }
         Open.FOLDER -> {
             val busy = stringResource(R.string.set_dl_folder_busy)
             ChoiceDialog(
@@ -252,67 +251,8 @@ fun SettingsPage() {
 private fun folderLabel(context: Context, f: Downloads.Folder) =
     stringResource(if (f.removable) R.string.set_dl_sd else R.string.set_dl_internal, Formatter.formatShortFileSize(context, f.free))
 
-/** Extensions (après le code administrateur) : liste, priorité, univers, mise à jour, export. */
-@Composable
-private fun ExtensionsDialog(onClose: () -> Unit) {
-    val context = LocalContext.current
-    val ext by Extensions.state.collectAsState()
-    var tick by remember { mutableIntStateOf(0) }
-    val list = remember(ext.generation, tick) { Extensions.list() }
-    var noSync by remember { mutableStateOf(Extensions.syncDisabled) }
-    val exported = stringResource(R.string.ext_exported, "%s")
-    val failed = stringResource(R.string.ext_export_failed)
-    XDialog(onClose, width = 900.dp) {
-        DialogTitle(stringResource(R.string.set_extensions) + " (${list.size})")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { XButton((if (ext.loading) "⟳  " else "") + stringResource(R.string.ext_update_now)) { Extensions.syncNow() } }
-            item {
-                XButton(stringResource(R.string.ext_export), primary = false) {
-                    val where = exportConfig(context, Extensions.exportJson())
-                    Toast.makeText(context, where?.let { exported.format(it) } ?: failed, Toast.LENGTH_LONG).show()
-                }
-            }
-            item { XButton(stringResource(R.string.close), primary = false, onClick = onClose) }
-        }
-        Toggle(stringResource(R.string.ext_no_sync), noSync) { noSync = it; Extensions.syncDisabled = it }
-        if (list.isEmpty()) DialogText(stringResource(R.string.ext_none), dim = true)
-        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list, key = { it.file }) { e ->
-                Column(
-                    Modifier.fillMaxWidth().background(XColors.SurfaceHigh, RoundedCornerShape(10.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(e.name, color = XColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text(stringResource(R.string.ext_sources, e.sources.size, e.version) + if (e.sources.isNotEmpty()) " · " + e.sources.joinToString(", ") else "",
-                                color = XColors.TextDim, fontSize = 13.sp, maxLines = 1)
-                        }
-                        ActionLink(stringResource(R.string.ext_priority), icon = if (e.priority) "★" else "☆", dim = !e.priority) {
-                            Extensions.setPriority(e.file, !e.priority); tick++
-                        }
-                        e.openSettings?.let { open ->
-                            ActionLink(stringResource(R.string.ext_settings), icon = "⚙") {
-                                runCatching { open(com.lagradost.cloudstream3.CommonActivity.activity ?: context) }
-                            }
-                        }
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(XUniverse.content) { u ->
-                            val inU = u.id in e.universes
-                            Pill(stringResource(u.shortTitle), inU) {
-                                Extensions.setUniverses(e.file, if (inU) e.universes - u.id else e.universes + u.id); tick++
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** Écrit la configuration dans le dossier Téléchargements de l'appareil ; renvoie l'emplacement. */
-private fun exportConfig(context: Context, json: String): String? = runCatching {
+fun exportExtensionsConfig(context: Context, json: String): String? = runCatching {
     val name = "missa_extensions_config_" + java.text.SimpleDateFormat("yyyy_MM_dd_HH_mm", java.util.Locale.ROOT).format(java.util.Date()) + ".json"
     if (Build.VERSION.SDK_INT >= 29) {
         val values = ContentValues().apply {

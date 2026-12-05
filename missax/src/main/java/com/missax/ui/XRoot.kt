@@ -79,6 +79,7 @@ fun XRoot() {
                 is Screen.Player -> PlayerScreen(screen.zap)
                 is Screen.Podcast -> PodcastScreen(screen.show)
                 Screen.NowPlaying -> NowPlayingScreen()
+                Screen.Extensions -> ExtensionsScreen()
             }
         }
         Nav.pinRequest?.let { PinRequestDialog(it) }

@@ -24,6 +24,9 @@ sealed interface Screen {
     data class Podcast(val show: XItem) : Screen
     /** Écoute en cours (pochette, file d'attente, minuterie). */
     data object NowPlaying : Screen
+
+    /** Gestionnaire d'extensions (section 19), après le code administrateur. */
+    data object Extensions : Screen
 }
 
 /** Pages de la barre en plus des univers. */

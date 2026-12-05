@@ -68,8 +68,21 @@ object Extensions {
     private fun folder() = File(appContext.filesDir, "extensions")
     private fun versionsFile() = File(folder(), "versions.json")
 
-    fun universesOf(api: MainAPI): Set<String> =
-        api.sourcePlugin?.let { file -> universeOverrides()[file] ?: synchronized(universesByFile) { universesByFile[file] } }.orEmpty()
+    /**
+     * Univers d'une source : réglage de la source (Auto = vide, Aucun = [NONE]), sinon celui de
+     * l'extension entière. Vide = classement automatique.
+     */
+    fun universesOf(api: MainAPI): Set<String> {
+        val file = api.sourcePlugin ?: return emptySet()
+        sourceSetting(file, api.name)?.let { return it }
+        return extensionUniverses(file)
+    }
+
+    fun extensionUniverses(file: String): Set<String> =
+        universeOverrides()[file] ?: synchronized(universesByFile) { universesByFile[file] }.orEmpty()
+
+    /** Univers impossible : la source n'apparaît dans aucun univers (« Aucun »). */
+    const val NONE = "__aucun__"
 
     // ------------------------------------------------------------------ Réglages (code administrateur)
 
@@ -82,6 +95,189 @@ object Extensions {
     var syncDisabled: Boolean
         get() = com.missax.core.Prefs.getBoolean("ext_sync_disabled")
         set(v) = com.missax.core.Prefs.putBoolean("ext_sync_disabled", v)
+
+    // ------------------------------------------------------------------ Configuration de l'appareil
+
+    /** Configuration gérée sur cet appareil (synchronisation désactivée). */
+    fun localConfig(): List<ExtensionEntry> =
+        com.missax.core.Prefs.getString("ext_local_config")?.let { ExtensionConfig.parseList(it) }.orEmpty()
+
+    private fun saveLocal(list: List<ExtensionEntry>) =
+        com.missax.core.Prefs.putString("ext_local_config", ExtensionConfig.toJson(list))
+
+    /** Configuration appliquée : celle de MISSA, ou celle de l'appareil si la synchronisation est coupée. */
+    val config: List<ExtensionEntry> get() = if (syncDisabled) localConfig() else lastConfig
+
+    /** Modifie la configuration appliquée (celle de MISSA en mémoire seulement : annulée à la prochaine synchronisation). */
+    private fun mutate(change: (List<ExtensionEntry>) -> List<ExtensionEntry>) {
+        if (syncDisabled) saveLocal(change(localConfig())) else lastConfig = change(lastConfig)
+    }
+
+    /** Synchroniser avec la configuration MISSA (désactivé : l'appareil garde sa configuration). */
+    fun setSync(on: Boolean) {
+        if (on == !syncDisabled) return
+        if (!on) {
+            saveLocal(lastConfig.map { e -> e.copy(universes = universeOverrides()[fileFor(e).absolutePath] ?: e.universes) })
+            syncDisabled = true
+            publish()
+        } else {
+            syncDisabled = false
+            syncNow()
+        }
+    }
+
+    /** « Revenir à la configuration MISSA » : réglages de l'appareil effacés, synchronisation réactivée. */
+    fun revertToMissa() {
+        listOf("ext_universes", "ext_source_universes", "ext_disabled", "ext_local_config").forEach { com.missax.core.Prefs.putString(it, null) }
+        syncDisabled = false
+        syncNow()
+    }
+
+    /** Applique une configuration importée sur cet appareil (synchronisation coupée). */
+    fun import(list: List<ExtensionEntry>) {
+        saveLocal(list)
+        syncDisabled = true
+        com.missax.core.Prefs.putString("ext_universes", null)
+        syncNow()
+    }
+
+    /** Dernière vérification de la configuration MISSA (ms), 0 si jamais. */
+    var lastCheck: Long
+        get() = com.missax.core.Prefs.getString("ext_last_check")?.toLongOrNull() ?: 0L
+        private set(v) = com.missax.core.Prefs.putString("ext_last_check", v.toString())
+
+    /** Dépôts connus : ajoutés à la main, plus ceux des extensions de la configuration. */
+    fun repositories(): List<String> =
+        (com.missax.core.Prefs.getString("ext_repos")?.split('\n')?.filter { it.isNotBlank() }.orEmpty() + config.map { it.repositoryUrl }).distinct()
+
+    fun addRepository(url: String) {
+        val list = com.missax.core.Prefs.getString("ext_repos")?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        if (url !in list) com.missax.core.Prefs.putString("ext_repos", (list + url).joinToString("\n"))
+        publish()
+    }
+
+    /** Retire le dépôt et désinstalle ses extensions. */
+    suspend fun removeRepository(url: String) {
+        config.filter { it.repositoryUrl == url }.forEach { uninstall(fileFor(it).absolutePath) }
+        val list = com.missax.core.Prefs.getString("ext_repos")?.split('\n')?.filter { it.isNotBlank() && it != url }.orEmpty()
+        com.missax.core.Prefs.putString("ext_repos", list.joinToString("\n"))
+        publish()
+    }
+
+    fun pathOf(entry: ExtensionEntry): String = fileFor(entry).absolutePath
+
+    private fun entryFor(path: String): ExtensionEntry? = config.firstOrNull { fileFor(it).absolutePath == path }
+
+    /** Installe (ou réinstalle) [plugin] du dépôt [repoUrl], sans redémarrer l'appli. */
+    suspend fun install(repoUrl: String, plugin: SitePlugin): Boolean {
+        val entry = config.firstOrNull { it.repositoryUrl == repoUrl && it.internalName.equals(plugin.internalName, true) }
+            ?: ExtensionEntry(repoUrl, plugin.internalName, plugin.name, emptySet())
+        val file = fileFor(entry)
+        if (!download(plugin, file)) return false
+        val versions = readVersions()
+        versions[file.absolutePath] = plugin.version
+        writeVersions(versions)
+        mutate { list -> list.filterNot { it.repositoryUrl == repoUrl && it.internalName.equals(entry.internalName, true) } + entry }
+        mutex.withLock {
+            unload(file.absolutePath)
+            load(file, entry)
+        }
+        changed()
+        return true
+    }
+
+    /** Désinstalle sans redémarrer : sources retirées tout de suite, fichier effacé. */
+    suspend fun uninstall(path: String) {
+        mutate { list -> list.filterNot { fileFor(it).absolutePath == path } }
+        mutex.withLock { unload(path) }
+        File(path).apply { setWritable(true); delete() }
+        writeVersions(readVersions().apply { remove(path) })
+        synchronized(errors) { errors.remove(path) }
+        changed()
+    }
+
+    enum class UpdateResult { UPDATED, UP_TO_DATE, FAILED }
+
+    /** Met à jour une extension si son dépôt publie une version plus récente. */
+    suspend fun update(path: String, available: List<SitePlugin>? = null): UpdateResult {
+        val entry = entryFor(path) ?: return UpdateResult.FAILED
+        val plugin = (available ?: Repositories.plugins(entry.repositoryUrl)).firstOrNull { it.internalName.equals(entry.internalName, true) }
+            ?: return UpdateResult.FAILED
+        val current = readVersions()[path]
+        if (File(path).isFile && current != null && current >= plugin.version) return UpdateResult.UP_TO_DATE
+        return if (install(entry.repositoryUrl, plugin)) UpdateResult.UPDATED else UpdateResult.FAILED
+    }
+
+    /** Version installée d'une extension (0 si inconnue). */
+    fun installedVersion(entry: ExtensionEntry): Int = readVersions()[fileFor(entry).absolutePath] ?: 0
+
+    private fun disabled(): Set<String> =
+        com.missax.core.Prefs.getString("ext_disabled")?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
+    fun isEnabled(path: String) = path !in disabled()
+
+    /** Active / désactive une extension sans redémarrer. */
+    suspend fun setEnabled(path: String, on: Boolean) {
+        val set = if (on) disabled() - path else disabled() + path
+        com.missax.core.Prefs.putString("ext_disabled", set.joinToString("\n"))
+        val entry = entryFor(path)
+        mutex.withLock {
+            if (!on) unload(path) else if (entry != null && File(path).isFile) load(File(path), entry)
+        }
+        changed()
+    }
+
+    /** Réglage d'univers d'une source : null = hérité de l'extension, vide = Auto, [NONE] = Aucun. */
+    fun sourceSetting(file: String, source: String): Set<String>? =
+        sourceOverrides()[file + "|" + source]
+
+    fun setSourceSetting(file: String, source: String, value: Set<String>?) {
+        val all = sourceOverrides().toMutableMap()
+        if (value == null) all.remove(file + "|" + source) else all[file + "|" + source] = value
+        com.missax.core.Prefs.putString("ext_source_universes", org.json.JSONObject(all.mapValues { org.json.JSONArray(it.value.toList()) }).toString())
+        publish()
+    }
+
+    private fun sourceOverrides(): Map<String, Set<String>> =
+        com.missax.core.Prefs.getString("ext_source_universes")?.let { raw ->
+            runCatching {
+                val o = org.json.JSONObject(raw)
+                o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }
+            }.getOrNull()
+        }.orEmpty()
+
+    /** Différences entre la configuration de l'appareil et celle de MISSA en ligne. */
+    data class Diff(val added: List<String>, val removed: List<String>, val universes: List<String>)
+
+    suspend fun compareWithOnline(): Diff? {
+        val text = Content.download(appContext, ExtensionConfig.PATH) { ExtensionConfig.parse(it) != null } ?: return null
+        val online = ExtensionConfig.parse(text) ?: return null
+        fun key(e: ExtensionEntry) = e.repositoryUrl + "|" + e.internalName.lowercase()
+        val mine = config.associateBy(::key)
+        val theirs = online.associateBy(::key)
+        val over = universeOverrides()
+        fun label(e: ExtensionEntry) = e.name ?: e.internalName
+        return Diff(
+            added = mine.filterKeys { it !in theirs }.values.map(::label),
+            removed = theirs.filterKeys { it !in mine }.values.map(::label),
+            universes = mine.filterKeys { it in theirs }.values.filter { e ->
+                (over[fileFor(e).absolutePath] ?: e.universes) != theirs.getValue(key(e)).universes
+            }.map(::label),
+        )
+    }
+
+    private val errors = HashMap<String, String>()
+
+    /** Après un ajout / retrait : liste des sources et accueil rechargés. */
+    private fun changed() {
+        publish()
+        MainActivity.afterPluginsLoadedEvent.invoke(true)
+    }
+
+    private fun writeVersions(versions: Map<String, Int>) {
+        versionsFile().parentFile?.mkdirs()
+        versionsFile().writeText(versions.toJson())
+    }
 
     private fun universeOverrides(): Map<String, Set<String>> =
         com.missax.core.Prefs.getString("ext_universes")?.let { raw ->
@@ -112,26 +308,39 @@ object Extensions {
     data class Info(
         val file: String,
         val name: String,
+        val internalName: String,
+        val repository: String,
         val version: Int,
         val sources: List<String>,
         val universes: Set<String>,
         val priority: Boolean,
+        val enabled: Boolean,
+        val loaded: Boolean,
+        /** Dernière erreur de chargement (null si aucune). */
+        val error: String?,
         val openSettings: ((Context) -> Unit)?,
     )
 
-    /** Extensions chargées, pour l'écran de réglages. */
+    /** Extensions de la configuration (chargées ou non), pour le gestionnaire d'extensions. */
     fun list(): List<Info> {
         val providers = _state.value.providers
         val versions = readVersions()
-        return synchronized(loaded) { loaded.toMap() }.map { (file, plugin) ->
-            val entry = synchronized(entryByFile) { entryByFile[file] }
+        val plugins = synchronized(loaded) { loaded.toMap() }
+        return config.map { entry ->
+            val file = fileFor(entry).absolutePath
+            val plugin = plugins[file]
             Info(
                 file = file,
-                name = entry?.name ?: entry?.internalName ?: File(file).nameWithoutExtension,
+                name = entry.name ?: entry.internalName,
+                internalName = entry.internalName,
+                repository = entry.repositoryUrl,
                 version = versions[file] ?: 0,
                 sources = providers.filter { it.sourcePlugin == file }.map { it.name },
-                universes = universeOverrides()[file] ?: synchronized(universesByFile) { universesByFile[file] }.orEmpty(),
+                universes = universeOverrides()[file] ?: entry.universes,
                 priority = isPriority(file),
+                enabled = isEnabled(file),
+                loaded = plugin != null,
+                error = synchronized(errors) { errors[file] } ?: if (plugin == null && isEnabled(file) && !File(file).isFile) "Fichier absent" else null,
                 openSettings = (plugin as? Plugin)?.openSettings,
             )
         }.sortedWith(compareByDescending<Info> { it.priority }.thenBy { it.name.lowercase() })
@@ -149,16 +358,7 @@ object Extensions {
     /** Configuration de cet appareil, au format de extensions/config.json (univers modifiés compris). */
     fun exportJson(): String {
         val over = universeOverrides()
-        val arr = org.json.JSONArray()
-        lastConfig.forEach { e ->
-            val file = fileFor(e).absolutePath
-            arr.put(
-                org.json.JSONObject().put("depot", e.repositoryUrl).put("extension", e.internalName)
-                    .apply { e.name?.let { put("nom", it) } }
-                    .put("univers", org.json.JSONArray((over[file] ?: e.universes).toList()))
-            )
-        }
-        return org.json.JSONObject().put("extensions", arr).toString(2)
+        return ExtensionConfig.toJson(config) { e -> over[fileFor(e).absolutePath] ?: e.universes }
     }
 
     fun start(context: Context) {
@@ -167,7 +367,7 @@ object Extensions {
         // Une extension demande à recharger l'accueil (après un changement de réglage).
         MainActivity.reloadHomeEvent += { publish() }
         job = XApp.scope.launch {
-            val config = Content.cached(appContext, ExtensionConfig.PATH)?.let { ExtensionConfig.parse(it) }.orEmpty()
+            lastConfig = Content.cached(appContext, ExtensionConfig.PATH)?.let { ExtensionConfig.parse(it) }.orEmpty()
             val t0 = System.currentTimeMillis()
             mutex.withLock { loadLocal(config) }
             Log.i(TAG, "Extensions locales : ${loaded.size} en ${System.currentTimeMillis() - t0} ms")
@@ -204,14 +404,22 @@ object Extensions {
     }
 
     private suspend fun sync(force: Boolean = false) {
-        if (syncDisabled && !force) {
-            lastConfig = Content.cached(appContext, ExtensionConfig.PATH)?.let { ExtensionConfig.parse(it) }.orEmpty()
-            return
+        val config: List<ExtensionEntry>
+        // Synchronisation coupée : la configuration de l'appareil, mises à jour seulement à la main
+        // (« Mettre à jour maintenant » = force).
+        val autoUpdate: Boolean
+        if (syncDisabled) {
+            config = localConfig()
+            autoUpdate = force
+        } else {
+            val text = Content.download(appContext, ExtensionConfig.PATH) { ExtensionConfig.parse(it) != null }
+                ?: Content.cached(appContext, ExtensionConfig.PATH)
+            config = text?.let { ExtensionConfig.parse(it) } ?: return
+            lastConfig = config
+            lastCheck = System.currentTimeMillis()
+            autoUpdate = true
         }
-        val text = Content.download(appContext, ExtensionConfig.PATH) { ExtensionConfig.parse(it) != null }
-            ?: Content.cached(appContext, ExtensionConfig.PATH)
-        val config = text?.let { ExtensionConfig.parse(it) } ?: return
-        lastConfig = config
+        val off = disabled()
         val versions = readVersions()
         var changed = false
 
@@ -229,7 +437,8 @@ object Extensions {
                         if (plugin.status == 0) continue // désactivée par son auteur
                         val file = fileFor(entry)
                         val key = file.absolutePath
-                        val upToDate = file.isFile && versions[key] == plugin.version
+                        if (key in off) continue
+                        val upToDate = file.isFile && (versions[key] == plugin.version || !autoUpdate)
                         if (upToDate) {
                             if (!mutex.withLock { loaded.containsKey(key) }) {
                                 mutex.withLock { load(file, entry) }
@@ -261,8 +470,7 @@ object Extensions {
                 changed = true
             }
 
-        versionsFile().parentFile?.mkdirs()
-        versionsFile().writeText(versions.toJson())
+        writeVersions(versions)
         if (changed) MainActivity.afterPluginsLoadedEvent.invoke(true)
     }
 
@@ -290,6 +498,7 @@ object Extensions {
     private fun load(file: File, entry: ExtensionEntry): Boolean {
         val path = file.absolutePath
         if (loaded.containsKey(path)) return true
+        if (path in disabled()) return false
         currentlyLoading = file.nameWithoutExtension
         return try {
             // Android 14+ refuse de charger un fichier de code modifiable.
@@ -316,9 +525,11 @@ object Extensions {
             // Certaines extensions (LIVETVProvider...) attendent l'activité, comme dans l'appli actuelle.
             if (instance is Plugin) instance.load(CommonActivity.activity ?: appContext) else instance.load()
             Log.i(TAG, "Chargée : ${entry.name ?: entry.internalName} (${manifest.version})")
+            synchronized(errors) { errors.remove(path) }
             true
         } catch (t: Throwable) {
             Log.e(TAG, "Échec du chargement de ${file.name}", t)
+            synchronized(errors) { errors[path] = t.javaClass.simpleName + ": " + (t.message ?: "") }
             false
         } finally {
             currentlyLoading = null

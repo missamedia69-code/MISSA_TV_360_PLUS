@@ -183,3 +183,16 @@ adb shell dumpsys meminfo com.missax.tv | grep "TOTAL PSS"        # après tous 
 
 Avec un deuxième émulateur (téléphone) lancé en même temps, les mesures montent à 2,9 – 4,9 s
 et 335 Mo : ne pas mesurer avec deux émulateurs ouverts.
+
+## MISSA X TV — gestionnaire d'extensions (étape c, décembre 2026)
+
+Émulateur Android TV 720p (API 36), APK release, émulateur redémarré à froid avant la mesure.
+
+| Mesure | Valeur |
+|---|---|
+| Démarrage à froid, premier lancement (5 essais) | 456 – 583 ms |
+| Démarrage à froid, extensions déjà installées | 570 – 630 ms (1 135 ms au 1er essai) |
+| Mémoire (PSS) juste après le parcours des 11 univers | 281 Mo |
+
+Après 4 h d'émulateur (mémoire en swap, charge 3,5), les mêmes mesures montaient à
+1,2 – 2,4 s : redémarrer l'émulateur avant de mesurer.

@@ -16,6 +16,24 @@ data class ExtensionEntry(
 object ExtensionConfig {
     const val PATH = "extensions/config.json"
 
+    /** Comme [parse], mais une liste vide est valable (configuration de l'appareil). */
+    fun parseList(text: String): List<ExtensionEntry>? = runCatching {
+        if (JSONObject(text).optJSONArray("extensions")?.length() == 0) emptyList() else parse(text)
+    }.getOrNull()
+
+    /** Même format que extensions/config.json. [universes] remplace les univers d'une entrée. */
+    fun toJson(list: List<ExtensionEntry>, universes: (ExtensionEntry) -> Set<String> = { it.universes }): String {
+        val arr = org.json.JSONArray()
+        list.forEach { e ->
+            arr.put(
+                JSONObject().put("depot", e.repositoryUrl).put("extension", e.internalName)
+                    .apply { e.name?.let { put("nom", it) } }
+                    .put("univers", org.json.JSONArray(universes(e).toList()))
+            )
+        }
+        return JSONObject().put("extensions", arr).toString(2)
+    }
+
     fun parse(text: String): List<ExtensionEntry>? = runCatching {
         val list = JSONObject(text).getJSONArray("extensions")
         (0 until list.length()).mapNotNull { i ->
