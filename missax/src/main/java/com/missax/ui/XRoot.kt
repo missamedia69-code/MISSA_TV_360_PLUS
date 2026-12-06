@@ -273,10 +273,13 @@ private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
         if (Profiles.kidsMode) return@Column
         val current = Nav.universe.takeIf { Nav.page == Page.UNIVERSE }
         val tabs = PHONE_TABS + listOfNotNull(current?.takeIf { it !in PHONE_TABS })
-        // Toujours repartir du bord gauche : évite un premier onglet tronqué après un retour
-        // depuis un univers secondaire, tout en laissant l'utilisateur faire défiler librement.
+        // Garder l'univers actif entièrement visible sans laisser un onglet coupé au bord.
+        // Pour un univers secondaire, on conserve aussi l'onglet qui le précède comme repère.
         val tabsState = androidx.compose.foundation.lazy.rememberLazyListState()
-        LaunchedEffect(Unit) { tabsState.scrollToItem(0) }
+        LaunchedEffect(current, tabs) {
+            val activeIndex = current?.let { tabs.indexOf(it) }?.takeIf { it >= 0 } ?: 0
+            tabsState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+        }
         LazyRow(
             state = tabsState,
             contentPadding = PaddingValues(horizontal = 16.dp),
