@@ -37,6 +37,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,36 +70,44 @@ fun ProfileChooser() {
     BackHandler { Profiles.choosing = false }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val cardWidth = when {
+        viewport >= 1200 -> 176.dp
+        viewport >= 600 -> 148.dp
+        else -> 120.dp
+    }
+    val avatarSize = if (viewport >= 600) 112 else 88
+    val side = if (viewport >= 600) 40.dp else 20.dp
     Column(
-        Modifier.fillMaxSize().background(XColors.Background).padding(32.dp),
+        Modifier.fillMaxSize().background(XColors.Background).padding(horizontal = side, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
     ) {
-        Logo(height = 48)
-        Text(stringResource(if (manage) R.string.profiles_manage else R.string.profiles_who), color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(8.dp)) {
+        Logo(height = if (viewport >= 600) 56 else 44)
+        Text(stringResource(if (manage) R.string.profiles_manage else R.string.profiles_who), color = XColors.Text, fontSize = if (viewport >= 600) 28.sp else 24.sp, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (viewport >= 600) 28.dp else 16.dp), contentPadding = PaddingValues(8.dp)) {
             items(Profiles.list, key = { it.id }) { p ->
                 Column(
-                    Modifier.width(120.dp).then(if (p.id == Profiles.current.id) Modifier.focusRequester(first) else Modifier)
+                    Modifier.width(cardWidth).then(if (p.id == Profiles.current.id) Modifier.focusRequester(first) else Modifier)
                         .focusCard(RoundedCornerShape(16.dp)) {
                             if (manage) editing = p
                             else openProfile(p)
                         }.padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Avatar(p, 96, p.id == Profiles.current.id)
+                    Avatar(p, avatarSize, p.id == Profiles.current.id)
                     Text((if (manage) "✎ " else "") + p.name, color = XColors.Text, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp), maxLines = 1)
                     if (p.pin != null) Text("🔒", fontSize = 12.sp)
                 }
             }
             if (Profiles.list.size < Profiles.MAX) item {
                 Column(
-                    Modifier.width(120.dp).focusCard(RoundedCornerShape(16.dp)) {
+                    Modifier.width(cardWidth).focusCard(RoundedCornerShape(16.dp)) {
                         editing = Profile(-1, "", Profiles.avatars[Profiles.list.size % Profiles.avatars.size], Profiles.colors[Profiles.list.size % Profiles.colors.size])
                     }.padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.size(96.dp).background(XColors.SurfaceHigh, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(avatarSize.dp).background(XColors.SurfaceHigh, CircleShape), contentAlignment = Alignment.Center) {
                         Text("+", color = XColors.Text, fontSize = 40.sp)
                     }
                     Text(stringResource(R.string.profiles_add), color = XColors.TextDim, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
