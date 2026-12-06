@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -75,34 +77,37 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val q by Audio.state.collectAsState()
     val pb = rememberPlayback()
     val item = q.current
+    val compact = LocalConfiguration.current.screenWidthDp < 420
+    val controlSize = if (compact) 34 else 40
+    val coverSize = if (compact) 36 else 44
     Column(modifier.fillMaxWidth().background(XColors.SurfaceHigh)) {
         if (pb.duration > 0) ProgressLine(pb.position.toFloat() / pb.duration, Modifier.fillMaxWidth())
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp),
         ) {
             Row(
-                Modifier.weight(1f).focusCard(RoundedCornerShape(8.dp)) { Nav.open(Screen.NowPlaying) }.padding(4.dp),
+                Modifier.weight(1f).focusCard(RoundedCornerShape(8.dp)) { Nav.open(Screen.NowPlaying) }.padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(audio.artwork, 44)
-                Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                    Text(state.title, color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Cover(audio.artwork, coverSize)
+                Column(Modifier.padding(start = if (compact) 6.dp else 10.dp).weight(1f)) {
+                    Text(state.title, color = XColors.Text, fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         when {
                             state.failed -> stringResource(R.string.audio_unavailable)
                             state.sources.isEmpty() -> stringResource(R.string.loading)
                             else -> audio.artist ?: item?.subtitle.orEmpty()
                         },
-                        color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = XColors.TextDim, fontSize = if (compact) 10.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            if (q.queue.size > 1) RoundIcon("⏮") { Audio.previous() }
-            RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true) { XPlayer.toggle() }
-            if (q.queue.size > 1) RoundIcon("⏭") { Audio.next() }
-            RoundIcon("✕") { Audio.stop() }
+            if (q.queue.size > 1) RoundIcon("⏮", size = controlSize) { Audio.previous() }
+            RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true, size = controlSize) { XPlayer.toggle() }
+            if (q.queue.size > 1) RoundIcon("⏭", size = controlSize) { Audio.next() }
+            RoundIcon("✕", size = controlSize) { Audio.stop() }
         }
     }
 }
@@ -126,6 +131,42 @@ private fun Cover(url: String?, size: Int) {
     }
 }
 
+@Composable
+private fun AudioTitle(
+    title: String,
+    artist: String?,
+    kind: AudioInfo.Kind,
+    failed: Boolean,
+    sleepAt: Long,
+    modifier: Modifier = Modifier,
+) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    Column(
+        modifier,
+        horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(when (kind) {
+                AudioInfo.Kind.RADIO -> R.string.universe_radio_title
+                AudioInfo.Kind.MUSIC -> R.string.universe_music_title
+                AudioInfo.Kind.PODCAST -> R.string.universe_podcasts_title
+            }).uppercase(),
+            color = XColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        )
+        Text(title, color = XColors.Text, fontSize = if (wide) 22.sp else 24.sp,
+            fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+        artist?.let { Text(it, color = XColors.TextDim, fontSize = 15.sp, maxLines = 2,
+            textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center) }
+        if (failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp)
+        if (sleepAt > 0) {
+            val min = ((sleepAt - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)
+            Text(stringResource(R.string.sleep_in, min), color = XColors.Accent, fontSize = 14.sp)
+        }
+    }
+}
+
 /** Écoute en cours : pochette, avance, file d'attente, vitesse (podcasts), minuterie, clip. */
 @Composable
 fun NowPlayingScreen() {
@@ -140,30 +181,28 @@ fun NowPlayingScreen() {
     }
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val wide = viewport >= 600
+    val artworkSize = if (wide) 180 else (viewport - 120).coerceIn(150, 220)
     LazyColumn(
         Modifier.fillMaxSize().background(XColors.Background).statusBarsPadding(),
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Cover(audio.artwork, 180)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(when (audio.kind) {
-                            AudioInfo.Kind.RADIO -> R.string.universe_radio_title
-                            AudioInfo.Kind.MUSIC -> R.string.universe_music_title
-                            AudioInfo.Kind.PODCAST -> R.string.universe_podcasts_title
-                        }).uppercase(),
-                        color = XColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    )
-                    Text(state.title, color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    audio.artist?.let { Text(it, color = XColors.TextDim, fontSize = 15.sp, maxLines = 2) }
-                    if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp)
-                    if (q.sleepAt > 0) {
-                        val min = ((q.sleepAt - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)
-                        Text(stringResource(R.string.sleep_in, min), color = XColors.Accent, fontSize = 14.sp)
-                    }
+            if (wide) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Cover(audio.artwork, 180)
+                    AudioTitle(state.title, audio.artist, audio.kind, state.failed, q.sleepAt, Modifier.weight(1f))
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Cover(audio.artwork, artworkSize)
+                    AudioTitle(state.title, audio.artist, audio.kind, state.failed, q.sleepAt, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -181,12 +220,16 @@ fun NowPlayingScreen() {
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (q.queue.size > 1) RoundIcon("⏮", size = 52) { Audio.previous() }
-                if (pb.duration > 0) RoundIcon("↺", size = 52) { XPlayer.seekBy(-15_000) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (q.queue.size > 1) RoundIcon("⏮", size = if (wide) 52 else 46) { Audio.previous() }
+                if (pb.duration > 0) RoundIcon("↺", size = if (wide) 52 else 46) { XPlayer.seekBy(-15_000) }
                 RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true, size = 64, modifier = Modifier.focusRequester(playFocus)) { XPlayer.toggle() }
-                if (pb.duration > 0) RoundIcon("↻", size = 52) { XPlayer.seekBy(30_000) }
-                if (q.queue.size > 1) RoundIcon("⏭", size = 52) { Audio.next() }
+                if (pb.duration > 0) RoundIcon("↻", size = if (wide) 52 else 46) { XPlayer.seekBy(30_000) }
+                if (q.queue.size > 1) RoundIcon("⏭", size = if (wide) 52 else 46) { Audio.next() }
                 val item = q.current
                 if (item != null && Play.isMusic(item)) XButton(stringResource(R.string.see_clip), primary = false) { Play.clip(context, item) }
             }
