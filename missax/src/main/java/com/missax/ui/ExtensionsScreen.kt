@@ -83,25 +83,34 @@ fun ExtensionsScreen() {
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val guard: (() -> Unit) -> Unit = { action -> if (Extensions.syncDisabled) action() else pending = action }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // La recherche de focus de Compose saute les onglets depuis « ‹ Paramètres » (le titre
-            // entre les deux) : liens explicites pour la télécommande.
-            val tabFocus = remember { ExtTab.entries.map { FocusRequester() } }
-            val backFocus = remember { FocusRequester() }
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 10.dp)) {
+        val tabFocus = remember { ExtTab.entries.map { FocusRequester() } }
+        val backFocus = remember { FocusRequester() }
+        // Le retour et le titre occupent leur propre ligne ; les onglets restent lisibles
+        // et défilables sur téléphone sans comprimer les libellés.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ActionLink(stringResource(R.string.ext_back),
                 Modifier.focusRequester(backFocus).focusProperties { right = tabFocus[0] }, icon = "‹", dim = true) { Nav.back() }
             Text(stringResource(R.string.ext_title), color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp, end = 16.dp))
-            ExtTab.entries.forEachIndexed { i, t ->
+                modifier = Modifier.padding(start = 8.dp, end = 12.dp))
+            Spacer(Modifier.weight(1f))
+            if (ext.loading) Text(stringResource(R.string.ext_syncing), color = XColors.TextDim, fontSize = 12.sp)
+        }
+        androidx.compose.foundation.lazy.LazyRow(
+            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(ExtTab.entries, key = { it.name }) { t ->
+                val i = ExtTab.entries.indexOf(t)
                 TextTab(stringResource(t.label), t == tab, Modifier.focusRequester(tabFocus[i]).focusProperties {
                     left = if (i == 0) backFocus else tabFocus[i - 1]
                     if (i < tabFocus.lastIndex) right = tabFocus[i + 1]
                 }) { tab = t; openRepo = null }
             }
-            Spacer(Modifier.weight(1f))
-            if (ext.loading) Text(stringResource(R.string.ext_syncing), color = XColors.TextDim, fontSize = 13.sp)
         }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
         when (tab) {
             ExtTab.REPOS -> openRepo?.let { url -> RepoContent(url, repos, guard) { openRepo = null } }
                 ?: ReposTab(repos, guard) { openRepo = it }
