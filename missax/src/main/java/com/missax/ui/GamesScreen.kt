@@ -65,17 +65,25 @@ fun GamesScreen() {
     LaunchedEffect(Unit) { Games.refreshCatalogue(context)?.let { catalogue = it } }
 
     val games = catalogue?.games.orEmpty()
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val minCardWidth = when {
+        viewport >= 1200 -> 220.dp
+        viewport >= 600 -> 180.dp
+        else -> 142.dp
+    }
+    val sidePadding = if (viewport >= 600) 32.dp else 20.dp
+    val gap = if (viewport >= 600) 20.dp else 12.dp
     val first = remember { FocusRequester() }
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp),
+        GridCells.Adaptive(minCardWidth),
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 20.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.universe_games_title), color = XColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.universe_games_title), color = XColors.Text, fontSize = if (viewport >= 600) 28.sp else 25.sp, fontWeight = FontWeight.Bold)
                 Text(
                     stringResource(if (isTv(context)) R.string.games_intro_tv else R.string.games_intro),
                     color = XColors.TextDim, fontSize = 14.sp,
