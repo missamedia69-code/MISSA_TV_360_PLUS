@@ -146,7 +146,7 @@ fun PosterCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (horizontal) 16f / 9f else 2f / 3f)
-                .focusCard(onLongClick = onLongClick, onClick = onClick)
+                .focusCard(RoundedCornerShape(14.dp), onLongClick = onLongClick, onClick = onClick)
                 // Fond discret sous l'image : la place de l'affiche reste visible pendant le
                 // chargement (sans cadre ni bordure).
                 .background(XColors.Surface),
@@ -170,9 +170,9 @@ fun PosterCard(
             if (progress > 0f) ProgressLine(progress, Modifier.align(Alignment.BottomStart))
         }
         Text(
-            item.name, color = XColors.Text, fontSize = if (viewport >= 600) 14.sp else 13.sp,
+            item.name, color = XColors.Text, fontSize = if (viewport >= 600) 15.sp else 14.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp, start = 2.dp),
+            modifier = Modifier.padding(top = 9.dp, start = 2.dp),
         )
         val duration = item.minutes?.takeIf { !item.live }?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" }
         (item.subtitle ?: duration)?.let {
