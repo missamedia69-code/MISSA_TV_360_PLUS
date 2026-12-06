@@ -227,7 +227,7 @@ else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)
  * En-tête TV / tablette (consigne « pastilles », section 1) : logo, univers en onglets texte
  * (l'actif souligné), filet vertical, puis les utilitaires en icônes seules.
  */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun TopBar(modifier: Modifier) {
     // Barre d'outils et navigation des univers séparées pour une hiérarchie plus lisible.
