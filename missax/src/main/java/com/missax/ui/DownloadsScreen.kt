@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -103,51 +105,87 @@ fun DownloadsScreen() {
 @Composable
 private fun DownloadRow(d: Downloads.Item, selecting: Boolean, checked: Boolean, onToggle: () -> Unit, onPlay: () -> Unit) {
     val context = LocalContext.current
+    val compact = LocalConfiguration.current.screenWidthDp < 600
     val shape = RoundedCornerShape(12.dp)
-    // Hors sélection, ce sont les boutons (Lire, Pause, Reprendre, ✕) qui prennent le focus :
-    // une rangée focalisable entière empêcherait la télécommande de les atteindre.
-    Row(
-        Modifier.fillMaxWidth()
-            .then(if (selecting) Modifier.focusCard(shape) { onToggle() } else Modifier)
-            .background(if (checked) XColors.SurfaceHigh else XColors.Surface, shape).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (selecting) Text(if (checked) "☑" else "☐", color = XColors.Accent, fontSize = 24.sp)
-        Box(Modifier.width(72.dp).size(72.dp, 104.dp).clip(RoundedCornerShape(8.dp)).background(XColors.SurfaceHigh)) {
-            d.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(d.title, color = XColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val size = Formatter.formatShortFileSize(context, d.bytes) +
-                (d.total.takeIf { it > 0 }?.let { " / " + Formatter.formatShortFileSize(context, it) } ?: "")
-            val state = when {
-                d.done -> stringResource(R.string.dl_done)
-                d.failed -> stringResource(R.string.dl_failed)
-                d.noSpace -> stringResource(R.string.dl_no_space_state)
-                d.paused -> stringResource(R.string.dl_paused)
-                d.state == Download.STATE_QUEUED -> stringResource(R.string.dl_waiting)
-                else -> "${d.percent.toInt()} %"
-            }
-            Text("$state · $size", color = if (d.failed) XColors.Error else XColors.TextDim, fontSize = 13.sp)
-            if (!d.done) ProgressLine(d.percent / 100f, Modifier.fillMaxWidth())
-        }
-        if (!selecting) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Un seul bouton dont le texte change : la télécommande garde le focus dessus
-            // quand on passe de Pause à Reprendre.
-            val label = when {
-                d.done -> stringResource(R.string.dl_play)
-                d.paused || d.failed -> stringResource(R.string.dl_resume)
-                else -> stringResource(R.string.dl_pause)
-            }
-            ActionLink(label, icon = if (d.done || d.paused || d.failed) "▶" else "❚❚") {
-                when {
-                    d.done -> onPlay()
-                    d.paused || d.failed -> Downloads.resume(context, d.id)
-                    else -> Downloads.pause(context, d.id)
+    val sizeLabel = Formatter.formatShortFileSize(context, d.bytes) +
+        (d.total.takeIf { it > 0 }?.let { " / " + Formatter.formatShortFileSize(context, it) } ?: "")
+    val stateLabel = when {
+        d.done -> stringResource(R.string.dl_done)
+        d.failed -> stringResource(R.string.dl_failed)
+        d.noSpace -> stringResource(R.string.dl_no_space_state)
+        d.paused -> stringResource(R.string.dl_paused)
+        d.state == Download.STATE_QUEUED -> stringResource(R.string.dl_waiting)
+        else -> "${d.percent.toInt()} %"
+    }
+    val actionLabel = when {
+        d.done -> stringResource(R.string.dl_play)
+        d.paused || d.failed -> stringResource(R.string.dl_resume)
+        else -> stringResource(R.string.dl_pause)
+    }
+    val actionIcon = if (d.done || d.paused || d.failed) "▶" else "❚❚"
+
+    // Sur téléphone, les commandes passent sous les informations. Sur TV/tablette,
+    // elles restent à droite pour tirer parti de la largeur disponible.
+    if (compact) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (selecting) Modifier.focusCard(shape) { onToggle() } else Modifier)
+                .background(if (checked) XColors.SurfaceHigh else XColors.Surface, shape)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (selecting) Text(if (checked) "☑" else "☐", color = XColors.Accent, fontSize = 22.sp)
+                Box(Modifier.width(64.dp).size(64.dp, 92.dp).clip(RoundedCornerShape(8.dp)).background(XColors.SurfaceHigh)) {
+                    d.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(d.title, color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("$stateLabel · $sizeLabel", color = if (d.failed) XColors.Error else XColors.TextDim, fontSize = 12.sp)
+                    if (!d.done) ProgressLine(d.percent / 100f, Modifier.fillMaxWidth())
                 }
             }
-            ActionLink(stringResource(R.string.remove), icon = "✕", dim = true) { Downloads.remove(context, d.id) }
+            if (!selecting) FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                ActionLink(actionLabel, icon = actionIcon) {
+                    when {
+                        d.done -> onPlay()
+                        d.paused || d.failed -> Downloads.resume(context, d.id)
+                        else -> Downloads.pause(context, d.id)
+                    }
+                }
+                ActionLink(stringResource(R.string.remove), icon = "✕", dim = true) { Downloads.remove(context, d.id) }
+            }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth()
+                .then(if (selecting) Modifier.focusCard(shape) { onToggle() } else Modifier)
+                .background(if (checked) XColors.SurfaceHigh else XColors.Surface, shape).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (selecting) Text(if (checked) "☑" else "☐", color = XColors.Accent, fontSize = 24.sp)
+            Box(Modifier.width(72.dp).size(72.dp, 104.dp).clip(RoundedCornerShape(8.dp)).background(XColors.SurfaceHigh)) {
+                d.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(d.title, color = XColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("$stateLabel · $sizeLabel", color = if (d.failed) XColors.Error else XColors.TextDim, fontSize = 13.sp)
+                if (!d.done) ProgressLine(d.percent / 100f, Modifier.fillMaxWidth())
+            }
+            if (!selecting) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ActionLink(actionLabel, icon = actionIcon) {
+                    when {
+                        d.done -> onPlay()
+                        d.paused || d.failed -> Downloads.resume(context, d.id)
+                        else -> Downloads.pause(context, d.id)
+                    }
+                }
+                ActionLink(stringResource(R.string.remove), icon = "✕", dim = true) { Downloads.remove(context, d.id) }
+            }
         }
     }
 }
