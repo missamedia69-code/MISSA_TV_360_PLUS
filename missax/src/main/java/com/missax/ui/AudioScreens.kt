@@ -223,7 +223,6 @@ fun NowPlayingScreen() {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (q.queue.size > 1) RoundIcon("⏮", size = if (wide) 52 else 46) { Audio.previous() }
                 if (pb.duration > 0) RoundIcon("↺", size = if (wide) 52 else 46) { XPlayer.seekBy(-15_000) }
@@ -274,6 +273,33 @@ private fun QueueLine(item: XItem, current: Boolean, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun PodcastInfo(
+    feed: Podcasts.Feed?,
+    show: XItem,
+    favorite: Boolean,
+    first: FocusRequester,
+    onListen: (Podcasts.Feed) -> Unit,
+    onFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(feed?.title ?: show.name, color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        (feed?.author ?: show.subtitle)?.let { Text(it, color = XColors.TextDim, fontSize = 14.sp) }
+        feed?.description?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            feed?.takeIf { it.episodes.isNotEmpty() }?.let { f ->
+                XButton(stringResource(R.string.listen), modifier = Modifier.focusRequester(first)) { onListen(f) }
+            }
+            XButton(
+                (if (favorite) "♥ " else "♡ ") + stringResource(R.string.favorite),
+                primary = false,
+                onClick = onFavorite,
+            )
+        }
+    }
+}
+
 /** Épisodes d'un podcast, lus à l'ouverture depuis son flux RSS. */
 @Composable
 fun PodcastScreen(show: XItem) {
@@ -288,27 +314,34 @@ fun PodcastScreen(show: XItem) {
     val byData = progress.associateBy { it.dataKey }
     val favorite by Library.favoriteKeys.collectAsState()
     val first = remember { FocusRequester() }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     Column(Modifier.fillMaxSize().background(XColors.Background).statusBarsPadding()) {
         Box(Modifier.weight(1f)) {
             LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Cover(feed?.image ?: show.poster, 160)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(feed?.title ?: show.name, color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            (feed?.author ?: show.subtitle)?.let { Text(it, color = XColors.TextDim, fontSize = 14.sp) }
-                            feed?.description?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                feed?.let { f ->
-                                    if (f.episodes.isNotEmpty()) XButton(stringResource(R.string.listen), modifier = Modifier.focusRequester(first)) {
-                                        Audio.podcast(context, show, f.episodes, 0)
-                                        Nav.open(Screen.NowPlaying)
-                                    }
-                                }
-                                XButton(if (Library.keyOf(show) in favorite) "♥ " + stringResource(R.string.favorite) else "♡ " + stringResource(R.string.favorite), primary = false) {
-                                    Library.toggleFavorite(show, "podcasts")
-                                }
-                            }
+                    if (wide) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                            Cover(feed?.image ?: show.poster, 160)
+                            PodcastInfo(
+                                feed, show, Library.keyOf(show) in favorite, first,
+                                onListen = { f -> Audio.podcast(context, show, f.episodes, 0); Nav.open(Screen.NowPlaying) },
+                                onFavorite = { Library.toggleFavorite(show, "podcasts") },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        Column(
+                            Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Cover(feed?.image ?: show.poster, 160)
+                            PodcastInfo(
+                                feed, show, Library.keyOf(show) in favorite, first,
+                                onListen = { f -> Audio.podcast(context, show, f.episodes, 0); Nav.open(Screen.NowPlaying) },
+                                onFavorite = { Library.toggleFavorite(show, "podcasts") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
