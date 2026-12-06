@@ -280,16 +280,14 @@ private fun TopBar(modifier: Modifier) {
 private val PHONE_TABS = listOf(XUniverse.HOME, XUniverse.FILMS, XUniverse.SERIES, XUniverse.LIVE, XUniverse.SPORTS)
 
 /**
- * En-tête téléphone (section 8) : logo, recherche et profil ; dessous, les univers en onglets
- * texte qui défilent, les univers secondaires derrière « Plus… ».
+ * En-tête téléphone : logo puis navigation des univers. Recherche, téléchargements et profil
+ * sont regroupés dans la barre basse pour éviter de répéter les mêmes destinations.
  */
 @Composable
 private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Logo(Modifier.weight(1f), height = 28) // section 23.1 : 28 dp sur téléphone
-            if (!Profiles.kidsMode) IconAction(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
-            IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Logo(height = 28) // section 23.1 : 28 dp sur téléphone
         }
         if (Profiles.kidsMode) return@Column
         val current = Nav.universe.takeIf { Nav.page == Page.UNIVERSE }
