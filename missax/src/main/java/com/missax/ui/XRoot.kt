@@ -227,29 +227,50 @@ else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)
  * En-tête TV / tablette (consigne « pastilles », section 1) : logo, univers en onglets texte
  * (l'actif souligné), filet vertical, puis les utilitaires en icônes seules.
  */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi)
 @Composable
 private fun TopBar(modifier: Modifier) {
-    // En entrant dans la barre, le focus revient sur l'univers (ou la page) affiché.
+    // Barre d'outils et navigation des univers séparées pour une hiérarchie plus lisible.
     val selected = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(modifier.fillMaxWidth().height(64.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(Modifier.padding(end = 20.dp), height = 36) // section 23.1 : 36 dp sur TV, jamais focalisable
-        Row(Modifier.weight(1f).focusRestorer(selected), verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items(if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList(), key = { it.id }) { u ->
-                    val on = Nav.page == Page.UNIVERSE && Nav.universe == u
-                    TextTab(stringResource(u.shortTitle), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
+    Column(
+        modifier.fillMaxWidth()
+            .background(XColors.Background)
+            .padding(start = 32.dp, end = 28.dp, top = 10.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+            Logo(Modifier.weight(1f), height = 34)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                utilities().forEach { page ->
+                    val active = Nav.page == page
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconAction(pageIconRes(page), stringResource(pageTitle(page)), active) { Nav.go(page) }
+                        Text(
+                            stringResource(pageTitle(page)),
+                            color = if (active) XColors.Accent else XColors.TextDim,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
-            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(24.dp).background(XColors.Divider))
-            utilities().forEach { p ->
-                val on = Nav.page == p
-                IconAction(pageIconRes(p), stringResource(pageTitle(p)), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(p) }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
+        Row(Modifier.fillMaxWidth().focusRestorer(selected), verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items(if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList(), key = { it.id }) { universe ->
+                    val active = Nav.page == Page.UNIVERSE && Nav.universe == universe
+                    TextTab(
+                        stringResource(universe.shortTitle), active,
+                        if (active) Modifier.focusRequester(selected) else Modifier,
+                        fontSize = 16,
+                    ) { Nav.go(universe) }
+                }
             }
         }
     }
