@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,7 +79,8 @@ private fun ChoiceDialog(title: String, options: List<Option>, selected: String,
 
 @Composable
 private fun Section(title: String) =
-    Text(title, color = XColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+    Text(title, color = XColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 22.dp, bottom = 5.dp))
 
 /** Ligne de réglage : titre, valeur ou description, ouvre un choix. */
 @Composable
@@ -121,14 +123,16 @@ fun SettingsPage() {
     val upToDate = stringResource(R.string.update_none)
     val dlItems by Downloads.items.collectAsState()
     val snap by Licence.snapshot
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val sidePadding = if (viewport >= 1200) 40.dp else if (viewport >= 600) 32.dp else 20.dp
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.fillMaxWidth().widthIn(max = 960.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+            contentPadding = PaddingValues(horizontal = sidePadding, vertical = if (viewport >= 600) 30.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-        item { Text(stringResource(R.string.nav_settings), color = XColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { Column(Modifier.padding(bottom = 4.dp)) { Text(stringResource(R.string.nav_settings), color = XColors.Text, fontSize = if (viewport >= 600) 30.sp else 25.sp, fontWeight = FontWeight.Bold); Text("Personnalisez votre expérience Missa X TV", color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp)) } }
 
         // Général
         item { Section(stringResource(R.string.set_general)) }
