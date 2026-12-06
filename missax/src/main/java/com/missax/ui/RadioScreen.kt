@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -96,12 +97,20 @@ fun RadioScreen() {
     }
     val fav: (XItem) -> Unit = { Library.toggleFavorite(it, "radio") }
 
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val minTileWidth = when {
+        viewport >= 1200 -> 208.dp
+        viewport >= 600 -> 168.dp
+        else -> 132.dp
+    }
+    val side = if (viewport >= 600) 32.dp else 20.dp
+    val gap = if (viewport >= 600) 18.dp else 12.dp
     LazyVerticalGrid(
-        GridCells.Adaptive(132.dp),
+        GridCells.Adaptive(minTileWidth),
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp, top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp, top = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         full {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
