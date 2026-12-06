@@ -374,35 +374,58 @@ private fun YouTubeDetail(item: XItem) {
         item.poster?.let {
             Backdrop(it, wide)
         }
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-            Row {
-                AsyncImage(
-                    item.poster, item.name, contentScale = ContentScale.Crop,
-                    modifier = Modifier.width(if (wide) 360.dp else 160.dp).aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(10.dp)).background(XColors.Surface),
-                )
-                Spacer(Modifier.width(24.dp))
-                Column {
-                    Text(item.name, color = XColors.Text, fontSize = if (wide) 26.sp else 20.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(
-                        item.subtitle,
-                        item.minutes?.let { stringResource(R.string.minutes, it) },
-                        if (item.live) stringResource(R.string.badge_live) else null,
-                        "YouTube",
-                    ).joinToString("   ")
-                    Text(meta, color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
-                    val playFocus = remember { FocusRequester() }
-                    LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        XButton(
-                            "▶  " + stringResource(if (item.live) R.string.watch_live else R.string.watch),
-                            modifier = Modifier.focusRequester(playFocus),
-                        ) { Play.youtube(context, item) }
-                        XButton(stringResource(R.string.search_elsewhere), primary = false) { Nav.search(item.name) }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(if (wide) 32.dp else 20.dp)) {
+            val playFocus = remember { FocusRequester() }
+            LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
+            if (wide) {
+                Row {
+                    AsyncImage(
+                        item.poster, item.name, contentScale = ContentScale.Crop,
+                        modifier = Modifier.width(360.dp).aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp)).background(XColors.Surface),
+                    )
+                    Spacer(Modifier.width(28.dp))
+                    Column(Modifier.weight(1f)) {
+                        YouTubeDetailInfo(item, playFocus)
                     }
                 }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AsyncImage(
+                        item.poster, item.name, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp)).background(XColors.Surface),
+                    )
+                    YouTubeDetailInfo(item, playFocus)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun YouTubeDetailInfo(item: XItem, playFocus: FocusRequester) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(item.name, color = XColors.Text, fontSize = if (wide) 28.sp else 22.sp,
+            fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        val meta = listOfNotNull(
+            item.subtitle,
+            item.minutes?.let { stringResource(R.string.minutes, it) },
+            if (item.live) stringResource(R.string.badge_live) else null,
+            "YouTube",
+        ).joinToString("   ")
+        Text(meta, color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            XButton(
+                "▶  " + stringResource(if (item.live) R.string.watch_live else R.string.watch),
+                modifier = Modifier.focusRequester(playFocus),
+            ) { Play.youtube(context, item) }
+            XButton(stringResource(R.string.search_elsewhere), primary = false) { Nav.search(item.name) }
         }
     }
 }
