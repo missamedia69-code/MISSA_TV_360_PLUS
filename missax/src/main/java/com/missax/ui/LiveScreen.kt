@@ -314,8 +314,15 @@ fun LiveScreen() {
     }
 
     if (wide) {
-        Row(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            list(Modifier.width(340.dp).fillMaxSize())
+        val screenWidth = LocalConfiguration.current.screenWidthDp
+        val listWidth = when {
+            tv || screenWidth >= 1200 -> 420.dp
+            screenWidth >= 900 -> 360.dp
+            else -> 300.dp
+        }
+        val side = if (screenWidth >= 900) 32.dp else 20.dp
+        Row(Modifier.fillMaxSize().padding(start = side, end = side, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            list(Modifier.width(listWidth).fillMaxSize())
             PreviewPane(shown, shown?.url in favorites, byUrl[last], Modifier.weight(1f), onFull = full, onResume = full)
         }
     } else {
