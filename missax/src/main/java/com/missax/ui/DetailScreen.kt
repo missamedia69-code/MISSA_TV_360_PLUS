@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -212,8 +213,8 @@ private fun DetailContent(
                         )
                         Spacer(Modifier.width(28.dp))
                     }
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(data.name, color = XColors.Text, fontSize = if (wide) 30.sp else 24.sp, fontWeight = FontWeight.Bold)
+                    Column(if (wide) Modifier.weight(1f) else Modifier.fillMaxWidth()) {
+                        Text(data.name, color = XColors.Text, fontSize = if (wide) 32.sp else 25.sp, fontWeight = FontWeight.Bold)
                         val status = (data as? TvSeriesLoadResponse)?.showStatus ?: (data as? AnimeLoadResponse)?.showStatus
                         val meta = listOfNotNull(
                             data.year?.toString(),
@@ -231,10 +232,14 @@ private fun DetailContent(
                             Text(it, color = XColors.Text, fontSize = 15.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.height(16.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // Les actions passent sur plusieurs lignes sur téléphone au lieu de
+                        // se faire couper sur le bord de l'écran.
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             val first = playable.firstOrNull()
-                            if (first != null) item {
-                                // La télécommande arrive directement sur « Regarder » / « Reprendre ».
+                            if (first != null) {
                                 val playFocus = remember { FocusRequester() }
                                 LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
                                 if (resume != null) {
@@ -250,22 +255,21 @@ private fun DetailContent(
                                     XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.focusRequester(playFocus)) { play(first) }
                                 }
                             }
-                            if (resume != null && first != null) item {
+                            if (resume != null && playable.isNotEmpty()) {
+                                val first = playable.firstOrNull { it.data == resume.dataUrl } ?: playable.first()
                                 ActionLink(stringResource(R.string.from_start), icon = "↺") {
-                                    play(playable.firstOrNull { it.data == resume.dataUrl } ?: first, fromStart = true)
+                                    play(first, fromStart = true)
                                 }
                             }
-                            item {
-                                ActionLink(stringResource(R.string.favorite), icon = if (favorite) "♥" else "♡") {
-                                    Library.toggleFavorite(item, Play.universe)
-                                }
+                            ActionLink(stringResource(R.string.favorite), icon = if (favorite) "♥" else "♡") {
+                                Library.toggleFavorite(item, Play.universe)
                             }
-                            if (sourceCount > 1) item {
+                            if (sourceCount > 1) {
                                 SelectLink(stringResource(R.string.filter_source), item.apiName, onClick = onChooseSource)
                             }
-                            item { ActionLink(stringResource(R.string.trailer), icon = "▷") { trailer() } }
-                            item { ActionLink(stringResource(R.string.share), icon = "↗", dim = true) { share() } }
-                            item { ActionLink(stringResource(R.string.search_elsewhere), icon = "⌕", dim = true) { Nav.search(data.name) } }
+                            ActionLink(stringResource(R.string.trailer), icon = "▷") { trailer() }
+                            ActionLink(stringResource(R.string.share), icon = "↗", dim = true) { share() }
+                            ActionLink(stringResource(R.string.search_elsewhere), icon = "⌕", dim = true) { Nav.search(data.name) }
                         }
                     }
                 }
