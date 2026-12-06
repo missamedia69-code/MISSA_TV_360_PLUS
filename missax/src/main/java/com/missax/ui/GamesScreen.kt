@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -119,6 +121,7 @@ private fun GameCard(game: Games.Game, installed: Boolean, modifier: Modifier, o
 @Composable
 private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () -> Unit) {
     val context = LocalContext.current
+    val compact = LocalConfiguration.current.screenWidthDp < 600
     val scope = rememberCoroutineScope()
     var installed by remember { mutableStateOf(Games.isGameInstalled(context, catalogue, game)) }
     var progress by remember { mutableStateOf<Games.Progress?>(null) }
@@ -134,19 +137,22 @@ private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () 
 
     TvDialog(onDismissRequest = { job?.cancel(); onClose() }) {
         Row(
-            Modifier.fillMaxWidth().heightIn(max = 560.dp)
-                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.fillMaxWidth().heightIn(max = if (compact) 620.dp else 560.dp)
+                .background(XColors.Surface, RoundedCornerShape(18.dp))
+                .padding(if (compact) 14.dp else 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp),
         ) {
-            Box(Modifier.width(150.dp).aspectRatio(3f / 4f).clip(RoundedCornerShape(10.dp)).background(XColors.SurfaceHigh)) {
+            Box(Modifier.width(if (compact) 96.dp else 150.dp).aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(10.dp)).background(XColors.SurfaceHigh)) {
                 game.coverUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(game.title, color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(game.title, color = XColors.Text, fontSize = if (compact) 17.sp else 21.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOf(game.genre, game.author, game.players.takeIf { it.isNotBlank() }?.let { "$it j." } ?: "", "Neo Geo")
                         .filter { it.isNotBlank() }.joinToString(" · "),
-                    color = XColors.TextDim, fontSize = 13.sp,
+                    color = XColors.TextDim, fontSize = if (compact) 11.sp else 13.sp,
                 )
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     Text(game.description, color = XColors.Text, fontSize = 14.sp)
@@ -163,7 +169,10 @@ private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () 
                         ProgressLine(p.percent / 100f)
                         XButton(stringResource(R.string.games_cancel), primary = false) { job?.cancel(); job = null; progress = null }
                     }
-                    else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    else -> FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         val label = if (installed) stringResource(R.string.games_play)
                         else stringResource(R.string.games_download, Formatter.formatShortFileSize(context, plan.bytes(game)))
                         val focus = remember { FocusRequester() }
