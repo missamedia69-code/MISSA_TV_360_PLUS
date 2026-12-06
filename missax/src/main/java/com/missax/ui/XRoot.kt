@@ -335,8 +335,11 @@ private fun pageIconRes(p: Page) = when (p) {
 @Composable
 private fun BottomBar(modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().background(XColors.Surface).padding(vertical = 4.dp),
+        modifier.fillMaxWidth()
+            .background(XColors.Surface)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (Profiles.kidsMode) {
             BottomItem(XUniverse.KIDS.icon, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
@@ -346,20 +349,30 @@ private fun BottomBar(modifier: Modifier) {
         BottomItem(XUniverse.HOME.icon, stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) { Nav.go(XUniverse.HOME) }
         BottomItem(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
         BottomItem(R.drawable.ic_download, stringResource(R.string.nav_downloads), Nav.page == Page.DOWNLOADS) { Nav.go(Page.DOWNLOADS) }
-        BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) {
-            Nav.go(Page.PROFILE)
-        }
+        BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) { Nav.go(Page.PROFILE) }
     }
 }
 
 @Composable
 private fun BottomItem(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.width(76.dp).focusCard(RoundedCornerShape(12.dp), onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        Box(
+            Modifier.width(22.dp).height(3.dp)
+                .background(if (selected) XColors.Accent else Color.Transparent, RoundedCornerShape(3.dp)),
+        )
         XIcon(icon, if (selected) XColors.Accent else XColors.TextDim, size = 22)
-        Text(label, fontSize = 11.sp, color = if (selected) XColors.Accent else XColors.TextDim, maxLines = 1)
+        Text(
+            label,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) XColors.Text else XColors.TextDim,
+            maxLines = 1,
+        )
     }
 }
 
