@@ -1,4 +1,5 @@
 name: MISSA X TV — APK de test
+# Build de validation UI/UX après chaque lot de modifications
 
 on:
   push:
