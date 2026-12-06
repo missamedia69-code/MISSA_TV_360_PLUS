@@ -21,7 +21,7 @@ import com.missax.core.Prefs
  * [on] est la couleur du texte posé sur l'accent.
  */
 enum class AccentColor(val key: String, val label: Int, val color: Color, val on: Color) {
-    YELLOW("yellow", R.string.accent_yellow, Color(0xFFFACC15), Color(0xFF0B0F17)),
+    YELLOW("yellow", R.string.accent_yellow, Color(0xFFFACC15), Color(0xFF080C14)),
     RED("red", R.string.accent_red, Color(0xFFEF4444), Color.White),
     GREEN("green", R.string.accent_green, Color(0xFF22C55E), Color(0xFF0B0F17)),
     BLUE("blue", R.string.accent_blue, Color(0xFF3B82F6), Color.White),
@@ -72,13 +72,13 @@ object XColors {
     val Positive: Color get() = if (AccentColor.current == AccentColor.GREEN) Color(0xFF2DD4BF) else Color(0xFF22C55E)
 
     val Background get() = if (Prefs.amoled) Color.Black else Color(0xFF0B0F17)
-    val Surface get() = if (Prefs.amoled) Color(0xFF0B0F17) else Color(0xFF111827)
-    val SurfaceHigh get() = if (Prefs.amoled) Color(0xFF161B26) else Color(0xFF1F2937)
+    val Surface get() = if (Prefs.amoled) Color(0xFF0B0F17) else Color(0xFF111A27)
+    val SurfaceHigh get() = if (Prefs.amoled) Color(0xFF161B26) else Color(0xFF1B2738)
     val Text = Color(0xFFF8FAFC)
     val TextDim = Color(0xFF94A3B8)
     val Shimmer = Color(0xFF1F2937)
     /** Filets (séparateur des utilitaires, lignes de liste). */
-    val Divider = Color(0x24FFFFFF)
+    val Divider = Color(0x1FFFFFFF)
 }
 
 val GoogleSans = FontFamily(
