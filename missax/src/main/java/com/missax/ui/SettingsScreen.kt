@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -89,7 +90,14 @@ private fun SettingRow(title: String, value: String? = null, onClick: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, color = XColors.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        value?.let { Text(it, color = XColors.TextDim, fontSize = 14.sp, maxLines = 1) }
+        value?.let {
+            Text(
+                it, color = XColors.TextDim, fontSize = 14.sp, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(0.7f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
+        }
         Text("  ›", color = XColors.TextDim, fontSize = 18.sp)
     }
 }
@@ -114,7 +122,12 @@ fun SettingsPage() {
     val dlItems by Downloads.items.collectAsState()
     val snap by Licence.snapshot
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            Modifier.fillMaxWidth().widthIn(max = 960.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
         item { Text(stringResource(R.string.nav_settings), color = XColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
 
         // Général
@@ -192,6 +205,7 @@ fun SettingsPage() {
         }
         item { SettingRow(stringResource(R.string.set_legal)) { open = Open.LEGAL } }
         item { SettingRow(stringResource(R.string.set_licenses)) { open = Open.LICENSES } }
+        }
     }
 
     val close: () -> Unit = { open = null; tick++ }
