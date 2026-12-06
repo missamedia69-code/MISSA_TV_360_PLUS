@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -320,9 +321,11 @@ fun Onboarding(onDone: () -> Unit) {
     val next = remember { FocusRequester() }
     LaunchedEffect(step) { runCatching { next.requestFocus() } }
     BackHandler(enabled = step > 0) { step-- }
+    val compact = LocalConfiguration.current.screenWidthDp < 600
     Column(
-        Modifier.fillMaxSize().background(XColors.Background).padding(horizontal = 48.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        Modifier.fillMaxSize().background(XColors.Background)
+            .padding(horizontal = if (compact) 20.dp else 48.dp, vertical = if (compact) 20.dp else 32.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 20.dp, Alignment.CenterVertically),
     ) {
         Logo(height = 56)
         Text(stringResource(listOf(R.string.onb_title_1, R.string.onb_title_2, R.string.onb_title_3)[step]),
@@ -342,7 +345,7 @@ fun Onboarding(onDone: () -> Unit) {
             }
             1 -> {
                 Text(stringResource(R.string.onb_text_2), color = XColors.TextDim, fontSize = 16.sp)
-                Box(Modifier.width(520.dp)) { Toggle(stringResource(R.string.settings_data_saver), saver) { saver = it; Prefs.dataSaver = it } }
+                Box(Modifier.fillMaxWidth().widthIn(max = 520.dp)) { Toggle(stringResource(R.string.settings_data_saver), saver) { saver = it; Prefs.dataSaver = it } }
                 Text(stringResource(R.string.onb_saver_hint), color = XColors.TextDim, fontSize = 13.sp)
             }
             else -> Text(stringResource(R.string.onb_text_3), color = XColors.TextDim, fontSize = 16.sp)
