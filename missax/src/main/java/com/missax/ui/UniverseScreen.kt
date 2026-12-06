@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -461,16 +462,24 @@ private fun promoAction(context: android.content.Context, p: com.missax.core.acc
 /** Les 11 cartes « Explorer les univers » de l'Accueil. */
 @Composable
 private fun ExploreUniverses() {
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val cardWidth = when {
+        viewport >= 1200 -> 220.dp
+        viewport >= 600 -> 184.dp
+        else -> 150.dp
+    }
+    val side = if (viewport >= 600) 32.dp else 20.dp
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(
-            stringResource(R.string.explore_universes), color = XColors.Text, fontSize = 19.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
+            stringResource(R.string.explore_universes), color = XColors.Text,
+            fontSize = if (viewport >= 600) 21.sp else 18.sp,
+            fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = side, bottom = 6.dp),
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = side, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (viewport >= 600) 16.dp else 12.dp),
         ) {
-            items(XUniverse.content, key = { it.id }) { u -> UniverseCard(u, Modifier.width(150.dp)) { Nav.go(u) } }
+            items(XUniverse.content, key = { it.id }) { u -> UniverseCard(u, Modifier.width(cardWidth)) { Nav.go(u) } }
         }
     }
 }
