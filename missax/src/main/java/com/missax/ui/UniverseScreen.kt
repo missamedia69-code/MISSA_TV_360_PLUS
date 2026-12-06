@@ -278,7 +278,7 @@ private fun featuredOf(rows: List<URow>, accept: (Tile) -> Boolean): List<Tile> 
 }
 
 /** Hauteur des héros et bannières, partout (consigne « pastilles », section 7) : 240 dp, 230 dp sur téléphone. */
-fun heroHeight(wide: Boolean) = if (wide) 240.dp else 230.dp
+fun heroHeight(wide: Boolean) = if (wide) 340.dp else 286.dp
 
 @Composable
 private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos.Promo>, u: XUniverse, wide: Boolean) {
@@ -342,13 +342,13 @@ private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.35f).background(
             Brush.verticalGradient(listOf(Color.Transparent, XColors.Background.copy(alpha = 0.85f)))))
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 14.dp, end = 24.dp)
+            Modifier.align(Alignment.BottomStart).padding(start = if (wide) 48.dp else 22.dp, bottom = 22.dp, end = 24.dp)
                 .fillMaxWidth(if (wide) 0.55f else 1f),
         ) {
             Text(stringResource(R.string.featured).uppercase(), color = XColors.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.5.sp)
             Text(
-                d?.name ?: tile.item.name, color = XColors.Text, fontSize = if (wide) 26.sp else 22.sp, lineHeight = if (wide) 30.sp else 26.sp,
+                d?.name ?: tile.item.name, color = XColors.Text, fontSize = if (wide) 34.sp else 27.sp, lineHeight = if (wide) 39.sp else 32.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             val meta = listOfNotNull(
