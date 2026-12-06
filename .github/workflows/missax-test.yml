@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: missax-test-${{ github.ref }}
@@ -45,10 +45,24 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :missax:assembleDebug --stacktrace
 
-      - name: Publier l’APK comme artefact téléchargeable
-        uses: actions/upload-artifact@v4
-        with:
-          name: MISSA-X-TV-test-debug
-          path: missax/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publier l’APK de test dans une préversion GitHub
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find missax/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
+          if [[ -z "$APK" ]]; then
+            echo "::error::APK de test introuvable après la compilation."
+            exit 1
+          fi
+          sha256sum "$APK" > "$APK.sha256"
+          TAG="missax-test-$GITHUB_RUN_NUMBER"
+          TITLE="Missa X TV — build de test #$GITHUB_RUN_NUMBER"
+          NOTES="APK de test signé avec la clé debug. Paquet : com.missax.tv.debug.\n\nCommit : $GITHUB_SHA\nBranche : $GITHUB_REF_NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" \
+              --prerelease --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          echo "APK publié : $TAG"
