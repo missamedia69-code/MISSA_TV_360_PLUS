@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,8 +125,22 @@ fun PosterCard(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    // 12 % plus petites qu'avant (consigne « pastilles »), ratio conservé.
-    val w = width ?: if (horizontal) POSTER_WIDE else POSTER
+    // Les affiches s'adaptent à la densité de chaque écran : compactes sur téléphone,
+    // plus généreuses sur tablette et Android TV sans modifier les données des contenus.
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val posterWidth = when {
+        viewport >= 1200 -> 184.dp
+        viewport >= 800 -> 160.dp
+        viewport >= 600 -> 144.dp
+        else -> 116.dp
+    }
+    val wideWidth = when {
+        viewport >= 1200 -> 300.dp
+        viewport >= 800 -> 260.dp
+        viewport >= 600 -> 224.dp
+        else -> 184.dp
+    }
+    val w = width ?: if (horizontal) wideWidth else posterWidth
     Column(Modifier.width(w)) {
         Box(
             Modifier
@@ -155,8 +170,9 @@ fun PosterCard(
             if (progress > 0f) ProgressLine(progress, Modifier.align(Alignment.BottomStart))
         }
         Text(
-            item.name, color = XColors.Text, fontSize = 13.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+            item.name, color = XColors.Text, fontSize = if (viewport >= 600) 14.sp else 13.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp, start = 2.dp),
         )
         val duration = item.minutes?.takeIf { !item.live }?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" }
         (item.subtitle ?: duration)?.let {
@@ -179,16 +195,18 @@ fun RowSection(
     onSeeAll: (() -> Unit)?,
     onTile: (Tile) -> Unit,
 ) {
-    Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val side = if (viewport >= 600) 32.dp else 20.dp
+    Column(Modifier.padding(top = 14.dp, bottom = 5.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = XColors.Text, fontSize = if (viewport >= 600) 21.sp else 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (onSeeAll != null) {
                 ActionLink(stringResource(R.string.see_all) + "  ›", onClick = onSeeAll)
             }
         }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = side, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (viewport >= 600) 20.dp else 13.dp),
         ) {
             items(tiles, key = { it.key }) { tile -> TileCard(tile, horizontal) { onTile(tile) } }
         }
@@ -215,8 +233,8 @@ fun ItemRow(title: String, items: List<XItem>, onItem: (XItem) -> Unit) {
 }
 
 /** Largeur des affiches (2:3) et des vignettes (16:9). */
-val POSTER = 112.dp
-val POSTER_WIDE = 194.dp
+val POSTER = 116.dp
+val POSTER_WIDE = 184.dp
 
 /**
  * Onglet texte (consigne « pastilles ») : texte seul ; l'onglet actif est souligné de 2 dp
@@ -292,12 +310,12 @@ fun RadioDot(selected: Boolean) {
 @Composable
 fun ActionLink(text: String, modifier: Modifier = Modifier, icon: String? = null, dim: Boolean = false, onClick: () -> Unit) {
     Row(
-        modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         icon?.let { Text(it, color = XColors.TextDim, fontSize = 15.sp) }
-        Text(text, color = if (dim) XColors.TextDim else XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, color = if (dim) XColors.TextDim else XColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
