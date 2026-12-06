@@ -5,7 +5,7 @@
     <string name="lic_title_expired">Votre abonnement est terminé</string>
     <string name="lic_title_offline">Connexion nécessaire</string>
     <string name="lic_title_banned">Accès bloqué</string>
-    <string name="lic_trial_over">Votre essai gratuit de 24 h est terminé. Abonnez-vous pour continuer à utiliser MISSA X TV.</string>
+    <string name="lic_trial_over">Votre essai gratuit de 12 h est terminé. Abonnez-vous pour continuer à utiliser MISSA X TV.</string>
     <string name="lic_expired">Votre abonnement a expiré. Renouvelez-le pour continuer à utiliser MISSA X TV.</string>
     <string name="lic_offline">Connectez-vous à Internet pour que l’application vérifie votre accès.</string>
     <string name="lic_banned">Vous avez été bloqué parce que vous n’avez pas d’accès valide. Contactez l’assistance si vous pensez qu’il s’agit d’une erreur.</string>
@@ -167,4 +167,8 @@
     <string name="dl_free">%1$s libres</string>
     <string name="dl_no_space">Espace insuffisant : téléchargement mis en attente. Libérez de la place ou choisissez la carte SD dans Paramètres.</string>
     <string name="dl_no_space_state">Espace insuffisant</string>
+    <string name="lic_step_scan">Scannez ce QR code avec votre téléphone pour payer %1$s (%2$s).</string>
+    <string name="lic_link_pill">Second appareil</string>
+    <string name="lic_link_pill_sub">d’un abonné</string>
+    <string name="lic_step_open">Ou ouvrez %1$s et entrez le code.</string>
 </resources>

@@ -4,7 +4,7 @@
     <string name="lic_title_expired">Your subscription has ended</string>
     <string name="lic_title_offline">Connection required</string>
     <string name="lic_title_banned">Access blocked</string>
-    <string name="lic_trial_over">Your 24-hour free trial is over. Subscribe to keep using MISSA X TV.</string>
+    <string name="lic_trial_over">Your 12-hour free trial is over. Subscribe to keep using MISSA X TV.</string>
     <string name="lic_expired">Your subscription has expired. Renew it to keep using MISSA X TV.</string>
     <string name="lic_offline">Connect to the Internet so the app can check your access.</string>
     <string name="lic_banned">You have been blocked because you do not have valid access. Contact support if you think this is a mistake.</string>
@@ -159,4 +159,8 @@
     <string name="dl_free">%1$s free</string>
     <string name="dl_no_space">Not enough space: download on hold. Free up space or choose the SD card in Settings.</string>
     <string name="dl_no_space_state">Not enough space</string>
+    <string name="lic_step_scan">Scan this QR code with your phone to pay for %1$s (%2$s).</string>
+    <string name="lic_link_pill">Second device</string>
+    <string name="lic_link_pill_sub">of a subscriber</string>
+    <string name="lic_step_open">Or open %1$s and enter the code.</string>
 </resources>

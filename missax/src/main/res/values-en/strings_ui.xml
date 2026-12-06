@@ -195,11 +195,11 @@
     <string name="pin_parental_set">Parental code</string>
     <string name="onb_title_1">Welcome to MISSA X TV</string>
     <string name="onb_title_2">Region, audio and data saver</string>
-    <string name="onb_title_3">24-hour free trial, then subscription</string>
+    <string name="onb_title_3">12-hour free trial, then subscription</string>
     <string name="onb_text_1">Movies, series, documentaries, live TV, sports, music, podcasts, radio, games: 11 universes, one remote.</string>
     <string name="onb_text_2">MISSA X TV adapts to your connection. Data saver lowers picture quality and only updates the TV guide on Wi-Fi.</string>
     <string name="onb_saver_hint">You can change this at any time in Settings.</string>
-    <string name="onb_text_3">Enjoy all of MISSA X TV free for 24 hours. After that, a subscription paid with SebPay unlocks the app on this device.</string>
+    <string name="onb_text_3">Enjoy all of MISSA X TV free for 12 hours. After that, a subscription paid with SebPay unlocks the app on this device.</string>
     <string name="back">Back</string>
     <string name="onb_continue">Continue</string>
     <string name="onb_start">Get started</string>

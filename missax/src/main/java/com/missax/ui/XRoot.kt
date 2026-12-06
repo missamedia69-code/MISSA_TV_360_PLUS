@@ -89,7 +89,9 @@ fun XRoot() {
             Nav.pinRequest?.let { PinRequestDialog(it) }
             return@XTheme
         }
-        Box(Modifier.fillMaxSize().background(XColors.Background)) {
+        // Bloqué : l'accueil n'est pas composé du tout (rien de focalisable derrière l'écran de blocage).
+        val blocked = com.missax.core.account.Licence.verdict.value.blocked
+        if (!blocked) Box(Modifier.fillMaxSize().background(XColors.Background)) {
             when (val screen = Nav.current) {
                 Screen.Main -> MainScreen()
                 is Screen.Detail -> DetailScreen(screen.item, screen.sources)
@@ -100,8 +102,8 @@ fun XRoot() {
                 Screen.Extensions -> ExtensionsScreen()
             }
         }
-        Nav.pinRequest?.let { PinRequestDialog(it) }
-        if (Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
+        if (!blocked) Nav.pinRequest?.let { PinRequestDialog(it) }
+        if (!blocked && Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
         // Licence, annonces, mises à jour (écran de blocage par-dessus tout).
         LicenceGate()
         LaunchedEffect(Nav.current, Nav.page, Nav.universe) {

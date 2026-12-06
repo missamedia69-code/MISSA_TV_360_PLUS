@@ -16,7 +16,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * Essai de 24 h et abonnement SebPay : même serveur et même logique que MISSA TV 360 PLUS
+ * Essai de 12 h (durée fixée par le serveur : trialEndsAt) et abonnement SebPay : même serveur et même logique que MISSA TV 360 PLUS
  * (ui/activation/MissaLicence.kt). Le serveur décide ; l'appli garde sa dernière réponse pour
  * fonctionner 3 jours hors connexion. Tant que le serveur n'a jamais répondu « enforced »,
  * rien n'est bloqué.

@@ -195,11 +195,11 @@
     <string name="pin_parental_set">Code parental</string>
     <string name="onb_title_1">Bienvenue sur MISSA X TV</string>
     <string name="onb_title_2">Région, audio et économie de données</string>
-    <string name="onb_title_3">Essai gratuit 24 h, puis abonnement</string>
+    <string name="onb_title_3">Essai gratuit 12 h, puis abonnement</string>
     <string name="onb_text_1">Films, séries, documentaires, TV en direct, sports, musique, podcasts, radio, jeux : 11 univers, une seule télécommande.</string>
     <string name="onb_text_2">MISSA X TV s\'adapte à votre connexion. L\'Économie de données réduit la qualité des images et met à jour le guide des programmes seulement en Wi-Fi.</string>
     <string name="onb_saver_hint">Vous pourrez changer ce réglage à tout moment dans les Paramètres.</string>
-    <string name="onb_text_3">Profitez de tout MISSA X TV gratuitement pendant 24 heures. Ensuite, un abonnement payé avec SebPay débloque l\'appli sur cet appareil.</string>
+    <string name="onb_text_3">Profitez de tout MISSA X TV gratuitement pendant 12 heures. Ensuite, un abonnement payé avec SebPay débloque l\'appli sur cet appareil.</string>
     <string name="back">Retour</string>
     <string name="onb_continue">Continuer</string>
     <string name="onb_start">Commencer</string>

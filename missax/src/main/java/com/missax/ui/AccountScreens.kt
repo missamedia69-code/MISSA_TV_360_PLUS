@@ -13,6 +13,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -298,19 +303,32 @@ fun PlansPanel(onStatus: (String) -> Unit) {
     }
 }
 
-/** « Votre essai est terminé » : tout l'écran, Retour ferme l'appli (pas de contournement). */
+/**
+ * « Votre essai est terminé » (maquette du propriétaire) : tout l'écran, centré — logo, titre
+ * (dernier mot en couleur d'accent), formules côte à côte, QR code et 3 étapes, code de
+ * l'appareil, puis « J'ai payé, vérifier », Aide, Quitter. Retour ferme l'appli.
+ */
 @Composable
 private fun BlockScreen(verdict: Licence.Verdict) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val tv = remember { isTv(context) }
     val scope = rememberCoroutineScope()
     val snap by Licence.snapshot
     var status by remember { mutableStateOf<String?>(null) }
-    var link by remember { mutableStateOf(false) }
+    var linkMode by remember { mutableStateOf(false) }
+    var linkCode by remember { mutableStateOf("") }
+    var linkError by remember { mutableStateOf<String?>(null) }
     var help by remember { mutableStateOf(false) }
     val checking = stringResource(R.string.lic_checking)
     val notYet = stringResource(R.string.lic_not_yet)
     val noNet = stringResource(R.string.lic_no_network)
+    val opening = stringResource(R.string.lic_opening)
+    val waiting = stringResource(R.string.lic_waiting)
+    val linkTexts = listOf(R.string.lic_link_bad, R.string.lic_link_nosub, R.string.lic_link_full, R.string.lic_link_locked, R.string.lic_link_retired).map { stringResource(it) }
+    val plans = remember { Licence.plans(context) }
+    var selected by remember { mutableStateOf(plans.firstOrNull { it.id == "m1" } ?: plans.firstOrNull()) }
+    val pay = verdict == Licence.Verdict.BLOCKED_PAY
     BackHandler { activity?.finishAffinity() }
     // Vérifie toutes les 5 s : l'écran disparaît tout seul dès que le paiement est confirmé.
     LaunchedEffect(Unit) {
@@ -319,93 +337,219 @@ private fun BlockScreen(verdict: Licence.Verdict) {
             Licence.refresh(context)
         }
     }
-    Box(Modifier.fillMaxSize().background(XColors.Background), contentAlignment = Alignment.Center) {
+    val title = stringResource(
+        when (verdict) {
+            Licence.Verdict.BANNED -> R.string.lic_title_banned
+            Licence.Verdict.RETIRED -> R.string.lic_title_retired
+            Licence.Verdict.BLOCKED_OFFLINE -> R.string.lic_title_offline
+            else -> if ((snap?.expiresAt ?: 0L) == 0L) R.string.lic_title_trial else R.string.lic_title_expired
+        }
+    )
+    // Fond bleu nuit, bandes bleues en diagonale aux coins (comme la maquette).
+    val bg = androidx.compose.ui.graphics.Brush.linearGradient(
+        0f to Color(0xFF12307A), 0.28f to Color(0xFF070C1C), 0.72f to Color(0xFF070C1C), 1f to Color(0xFF12307A),
+    )
+    Box(Modifier.fillMaxSize().background(XColors.Background).background(bg), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.widthIn(max = 820.dp).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Logo et titre sur une ligne : la page tient en hauteur sur une TV 720p.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-            FullLogo(Modifier.padding(end = 20.dp), height = 44)
+            FullLogo(height = 52)
             Text(
-                stringResource(
-                    when (verdict) {
-                        Licence.Verdict.BANNED -> R.string.lic_title_banned
-                        Licence.Verdict.RETIRED -> R.string.lic_title_retired
-                        Licence.Verdict.BLOCKED_OFFLINE -> R.string.lic_title_offline
-                        else -> if ((snap?.expiresAt ?: 0L) == 0L) R.string.lic_title_trial else R.string.lic_title_expired
-                    }
-                ),
-                color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                androidx.compose.ui.text.buildAnnotatedString {
+                    val cut = title.lastIndexOf(' ')
+                    append(if (cut > 0) title.substring(0, cut + 1) else "")
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = XColors.Accent)) { append(if (cut > 0) title.substring(cut + 1) else title) }
+                },
+                color = XColors.Text, fontSize = 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 36.sp,
             )
+            // Message de la première version (essai terminé, abonnement expiré…) ; arrêt de
+            // l'ancienne appli : le message du serveur (section 22.1).
+            val msg = when {
+                verdict == Licence.Verdict.RETIRED -> snap?.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.lic_retired)
+                verdict == Licence.Verdict.BANNED -> stringResource(R.string.lic_banned)
+                verdict == Licence.Verdict.BLOCKED_OFFLINE -> stringResource(R.string.lic_offline)
+                (snap?.expiresAt ?: 0L) == 0L -> stringResource(R.string.lic_trial_over)
+                else -> stringResource(R.string.lic_expired)
             }
-            // Arrêt de l'ancienne appli : le message du serveur (section 22.1), sinon le nôtre.
-            if (verdict == Licence.Verdict.RETIRED) DialogText(snap?.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.lic_retired))
-            else DialogText(
-                stringResource(
-                    when (verdict) {
-                        Licence.Verdict.BANNED -> R.string.lic_banned
-                        Licence.Verdict.BLOCKED_OFFLINE -> R.string.lic_offline
-                        else -> if ((snap?.expiresAt ?: 0L) == 0L) R.string.lic_trial_over else R.string.lic_expired
+            Text(msg, color = XColors.TextDim, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
+            if (pay) Text(stringResource(R.string.lic_choose), color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+
+            if (pay && selected != null) {
+                val first = remember { FocusRequester() }
+                // L'accueil disparaît au même moment (plus composé quand c'est bloqué) et peut
+                // effacer le focus : on redemande jusqu'à ce que la formule l'ait.
+                var firstFocused by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    repeat(15) {
+                        delay(60)
+                        if (firstFocused) return@LaunchedEffect
+                        runCatching { first.requestFocus() }
                     }
-                )
-            )
-            if (verdict == Licence.Verdict.BLOCKED_PAY) PlansPanel { status = it }
-            snap?.code?.takeIf { it.isNotBlank() }?.let { code ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.lic_your_code), color = XColors.TextDim, fontSize = 15.sp)
-                    Text(code, color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    plans.forEach { plan ->
+                        val on = !linkMode && plan == selected
+                        val best = plan.id == "year"
+                        PillCard(
+                            planLabel(plan), price(plan), on,
+                            if (plan == selected) Modifier.weight(1f).focusRequester(first).onFocusChanged { if (it.isFocused) firstFocused = true } else Modifier.weight(1f),
+                            badge = if (best) stringResource(R.string.lic_plan_best) else null,
+                        ) {
+                            selected = plan
+                            linkMode = false
+                            if (!tv) {
+                                status = opening
+                                scope.launch {
+                                    val url = Licence.createPayment(context, plan.id) ?: Licence.payUrlFor(context, plan.id)
+                                    status = if (url == null) noNet
+                                    else if (runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }.isSuccess) waiting
+                                    else noNet
+                                }
+                            }
+                        }
+                    }
+                    // Pastille « Second appareil d'un abonné » : la saisie du code remplace le QR code.
+                    PillCard(
+                        stringResource(R.string.lic_link_pill), stringResource(R.string.lic_link_pill_sub), linkMode,
+                        Modifier.weight(1.3f), small = true,
+                    ) { linkMode = true; status = null }
+                }
+                if (linkMode) {
+                    Column(
+                        Modifier.padding(top = 6.dp).widthIn(max = 640.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(stringResource(R.string.lic_link), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.lic_link_help), color = XColors.TextDim, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            InputField(linkCode, { linkCode = it.uppercase().take(14); linkError = null }, "MISSA-XXXXXX", Modifier.width(280.dp))
+                            BlockButton(stringResource(R.string.lic_link_go), "✓", primary = true) {
+                                if (linkCode.isBlank()) return@BlockButton
+                                linkError = null
+                                status = checking
+                                scope.launch {
+                                    val r = Licence.link(context, linkCode)
+                                    status = null
+                                    linkError = when (r) {
+                                        Licence.LinkResult.OK -> null
+                                        Licence.LinkResult.BAD_CODE -> linkTexts[0]
+                                        Licence.LinkResult.NO_SUBSCRIPTION -> linkTexts[1]
+                                        Licence.LinkResult.TOO_MANY -> linkTexts[2]
+                                        Licence.LinkResult.LOCKED -> linkTexts[3]
+                                        Licence.LinkResult.RETIRED -> linkTexts[4]
+                                        Licence.LinkResult.NETWORK -> noNet
+                                    }
+                                }
+                            }
+                        }
+                        linkError?.let { Text(it, color = XColors.Error, fontSize = 14.sp, textAlign = TextAlign.Center) }
+                    }
+                } else Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (tv) {
+                        Licence.payUrlFor(context, selected!!.id)?.let { QrImage(it, 132.dp) }
+                        Box(Modifier.padding(horizontal = 24.dp).size(2.dp, 116.dp).background(Color.White.copy(alpha = 0.7f)))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        // Étape 1 : la formule et le prix choisis (comme la première version).
+                        val scan = stringResource(R.string.lic_step_scan, planLabel(selected!!), price(selected!!))
+                        if (tv) Step(1, androidx.compose.ui.text.buildAnnotatedString {
+                            val w = scan.substringBefore(' ')
+                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(w) }
+                            append(scan.removePrefix(w))
+                        })
+                        val open = stringResource(R.string.lic_step_open, Licence.SITE_ACTIVATE)
+                        Step(if (tv) 2 else 1, androidx.compose.ui.text.buildAnnotatedString {
+                            val i = open.indexOf(Licence.SITE_ACTIVATE)
+                            append(open.substring(0, i))
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = XColors.Accent, fontWeight = FontWeight.Bold)) { append(Licence.SITE_ACTIVATE) }
+                            append(open.substring(i + Licence.SITE_ACTIVATE.length))
+                        })
+                        Step(if (tv) 3 else 2, androidx.compose.ui.text.AnnotatedString(stringResource(R.string.lic_two_devices)))
+                    }
                 }
             }
-            status?.let { DialogText(it, dim = true) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (verdict != Licence.Verdict.BANNED) XButton(stringResource(R.string.lic_check)) {
+            snap?.code?.takeIf { it.isNotBlank() }?.let { code ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.lic_your_code) + " :", color = XColors.TextDim, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(code, color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.background(Color(0xFF0E1426), RoundedCornerShape(10.dp))
+                            .border(1.dp, Color(0xFF2A3554), RoundedCornerShape(10.dp)).padding(horizontal = 28.dp, vertical = 4.dp))
+                }
+            }
+            status?.let { Text(it, color = XColors.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center) }
+            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (verdict != Licence.Verdict.BANNED) BlockButton(stringResource(R.string.lic_check), "✓", primary = !linkMode, wide = true) {
                     status = checking
                     scope.launch {
                         val ok = Licence.refresh(context)
                         status = if (!ok) noNet else if (Licence.update(context).blocked) notYet else null
                     }
                 }
-                if (verdict == Licence.Verdict.BLOCKED_PAY) XButton(stringResource(R.string.lic_link), primary = false) { link = true }
-                XButton(stringResource(R.string.help), primary = false) { help = true }
-                XButton(stringResource(R.string.lic_quit), primary = false) { activity?.finishAffinity() }
+                BlockButton(stringResource(R.string.help), "?") { help = true }
+                BlockButton(stringResource(R.string.lic_quit), null) { activity?.finishAffinity() }
             }
         }
     }
-    if (link) LinkDialog { link = false }
     if (help) SupportDialog { help = false }
 }
 
-/** Deuxième appareil : rattache cet appareil à l'abonnement de l'appareil qui a payé. */
+/**
+ * Pastille de l'écran de blocage (formule ou « Second appareil d'un abonné ») : jaune avec ✓
+ * quand elle est choisie ; « Meilleur prix » en étiquette.
+ */
 @Composable
-private fun LinkDialog(onClose: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf<String?>(null) }
-    val texts = mapOf(
-        Licence.LinkResult.BAD_CODE to stringResource(R.string.lic_link_bad),
-        Licence.LinkResult.NO_SUBSCRIPTION to stringResource(R.string.lic_link_nosub),
-        Licence.LinkResult.TOO_MANY to stringResource(R.string.lic_link_full),
-        Licence.LinkResult.LOCKED to stringResource(R.string.lic_link_locked),
-        Licence.LinkResult.RETIRED to stringResource(R.string.lic_link_retired),
-        Licence.LinkResult.NETWORK to stringResource(R.string.lic_no_network),
-    )
-    XDialog(onClose) {
-        DialogTitle(stringResource(R.string.lic_link))
-        DialogText(stringResource(R.string.lic_link_help), dim = true)
-        InputField(code, { code = it.uppercase().take(14) }, "MISSA-XXXXXX", Modifier.fillMaxWidth())
-        message?.let { Text(it, color = XColors.Error, fontSize = 14.sp) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            XButton(stringResource(R.string.lic_link_go)) {
-                if (code.isBlank()) return@XButton
-                scope.launch {
-                    val r = Licence.link(context, code)
-                    if (r == Licence.LinkResult.OK) onClose() else message = texts[r]
-                }
-            }
-            XButton(stringResource(R.string.cancel), primary = false, onClick = onClose)
+private fun PillCard(title: String, sub: String, on: Boolean, modifier: Modifier, badge: String? = null, small: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(modifier.height(78.dp).focusCard(shape, onClick = onClick)
+        .background(if (on) XColors.Accent else Color(0xFF16203A), shape)
+        .then(if (on) Modifier else Modifier.border(1.dp, Color(0xFF2A3554), shape))) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal = if (on && small) 22.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val fg = if (on) XColors.OnAccent else XColors.Text
+            val compact = small || badge != null
+            Text(title, color = fg, fontSize = if (small) 17.sp else if (compact) 18.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+            Text(sub, color = fg, fontSize = if (compact) 15.sp else 19.sp, fontWeight = if (small) FontWeight.Medium else FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+            if (badge != null) Text(badge, color = if (on) XColors.Accent else XColors.OnAccent, fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 2.dp).background(if (on) XColors.OnAccent else XColors.Accent, RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 1.dp))
         }
+        if (on) Box(
+            Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).background(XColors.OnAccent, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Text("✓", color = XColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Black) }
+    }
+}
+
+/** Étape numérotée (rond jaune). */
+@Composable
+private fun Step(n: Int, text: androidx.compose.ui.text.AnnotatedString) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).background(XColors.Accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Text(n.toString(), color = XColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Black)
+        }
+        Text(text, color = XColors.Text, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.padding(start = 14.dp).widthIn(max = 460.dp))
+    }
+}
+
+/** Bouton de l'écran de blocage, avec son icône (✓ dans un rond, ? dans un rond, sortie). */
+@Composable
+private fun BlockButton(text: String, mark: String?, primary: Boolean = false, wide: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.then(if (wide) Modifier.widthIn(min = 300.dp) else Modifier.widthIn(min = 150.dp)).height(52.dp)
+            .focusCard(shape, onClick = onClick)
+            .then(if (primary) Modifier.background(XColors.Accent, shape) else Modifier.background(Color(0xFF16203A), shape).border(1.dp, Color(0xFF2A3554), shape))
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        val fg = if (primary) XColors.OnAccent else XColors.Text
+        if (mark != null) Box(
+            Modifier.size(24.dp).background(fg, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center,
+        ) { Text(mark, color = if (primary) XColors.Accent else Color(0xFF16203A), fontSize = 14.sp, fontWeight = FontWeight.Black) }
+        else XIcon(R.drawable.ic_exit, fg, size = 24)
+        Text(text, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
     }
 }
 

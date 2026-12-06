@@ -44,4 +44,7 @@ décembre 2026. Les mesures détaillées sont dans `PERF_MESURES.md`.
 
 - 2 copies de la clé de signature hors du PC (`MISSAX_CLE_SIGNATURE.md`).
 - Secrets GitHub `MISSAX_*` pour le workflow `missax.yml`.
+- Essai de 12 h : la durée vient du serveur. Mettre la variable GitHub `MISSA_TRIAL_MINUTES` à `720`
+  (recopiée en `TRIAL_MINUTES` sur Cloudflare). Attention : elle vaut pour tous les appareils du serveur,
+  MISSA TV 360 PLUS compris, tant que le serveur ne distingue pas `app=missax`.
 - Recette sur un vrai téléphone et une vraie box.

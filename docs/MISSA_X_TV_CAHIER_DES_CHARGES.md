@@ -58,7 +58,7 @@ mais le réécrire en Compose dans `com.missax`, plus simple et plus rapide.
 4. Première ouverture seulement : **accueil en 3 étapes** :
    - « Bienvenue sur MISSA X TV » : présentation des 11 univers ;
    - « Région, audio et économie de données » : interrupteur Économie de données ;
-   - « Essai gratuit 24 h, puis abonnement » ; boutons Retour / Continuer / Passer.
+   - « Essai gratuit 12 h, puis abonnement » ; boutons Retour / Continuer / Passer.
 5. L'accueil s'affiche **depuis la base locale** (contenu de la dernière fois), puis se met
    à jour en arrière-plan avec la mention « Mis à jour à l'instant / il y a N min ».
 
@@ -221,7 +221,7 @@ Option « Ne pas demander le profil au démarrage ».
 
 ## 12. Licence, abonnement, compte
 Même serveur et même logique que `ui/activation/` :
-- essai gratuit 24 h, puis abonnement payé avec **SebPay** ; le serveur décide ;
+- essai gratuit 12 h (décision du propriétaire, décembre 2026), puis abonnement payé avec **SebPay** ; le serveur décide ;
 - 3 jours de fonctionnement hors connexion ;
 - écran de blocage clair (« Votre essai est terminé ») avec **QR code** et lien
   `missatv.pages.dev/activer` + code de l'appareil ;
@@ -546,7 +546,7 @@ Poids total ajouté à l'APK : environ 1 Mo.
 
 ### 22.1 DÉCISION DU PROPRIÉTAIRE — Repartir de zéro, ancienne appli arrêtée définitivement
 L'`ANDROID_ID` dépend de la clé de signature : MISSA X TV est un **nouvel appareil** pour le
-serveur (nouvel essai de 24 h). C'est voulu : **pas de transfert d'abonnement dans l'appli**,
+serveur (nouvel essai de 12 h). C'est voulu : **pas de transfert d'abonnement dans l'appli**,
 pas d'écran « J'ai déjà un abonnement », pas de mise à jour de MISSA TV 360 PLUS.
 - Le seul abonné payant est reporté à la main par l'administrateur (`/api/admin/carry-over`).
 - Le jour de la sortie, l'administrateur arrête **définitivement** MISSA TV 360 PLUS
