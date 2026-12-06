@@ -103,8 +103,16 @@ private const val FIRST_ROWS = 8
 
 /** Largeur d'une affiche et nombre de colonnes d'une grille. */
 fun gridColumns(width: Dp, horizontal: Boolean = false): Int {
-    val card = if (horizontal) POSTER_WIDE + 16.dp else POSTER + 16.dp
-    return ((width - 48.dp) / card).toInt().coerceAtLeast(2)
+    // Les grilles gardent une taille de vignette lisible selon le support :
+    // deux colonnes confortables sur téléphone, davantage sur tablette et TV.
+    val cardWidth = when {
+        width >= 1200.dp -> if (horizontal) 300.dp else 184.dp
+        width >= 800.dp -> if (horizontal) 260.dp else 160.dp
+        width >= 600.dp -> if (horizontal) 224.dp else 144.dp
+        else -> if (horizontal) 184.dp else 116.dp
+    }
+    val spacing = if (width >= 600.dp) 20.dp else 14.dp
+    return ((width - 48.dp + spacing) / (cardWidth + spacing)).toInt().coerceAtLeast(2)
 }
 
 /** Modèle commun d'un écran d'univers (cahier des charges, section 4). */
