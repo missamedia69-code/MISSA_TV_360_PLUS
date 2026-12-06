@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -203,27 +204,36 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
     }
     val featured = if (day == 0) matches.filter { it.state == Sports.State.LIVE && (sport == null || it.sport == sport) }
         .sortedWith(compareBy({ !SportsFavorites.isFavorite(it) }, { it.competitionRank })).take(8) else emptyList()
+    val viewport = LocalConfiguration.current.screenWidthDp
+    val wide = viewport >= 600
+    val featureWidth = if (viewport >= 1200) 520.dp else if (wide) 440.dp else 320.dp
+    val side = if (wide) 32.dp else 20.dp
 
-    LazyColumn(contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             LazyRow(verticalAlignment = Alignment.CenterVertically) {
                 items((-1..6).toList()) { d -> TextTab(dayLabel(d), d == day) { day = d } }
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                sportTabs.forEach { (s, l) -> TextTab(stringResource(l), s == sport) { sport = s } }
-                Spacer(Modifier.width(12.dp))
-                SelectLink(stringResource(R.string.sports_status), stringResource(status.label, counts.getValue(status))) { statusOpen = true }
-                Spacer(Modifier.weight(1f))
-                ActionLink(stringResource(R.string.sports_refresh), icon = "↻", dim = true, onClick = onRefresh)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    items(sportTabs) { (s, label) ->
+                        TextTab(stringResource(label), s == sport, fontSize = if (wide) 15 else 14) { sport = s }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelectLink(stringResource(R.string.sports_status), stringResource(status.label, counts.getValue(status))) { statusOpen = true }
+                    Spacer(Modifier.weight(1f))
+                    ActionLink(stringResource(R.string.sports_refresh), icon = "↻", dim = true, onClick = onRefresh)
+                }
             }
         }
         if (featured.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.sports_featured)) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(featured, key = { "f" + it.id }) { m -> MatchCard(m, m.id in links, now, Modifier.width(380.dp)) { picked = m } }
+                    items(featured, key = { "f" + it.id }) { m -> MatchCard(m, m.id in links, now, Modifier.width(featureWidth)) { picked = m } }
                 }
             }
         }
