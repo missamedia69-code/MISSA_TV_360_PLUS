@@ -37,7 +37,7 @@ object Search {
         var current = Results(channels, emptyList(), providers.size)
         send(current)
         val lock = Any()
-        val semaphore = Semaphore(8)
+        val semaphore = Semaphore(if (com.missax.core.Prefs.lightDevice) 4 else 8) // box 1 Go : 4
         coroutineScope {
             providers.forEach { api ->
                 launch {

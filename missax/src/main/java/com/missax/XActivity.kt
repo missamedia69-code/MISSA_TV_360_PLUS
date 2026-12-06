@@ -49,9 +49,14 @@ class XActivity : AppCompatActivity() {
                 Extensions.start(this) // une fois l'activité prête : certaines extensions la demandent
                 LiveTv.start(this)
                 com.missax.core.live.Epg.start(this)
-                YouTubeCatalog.start(this)
-                com.missax.core.audio.PodcastCatalog.start(this)
                 com.missax.core.downloads.Downloads.resumeOnLaunch(this)
+                // Box 1 Go : YouTube et podcasts 20 s plus tard, pour ne pas tout lire en même
+                // temps que les extensions et les 11 000 chaînes.
+                window.decorView.postDelayed({
+                    if (isDestroyed) return@postDelayed
+                    YouTubeCatalog.start(this)
+                    com.missax.core.audio.PodcastCatalog.start(this)
+                }, if (com.missax.core.Prefs.lightDevice) 20_000L else 0L)
             }, 400)
         }
     }

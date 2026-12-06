@@ -285,3 +285,25 @@ sur TV), « Plus tard », puis l'accueil en 3 étapes. Captures `captures/demarr
 Non envoyé pour de vrai : le serveur de production ne sert pas encore `/api/contact`
 (`not_found`) ni la page `/contact-appareil` ; la saisie serait gardée et renvoyée plus tard.
 Android 12+ : écran de démarrage système sans icône, fond `#0B0F17`.
+
+## Étape k — Android 6 et box 1 Go (décembre 2026)
+
+Audit du code (Android 6 = API 23) et `lintRelease` : **aucune erreur `NewApi`** (aucun appel
+qui planterait sur Android 6) ; 4 avertissements `InlinedApi` sans danger (codes de touches
+diagonales copiés dans le code, émulateur de jeux). Corrigé :
+
+- Android 6 à 7.0 : racines Let's Encrypt (ISRG Root X1/X2) ajoutées au client HTTP partagé
+  (`ExtraRoots`), sinon tout site en Let's Encrypt échoue (extensions, logos, radios, flux).
+- Mode léger (box ≤ 1,3 Go, détecté tout seul) : tampon vidéo 30 s et 24 Mo au plus (50 s
+  avant), images sans transparence en RGB_565, 4 requêtes à la fois au lieu de 12 (catalogue)
+  et 8 (recherche), YouTube et podcasts démarrés 20 s après l'accueil ou à l'ouverture d'un univers.
+- Logos décodés à ~300 px de haut au plus (le logo du coin pesait 2,3 Mo décodé, 2,5 Mo à Noël).
+
+| Mesure (émulateur TV 720p, API 36, 2 Go, après redémarrage) | Résultat |
+|---|---|
+| Démarrage à froid jusqu'à l'image de chargement | 0,94 – 1,10 s (émulateur en échange mémoire : 460 Mo de swap) |
+| Mémoire (PSS) après les 11 univers, mode normal | 467 Mo (507 Mo avant) |
+
+Le démarrage plus lent qu'à l'étape i (0,54 – 0,66 s) a été mesuré sur un émulateur saturé
+(swap) ; rien ne change avant la première image. À remesurer sur une vraie box.
+Non testé : Android 6 réel (pas d'image système API 23 sur le PC) et le mode léger sur box 1 Go.

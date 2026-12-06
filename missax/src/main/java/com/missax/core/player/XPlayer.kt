@@ -118,8 +118,11 @@ object XPlayer {
         }
         // Démarrage dès 1 s d'image en mémoire (2,5 s par défaut) : le zapping gagne ~1,5 s
         // (objectif < 2 s, section 15) ; après une coupure, on attend 2 s pour ne pas hoqueter.
+        // Box 1 Go : 30 s au plus et 24 Mo de tampon (un MKV à 15 Mbit/s ferait 90 Mo en 50 s).
+        val light = com.missax.core.Prefs.lightDevice
         val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)
+            .setBufferDurationsMs(if (light) 10_000 else 15_000, if (light) 30_000 else 50_000, 1_000, 2_000)
+            .apply { if (light) setTargetBufferBytes(24 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false) }
             .build()
         val player = ExoPlayer.Builder(context, renderers)
             .setLoadControl(loadControl)

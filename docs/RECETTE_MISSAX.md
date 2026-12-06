@@ -29,8 +29,8 @@ décembre 2026. Les mesures détaillées sont dans `PERF_MESURES.md`.
 | Sports : deux onglets, « Où regarder », favoris | ✅ | ⬜ | ⬜ |
 | Gestionnaire d'extensions (ajout de dépôt, installation, test) | ✅ | ⬜ | ⬜ |
 | Bannières publicitaires (affichage, clic, « Publicité ») | ⚠️ testé avec des bannières factices ; `/api/promos` pas encore en ligne | ⬜ | ⬜ |
-| Android 6 (API 23) | ⬜ (étape k) | ⬜ | ⬜ |
-| Mémoire sur box 1 Go | ⬜ (étape k) | — | ⬜ |
+| Android 6 (API 23) | ⚠️ lint sans erreur `NewApi`, racines Let's Encrypt ajoutées ; pas d'image API 23 pour le lancer | ⬜ | ⬜ |
+| Mémoire sur box 1 Go | ⚠️ mode léger renforcé (tampon, images, requêtes) ; PSS 467 Mo en mode normal sur émulateur | — | ⬜ |
 | Télécommande : flèches toujours actives (clavier Gboard de l'émulateur à surveiller) | ⚠️ | ⬜ | ⬜ |
 
 ## Points ouverts côté serveur (autre session)

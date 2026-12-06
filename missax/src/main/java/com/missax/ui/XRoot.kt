@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -106,7 +107,13 @@ fun XRoot() {
         if (!blocked && Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
         // Licence, annonces, mises à jour (écran de blocage par-dessus tout).
         LicenceGate()
+        val ctx = LocalContext.current
         LaunchedEffect(Nav.current, Nav.page, Nav.universe) {
+            // Box 1 Go : YouTube et podcasts démarrent 20 s après l'accueil, ou dès qu'on ouvre un univers.
+            if (Nav.page == Page.UNIVERSE) {
+                com.missax.core.youtube.YouTubeCatalog.start(ctx)
+                com.missax.core.audio.PodcastCatalog.start(ctx)
+            }
             com.missax.core.account.CrashReports.noteScreen(
                 when (val c = Nav.current) {
                     Screen.Main -> if (Nav.page == Page.UNIVERSE) "univers:" + Nav.universe.id else Nav.page.name.lowercase()
@@ -156,16 +163,41 @@ private fun PageContent() {
 @Composable
 fun Logo(modifier: Modifier = Modifier, height: Int = 32) {
     androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(com.missax.core.brand.Brand.logo()), stringResource(R.string.app_name),
+        logoPainter(com.missax.core.brand.Brand.logo()), stringResource(R.string.app_name),
         modifier.height(height.dp), alignment = Alignment.CenterStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
     )
+}
+
+/**
+ * Logos décodés une seule fois, réduits à ~300 px de haut au plus (affichés sur 28 à 64 dp) :
+ * le logo du coin (960 × 606) pesait 2,3 Mo décodé, 2,5 Mo pour celui de Noël (box 1 Go).
+ */
+private object LogoCache {
+    val bitmaps = java.util.concurrent.ConcurrentHashMap<Int, androidx.compose.ui.graphics.ImageBitmap>()
+}
+
+@Composable
+private fun logoPainter(@androidx.annotation.DrawableRes id: Int): androidx.compose.ui.graphics.painter.Painter {
+    val res = LocalContext.current.resources
+    val bitmap = remember(id) {
+        LogoCache.bitmaps[id] ?: runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeResource(res, id, bounds)
+            var sample = 1
+            while (bounds.outHeight / (sample * 2) >= 300) sample *= 2
+            android.graphics.BitmapFactory.decodeResource(res, id, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                ?.asImageBitmap()?.also { LogoCache.bitmaps[id] = it }
+        }.getOrNull()
+    }
+    return if (bitmap != null) remember(bitmap) { androidx.compose.ui.graphics.painter.BitmapPainter(bitmap) }
+    else androidx.compose.ui.res.painterResource(id)
 }
 
 /** Logo complet « MISSA X TV » : À propos, écran de blocage, Mon abonnement. */
 @Composable
 fun FullLogo(modifier: Modifier = Modifier, height: Int = 64) {
     androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(com.missax.core.brand.Brand.fullLogo), stringResource(R.string.app_name),
+        logoPainter(com.missax.core.brand.Brand.fullLogo), stringResource(R.string.app_name),
         modifier.height(height.dp), alignment = Alignment.CenterStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
     )
 }

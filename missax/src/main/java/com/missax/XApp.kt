@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowRgb565
 import coil3.svg.SvgDecoder
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.CloudStreamApp
@@ -33,7 +34,9 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         // Client HTTP partagé avec les extensions (app.get / app.post). Vers le serveur MISSA :
         // app=missax et jeton de contenu ajoutés à chaque requête (section 22.1).
         com.missax.core.net.MissaServer.init(this)
-        app.baseClient = buildDefaultClient(this).newBuilder().addInterceptor(com.missax.core.net.MissaServer).build()
+        // Android 6 à 7.0 : racines Let's Encrypt ajoutées (ExtraRoots).
+        app.baseClient = com.missax.core.net.ExtraRoots.apply(this, buildDefaultClient(this).newBuilder())
+            .addInterceptor(com.missax.core.net.MissaServer).build()
         @Suppress("OPT_IN_USAGE")
         insecureApp.baseClient = buildDefaultClient(this, ignoreSSL = true).newBuilder()
             .addInterceptor(com.missax.core.net.MissaServer).build()
@@ -70,6 +73,9 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         val cacheMb = if (com.missax.core.Prefs.lightDevice) 24L else 48L
         return ImageLoader.Builder(context)
             .memoryCache { coil3.memory.MemoryCache.Builder().maxSizeBytes(cacheMb * 1024 * 1024).build() }
+            // Box 1 Go : images sans transparence en RGB_565 (2 octets par pixel au lieu de 4). Avant Android 8,
+            // les images comptent dans le tas Java : c'est là que l'appli manque de mémoire.
+            .allowRgb565(com.missax.core.Prefs.lightDevice)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { client }))
                 add(SvgDecoder.Factory())

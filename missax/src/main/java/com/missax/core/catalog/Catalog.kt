@@ -98,7 +98,8 @@ object Catalog {
         _state.value = _state.value.copy(refreshing = true)
         // Toutes les sections de toutes les sources en parallèle (au plus PARALLEL à la fois) :
         // une source lente ne retarde plus les autres.
-        val semaphore = Semaphore(PARALLEL)
+        // Box 1 Go : 4 à la fois (chaque page analysée par une extension pèse plusieurs Mo).
+        val semaphore = Semaphore(if (com.missax.core.Prefs.lightDevice) 4 else PARALLEL)
         val collected = ArrayList<XRow>()
         coroutineScope {
             providers.flatMap { api -> api.mainPage.take(SECTIONS_PER_SOURCE).map { api to it } }
