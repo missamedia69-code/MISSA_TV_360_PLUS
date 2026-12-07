@@ -23,6 +23,9 @@ include(":app", ":shared", ":library")
 // MISSA X TV : nouvelle application (com.missax.tv) et contrat avec les extensions.
 include(":xcompat", ":missax")
 
+// MISSA X Admin : application native de l'administrateur (com.missax.admin).
+include(":xadmin")
+
 // Skip heavy Desktop (Skiko) and Dokka multi-module setups during standard Android Studio sync
 // unless explicitly requested via Gradle tasks or -PenableDocs=true / -PenableDesktop=true.
 val requestedTasks = gradle.startParameter.taskNames
