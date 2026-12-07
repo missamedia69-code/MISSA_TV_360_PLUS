@@ -163,12 +163,18 @@ object Universes {
                         effectiveType = item.type, url = item.url,
                     ).map { it.id }.ifEmpty { listOf(catalogCategory(u)) }
                     add(buckets, u, item, cats)
-                    // Accueil : quelques catégories transversales.
-                    val home = MediaUniverseClassifier.categorizeForUniverse(
-                        universeId = "home", title = item.name, sectionName = row.title,
-                        effectiveType = item.type, url = item.url,
-                    ).map { it.id }
-                    add(buckets, "home", item, home + homeCategory(u))
+                }
+                // Accueil (demande du propriétaire) : chaque rangée ne montre que ce qui vient
+                // vraiment de son univers. Une seule rangée par titre, d'après son type et ses
+                // univers ; jamais de « Musiques, Podcasts & Radio » pour un titre d'extension
+                // (ces rangées viennent des catalogues audio et YouTube).
+                homeCategoryOf(item.type, universes)?.let { cat ->
+                    val trending = cat == MissaCategory.HOME_MOVIES.id || cat == MissaCategory.HOME_SERIES.id
+                    val extra = if (trending && MediaUniverseClassifier.categorizeForUniverse(
+                            universeId = "home", title = item.name, sectionName = row.title,
+                            effectiveType = item.type, url = item.url,
+                        ).contains(MissaCategory.HOME_TRENDING)) listOf(MissaCategory.HOME_TRENDING.id) else emptyList()
+                    add(buckets, "home", item, extra + cat)
                 }
             }
         }
@@ -247,6 +253,20 @@ object Universes {
         "podcasts" -> MissaCategory.PODCASTS_ALL.id
         "radio" -> MissaCategory.RADIO_ALL.id
         else -> MissaCategory.HOME_SELECTION.id
+    }
+
+    /**
+     * Rangée de l'Accueil d'un titre d'extension, d'après son type et les univers où il est
+     * classé : films → Films, séries → Séries, chaînes → En direct, dessins animés de l'univers
+     * Enfants → Famille. Documentaires, audio et le reste : pas sur l'Accueil.
+     */
+    private fun homeCategoryOf(type: TvType?, universes: Set<String>): String? = when {
+        type == TvType.Live -> MissaCategory.HOME_LIVE.id.takeIf { "live_tv" in universes || "sports" in universes }
+        "kids" in universes && type == TvType.Cartoon -> MissaCategory.HOME_FAMILY.id
+        type == TvType.Movie || type == TvType.AnimeMovie -> MissaCategory.HOME_MOVIES.id.takeIf { "films" in universes }
+        type == TvType.TvSeries || type == TvType.Anime || type == TvType.AsianDrama || type == TvType.Cartoon || type == TvType.OVA ->
+            MissaCategory.HOME_SERIES.id.takeIf { "series" in universes || "kids" in universes }
+        else -> null
     }
 
     /** Rangées de l'Accueil (5.1) d'après l'univers d'origine d'un titre. */
