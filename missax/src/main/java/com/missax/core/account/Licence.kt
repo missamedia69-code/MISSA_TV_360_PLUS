@@ -21,8 +21,8 @@ import java.util.UUID
  * fonctionner 3 jours hors connexion. Tant que le serveur n'a jamais répondu « enforced »,
  * rien n'est bloqué.
  *
- * Départ à zéro (section 22.1) : l'ANDROID_ID dépend de la clé de signature, MISSA X TV est
- * donc un nouvel appareil pour le serveur (nouvel essai). Si le serveur répond `retired`
+ * MISSA X TV est signée avec la même clé que MISSA TV 360 PLUS : sur Android 8+, l'ANDROID_ID
+ * (qui dépend de la clé) est le même, donc l'appareil garde son code MISSA et son abonnement. Si le serveur répond `retired`
  * (appareil apparu avant l'arrêt de MISSA TV 360 PLUS), écran de blocage avec son message.
  */
 object Licence {

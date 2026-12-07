@@ -1,12 +1,9 @@
 name: MISSA X TV — publier une version (APK)
 
-# Section 22.4 du cahier des charges : APK release signé avec la clé de MISSA X TV (jamais
-# celle de MISSA TV 360 PLUS), publié dans une Release « missax-v<version> ».
-# Secrets à ajouter une fois dans le dépôt (Settings → Secrets and variables → Actions) :
-#   MISSAX_KEYSTORE_BASE64   le fichier missax.jks encodé en base64
-#   MISSAX_KEYSTORE_PASSWORD mot de passe du fichier
-#   MISSAX_KEY_ALIAS         alias de la clé
-#   MISSAX_KEY_PASSWORD      mot de passe de la clé
+# APK release signé avec la même clé que MISSA TV 360 PLUS (secrets MISSA_*, choix de
+# l'administrateur) et publié dans une Release « missax-v<version> ». Le nom interne reste
+# com.missax.tv : MISSA X TV s'installe à côté de l'ancienne appli, pas par-dessus. Même clé,
+# donc même ANDROID_ID (Android 8+) : l'appareil garde son code MISSA et son abonnement.
 
 on:
   push:
@@ -60,13 +57,13 @@ jobs:
       - name: Clé de signature de MISSA X TV
         shell: bash
         env:
-          KEYSTORE_BASE64: ${{ secrets.MISSAX_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.MISSAX_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.MISSAX_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.MISSAX_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.MISSA_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MISSA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MISSA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MISSA_KEY_PASSWORD }}
         run: |
           if [[ -z "$KEYSTORE_BASE64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "::error title=Clé de MISSA X TV absente::Ajoutez les secrets MISSAX_KEYSTORE_BASE64, MISSAX_KEYSTORE_PASSWORD, MISSAX_KEY_ALIAS et MISSAX_KEY_PASSWORD."
+            echo "::error title=Clé de signature absente::Secrets MISSA_KEYSTORE_BASE64, MISSA_KEYSTORE_PASSWORD, MISSA_KEY_ALIAS et MISSA_KEY_PASSWORD absents."
             exit 1
           fi
           DIR="$RUNNER_TEMP/missax-key"
