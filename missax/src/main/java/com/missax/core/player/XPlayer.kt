@@ -247,7 +247,10 @@ object XPlayer {
         headers["User-Agent"] = USER_AGENT
         src.referer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
         headers.putAll(src.headers)
-        val dataSource = OkHttpDataSource.Factory(app.baseClient).setDefaultRequestProperties(headers)
+        // DefaultDataSource : réseau (OkHttp) et fichiers locaux (directs enregistrés).
+        val dataSource = androidx.media3.datasource.DefaultDataSource.Factory(
+            context, OkHttpDataSource.Factory(app.baseClient).setDefaultRequestProperties(headers),
+        )
 
         val item = MediaItem.Builder()
             .setUri(Uri.parse(src.url))

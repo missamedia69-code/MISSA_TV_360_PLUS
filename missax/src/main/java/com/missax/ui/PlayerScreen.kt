@@ -260,12 +260,18 @@ fun PlayerScreen(zap: List<Channel>?) {
                 if (!live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(state.meta, state.current)) {
                     val dl by com.missax.core.downloads.Downloads.items.collectAsState()
                     val id = state.meta?.let { com.missax.core.downloads.Downloads.idFor(it) }
-                    val have = dl.any { it.id == id }
+                    val have = dl.any { it.id == id || it.id == "${id}_live" }
                     PlayerAction(if (have) R.drawable.ic_check else R.drawable.ic_download, stringResource(if (have) R.string.dl_added else R.string.dl_download)) {
                         val m = state.meta; val src = state.current
                         if (!have && m != null && src != null) {
-                            com.missax.core.downloads.Downloads.add(context, m, src)
-                            android.widget.Toast.makeText(context, context.getString(R.string.dl_queued, m.title), android.widget.Toast.LENGTH_SHORT).show()
+                            // Direct : enregistré au fur et à mesure, terminé à la fin du direct.
+                            val isLive = XPlayer.player(context).isCurrentMediaItemLive
+                            com.missax.core.downloads.Downloads.add(context, m, src, live = isLive)
+                            android.widget.Toast.makeText(
+                                context,
+                                if (isLive) context.getString(R.string.dl_live_started, m.title) else context.getString(R.string.dl_queued, m.title),
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
                         }
                     }
                 }

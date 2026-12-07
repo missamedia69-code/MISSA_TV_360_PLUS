@@ -122,6 +122,8 @@ private fun DownloadRow(d: Downloads.Item, selecting: Boolean, checked: Boolean,
             val size = Formatter.formatShortFileSize(context, d.bytes) +
                 (d.total.takeIf { it > 0 }?.let { " / " + Formatter.formatShortFileSize(context, it) } ?: "")
             val state = when {
+                d.recording -> "● " + stringResource(R.string.dl_live_recording)
+                d.liveFile != null && d.done -> stringResource(R.string.dl_live_done)
                 d.done -> stringResource(R.string.dl_done)
                 d.failed -> stringResource(R.string.dl_failed)
                 d.noSpace -> stringResource(R.string.dl_no_space_state)
@@ -129,19 +131,23 @@ private fun DownloadRow(d: Downloads.Item, selecting: Boolean, checked: Boolean,
                 d.state == Download.STATE_QUEUED -> stringResource(R.string.dl_waiting)
                 else -> "${d.percent.toInt()} %"
             }
-            Text("$state · $size", color = if (d.failed) XColors.Error else XColors.TextDim, fontSize = 13.sp)
-            if (!d.done) ProgressLine(d.percent / 100f, Modifier.fillMaxWidth())
+            Text("$state · $size", color = when { d.failed -> XColors.Error; d.recording -> XColors.Live; else -> XColors.TextDim }, fontSize = 13.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (d.recording) Text(stringResource(R.string.dl_live_hint), color = XColors.TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            else if (!d.done) ProgressLine(d.percent / 100f, Modifier.fillMaxWidth())
         }
         if (!selecting) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Un seul bouton dont le texte change : la télécommande garde le focus dessus
             // quand on passe de Pause à Reprendre.
             val label = when {
+                d.recording -> stringResource(R.string.dl_live_stop)
                 d.done -> stringResource(R.string.dl_play)
                 d.paused || d.failed -> stringResource(R.string.dl_resume)
                 else -> stringResource(R.string.dl_pause)
             }
-            ActionLink(label, icon = if (d.done || d.paused || d.failed) "▶" else "❚❚") {
+            ActionLink(label, icon = if (d.recording) "■" else if (d.done || d.paused || d.failed) "▶" else "❚❚") {
                 when {
+                    d.recording -> Downloads.pause(context, d.id)
                     d.done -> onPlay()
                     d.paused || d.failed -> Downloads.resume(context, d.id)
                     else -> Downloads.pause(context, d.id)

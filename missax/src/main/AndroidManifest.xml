@@ -85,6 +85,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Enregistrement d'un direct (téléchargement d'un direct jusqu'à sa fin) -->
+        <service
+            android:name=".core.downloads.LiveRecordService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Résultat de l'installation d'une mise à jour -->
         <receiver
             android:name=".core.account.Updater$InstallReceiver"

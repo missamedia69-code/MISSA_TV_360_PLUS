@@ -23,4 +23,10 @@
     <string name="support_copy">Copy address</string>
     <string name="games_count">%1$d games available</string>
     <string name="player_lock">Lock</string>
+    <string name="dl_live_started">“%1$s” is live: it is being recorded as it goes. The download will finish when the live stream ends.</string>
+    <string name="dl_live_recording">Recording live stream</string>
+    <string name="dl_live_done">Live stream recorded</string>
+    <string name="dl_live_hint">Finishes when the live stream ends. “Stop” keeps what is already recorded.</string>
+    <string name="dl_live_stop">Stop</string>
+    <string name="dl_live_recording_notif">Recording a live stream</string>
 </resources>

@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
@@ -70,13 +71,33 @@ object Downloads {
         val percent: Float,
         val bytes: Long,
         val total: Long,
+        /** Direct enregistré : fichier lu tel quel. */
+        val liveFile: String? = null,
+        /** Direct en cours d'enregistrement. */
+        val recording: Boolean = false,
     ) {
         val done get() = state == Download.STATE_COMPLETED
         val failed get() = state == Download.STATE_FAILED
     }
 
     private val _items = MutableStateFlow<List<Item>>(emptyList())
-    val items: StateFlow<List<Item>> = _items.asStateFlow()
+
+    /** Téléchargements Media3 et directs enregistrés ([LiveRecorder]), les plus récents d'abord. */
+    val items: StateFlow<List<Item>> = kotlinx.coroutines.flow.combine(_items, LiveRecorder.recs) { dl, recs ->
+        recs.map { r ->
+            Item(
+                id = r.id, title = r.title, poster = r.poster,
+                meta = runCatching { metaFrom(JSONObject(r.meta)) }.getOrNull(),
+                state = when (r.state) {
+                    LiveRecorder.State.DONE -> Download.STATE_COMPLETED
+                    LiveRecorder.State.FAILED -> Download.STATE_FAILED
+                    LiveRecorder.State.RECORDING -> Download.STATE_DOWNLOADING
+                },
+                paused = false, noSpace = false, percent = 0f, bytes = r.bytes, total = 0L,
+                liveFile = r.file, recording = r.state == LiveRecorder.State.RECORDING,
+            )
+        } + dl
+    }.stateIn(XApp.scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList<Item>())
 
     private var manager: DownloadManager? = null
     private var cache: SimpleCache? = null
@@ -226,10 +247,18 @@ object Downloads {
     fun canDownload(meta: PlayMeta?, src: XSource?) =
         meta != null && !meta.audio && src != null && src.audioUrl == null && !src.offline && src.url.startsWith("http")
 
-    fun isDownloaded(meta: PlayMeta?) = meta != null && _items.value.any { it.id == idFor(meta) }
+    fun isDownloaded(meta: PlayMeta?) = meta != null && items.value.any { it.id == idFor(meta) || it.id == idFor(meta) + "_live" }
 
-    /** Ajoute [meta] à la file avec la source [src] (celle qui se lit en ce moment). */
-    fun add(ctx: Context, meta: PlayMeta, src: XSource) {
+    /**
+     * Ajoute [meta] à la file avec la source [src] (celle qui se lit en ce moment). [live] : un
+     * direct, enregistré au fur et à mesure jusqu'à sa fin ([LiveRecorder]).
+     */
+    fun add(ctx: Context, meta: PlayMeta, src: XSource, live: Boolean = false) {
+        if (live) {
+            val data = JSONObject()
+                .put("title", meta.title).put("show", meta.show.toJson()).put("universe", meta.universe).put("dataUrl", meta.dataUrl)
+            return LiveRecorder.start(ctx, meta, src, data.toString())
+        }
         manager(ctx)
         val uri = Uri.parse(src.url)
         val headers = LinkedHashMap<String, String>()
@@ -256,9 +285,9 @@ object Downloads {
         DownloadService.sendAddDownload(ctx, XDownloadService::class.java, request, false)
     }
 
-    fun pause(ctx: Context, id: String) = DownloadService.sendSetStopReason(ctx, XDownloadService::class.java, id, PAUSED, false)
+    fun pause(ctx: Context, id: String) = if (id.endsWith("_live")) LiveRecorder.stop(id) else DownloadService.sendSetStopReason(ctx, XDownloadService::class.java, id, PAUSED, false)
     fun resume(ctx: Context, id: String) = DownloadService.sendSetStopReason(ctx, XDownloadService::class.java, id, Download.STOP_REASON_NONE, false)
-    fun remove(ctx: Context, id: String) = DownloadService.sendRemoveDownload(ctx, XDownloadService::class.java, id, false)
+    fun remove(ctx: Context, id: String) = if (id.endsWith("_live")) LiveRecorder.remove(id) else DownloadService.sendRemoveDownload(ctx, XDownloadService::class.java, id, false)
     fun pauseAll(ctx: Context) = DownloadService.sendPauseDownloads(ctx, XDownloadService::class.java, false)
     fun resumeAll(ctx: Context) {
         _items.value.filter { it.paused }.forEach { resume(ctx, it.id) }
@@ -266,7 +295,8 @@ object Downloads {
     }
 
     /** Source du lecteur pour un téléchargement terminé. */
-    fun source(item: Item) = XSource(item.id, "Hors connexion", offline = true)
+    fun source(item: Item) = item.liveFile?.let { XSource(android.net.Uri.fromFile(File(it)).toString(), "Hors connexion", kind = XSource.Kind.PROGRESSIVE) }
+        ?: XSource(item.id, "Hors connexion", offline = true)
 
     fun start(ctx: Context) {
         manager(ctx)

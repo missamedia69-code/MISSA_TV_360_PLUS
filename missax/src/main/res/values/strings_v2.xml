@@ -24,4 +24,10 @@
     <string name="support_copy">Copier l’adresse</string>
     <string name="games_count">%1$d jeux disponibles</string>
     <string name="player_lock">Verrouiller</string>
+    <string name="dl_live_started">« %1$s » est un direct : il s’enregistre au fur et à mesure. Le téléchargement sera terminé à la fin du direct.</string>
+    <string name="dl_live_recording">Enregistrement du direct</string>
+    <string name="dl_live_done">Direct enregistré</string>
+    <string name="dl_live_hint">Se termine à la fin du direct. « Arrêter » garde ce qui est déjà enregistré.</string>
+    <string name="dl_live_stop">Arrêter</string>
+    <string name="dl_live_recording_notif">Enregistrement d’un direct</string>
 </resources>
