@@ -441,43 +441,58 @@ private fun InstalledTab(guard: (() -> Unit) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InputField(query, { query = it }, stringResource(R.string.ext_search_hint), Modifier.weight(1f), search = true)
-            SelectLink(stringResource(R.string.ext_sort), stringResource(sort.label)) { sorting = true }
-            TextTab(stringResource(R.string.ext_with_errors), errorsOnly) { errorsOnly = !errorsOnly }
-            ActionLink(if (updatingAll) stringResource(R.string.ext_installing) else stringResource(R.string.ext_update_all), icon = "↻") {
-                if (!updatingAll) {
-                    updatingAll = true
-                    scope.launch {
-                        val n = all.count { Extensions.update(it.file) == Extensions.UpdateResult.UPDATED }
-                        updatingAll = false
-                        Toast.makeText(context, doneFmt.replace("0", n.toString()), Toast.LENGTH_SHORT).show()
+        // Simplifié (demande du propriétaire) : recherche, puis 3 contrôles en grille, puis la
+        // liste. Chaque ligne n'a qu'un nom complet, son état et un seul bouton d'actions.
+        InputField(query, { query = it }, stringResource(R.string.ext_search_hint), Modifier.fillMaxWidth(), search = true)
+        ControlGrid(listOf(
+            { m -> GridSelect(stringResource(R.string.ext_sort), stringResource(sort.label), m) { sorting = true } },
+            { m -> GridTab(stringResource(R.string.ext_with_errors), errorsOnly, m) { errorsOnly = !errorsOnly } },
+            { m ->
+                GridTab(if (updatingAll) stringResource(R.string.ext_installing) else "↻ " + stringResource(R.string.ext_update_all), false, m) {
+                    if (!updatingAll) {
+                        updatingAll = true
+                        scope.launch {
+                            val n = all.count { Extensions.update(it.file) == Extensions.UpdateResult.UPDATED }
+                            updatingAll = false
+                            Toast.makeText(context, doneFmt.replace("0", n.toString()), Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
-            }
-        }
+            },
+        ), Modifier.padding(top = 8.dp))
+        Text(
+            stringResource(R.string.ext_summary, all.size, all.count { it.enabled }, all.count { it.error != null }),
+            color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
+        )
         if (list.isEmpty()) DialogText(stringResource(R.string.ext_none_found), dim = true)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
             items(list, key = { it.file }) { e ->
-                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                val state = when {
+                    e.error != null -> XColors.Error
+                    e.enabled -> XColors.Positive
+                    else -> XColors.TextDim
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        .focusCard(RoundedCornerShape(12.dp)) { menu = e }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(state))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            (if (e.priority) "★ " else "") + e.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            color = if (e.enabled) XColors.Text else XColors.TextDim,
+                            (if (e.priority) "★ " else "") + e.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, color = if (e.enabled) XColors.Text else XColors.TextDim,
                         )
                         Text(
-                            stringResource(R.string.ext_info, e.repository.substringAfter("://").substringBefore('/'), e.version, e.sources.size) +
-                                if (e.sources.isNotEmpty()) " · " + e.sources.joinToString(", ") else "",
-                            color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            e.error ?: stringResource(R.string.ext_line,
+                                stringResource(if (e.enabled) R.string.ext_enabled else R.string.ext_disabled), e.sources.size, e.version),
+                            color = if (e.error != null) XColors.Error else XColors.TextDim, fontSize = 13.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        e.error?.let { Text(it, color = XColors.Error, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
-                    ActionLink(stringResource(if (e.enabled) R.string.ext_enabled else R.string.ext_disabled), icon = if (e.enabled) "●" else "○", dim = !e.enabled) {
-                        guard { scope.launch { Extensions.setEnabled(e.file, !e.enabled); tick++ } }
-                    }
-                    ActionLink(stringResource(R.string.ext_universes), icon = "▦") { universes = e }
-                    ActionLink(stringResource(R.string.ext_test), icon = "✓") { testing = e }
-                    IconAction(R.drawable.ic_more_vert, stringResource(R.string.ext_more)) { menu = e }
+                    Text("⋮", color = XColors.TextDim, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -488,7 +503,13 @@ private fun InstalledTab(guard: (() -> Unit) -> Unit) {
         ExtSort.entries.forEach { s -> ChoiceRow(stringResource(s.label), s == sort) { sort = s; sorting = false } }
     }
     menu?.let { e ->
-        ActionMenu(onClose = { menu = null }, actions = listOfNotNull(
+        ActionMenu(onClose = { menu = null }, title = e.name, subtitle = stringResource(R.string.ext_info,
+            e.repository.substringAfter("://").substringBefore('/'), e.version, e.sources.size), actions = listOfNotNull(
+            stringResource(if (e.enabled) R.string.ext_disable else R.string.ext_enable) to {
+                guard { scope.launch { Extensions.setEnabled(e.file, !e.enabled); tick++ } }
+            },
+            stringResource(R.string.ext_choose_universes) to { universes = e },
+            stringResource(R.string.ext_test) to { testing = e },
             (if (e.priority) "☆ " else "★ ") + stringResource(R.string.ext_priority) to { Extensions.setPriority(e.file, !e.priority); tick++ },
             e.openSettings?.let { open ->
                 stringResource(R.string.ext_settings) to { runCatching { open(com.lagradost.cloudstream3.CommonActivity.activity ?: context) }; Unit }
@@ -721,8 +742,10 @@ private fun sizeLabel(bytes: Long): String =
 
 /** Menu « ⋮ » : actions en lignes, sans fond. */
 @Composable
-private fun ActionMenu(onClose: () -> Unit, actions: List<Pair<String, () -> Unit>>) {
+private fun ActionMenu(onClose: () -> Unit, actions: List<Pair<String, () -> Unit>>, title: String? = null, subtitle: String? = null) {
     XDialog(onClose, width = 420.dp) {
+        title?.let { DialogTitle(it) }
+        subtitle?.let { DialogText(it, dim = true) }
         actions.forEach { (label, action) -> ChoiceRow(label, false, radio = false) { onClose(); action() } }
     }
 }

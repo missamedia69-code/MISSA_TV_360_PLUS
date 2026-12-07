@@ -87,4 +87,9 @@
     <string name="ext_done_n">%1$d mises à jour</string>
     <string name="yes">Oui</string>
     <string name="no">Non</string>
+    <string name="ext_summary">%1$d extensions · %2$d activées · %3$d avec erreur</string>
+    <string name="ext_disable">Désactiver</string>
+    <string name="ext_enable">Activer</string>
+    <string name="ext_choose_universes">Choisir les univers</string>
+    <string name="ext_line">%1$s · %2$d sources · v%3$d</string>
 </resources>
