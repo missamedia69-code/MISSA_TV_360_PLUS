@@ -230,3 +230,4 @@ gradle/gradle-daemon-jvm.properties
 cle-signature-MISSA/
 apercu/
 __pycache__/
+.prive/
