@@ -1,54 +1,92 @@
-// MISSA X TV — page d'accueil : défilement des captures dans le téléviseur de l'ouverture,
-// visionneuse « Aperçu » (vignettes et cartes Univers), apparition douce des sections.
+// MISSA X TV — page d'accueil : écrans qui défilent dans le téléviseur de l'ouverture (avec
+// onglets cliquables), vitrine des univers, lecteur vidéo, en-tête au défilement, apparition douce.
 (function () {
   "use strict";
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---- Téléviseur de l'ouverture : une capture toutes les 3,5 s.
-  var hero = document.querySelector("[data-hero-tv]");
-  if (hero) {
-    var shots = hero.querySelectorAll("img");
-    var label = document.querySelector("[data-hero-label]");
-    var i = 0;
-    var show = function (n) {
-      shots[i].classList.remove("on");
-      i = (n + shots.length) % shots.length;
-      shots[i].classList.add("on");
-      if (label) label.textContent = shots[i].getAttribute("data-label") || "";
-    };
-    if (label && shots[0]) label.textContent = shots[0].getAttribute("data-label") || "";
-    if (!reduce && shots.length > 1) setInterval(function () { if (!document.hidden) show(i + 1); }, 3500);
+  // ---- En-tête : filet dès qu'on a défilé.
+  var bar = document.querySelector("[data-bar]");
+  if (bar) {
+    var onScroll = function () { bar.classList.toggle("scrolled", window.scrollY > 8); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
   }
 
-  // ---- Visionneuse « Aperçu ».
+  // ---- Téléviseur de l'ouverture : un écran toutes les 4,5 s, onglets cliquables.
+  var hero = document.querySelector("[data-hero-tv]");
+  var tabsBox = document.querySelector("[data-hero-tabs]");
+  if (hero && tabsBox) {
+    var shots = hero.querySelectorAll("img");
+    var tabs = tabsBox.querySelectorAll("button");
+    var DUR = 4500, i = 0, timer = null;
+    tabsBox.style.setProperty("--dur", DUR + "ms");
+    var show = function (n) {
+      shots[i].classList.remove("on");
+      tabs[i].classList.remove("on");
+      tabs[i].setAttribute("aria-pressed", "false");
+      i = (n + shots.length) % shots.length;
+      shots[i].classList.add("on");
+      tabs[i].classList.add("on");
+      tabs[i].setAttribute("aria-pressed", "true");
+    };
+    var start = function () {
+      if (reduce || shots.length < 2) return;
+      clearInterval(timer);
+      tabsBox.classList.add("run");
+      timer = setInterval(function () { if (!document.hidden) show(i + 1); }, DUR);
+    };
+    for (var t = 0; t < tabs.length; t++) {
+      tabs[t].addEventListener("click", function () {
+        show(+this.getAttribute("data-go"));
+        // Relance la barre de progression de l'onglet choisi.
+        tabsBox.classList.remove("run"); void tabsBox.offsetWidth; start();
+      });
+    }
+    start();
+  }
+
+  // ---- Vitrine des univers.
   var big = document.querySelector("[data-viewer]");
   var bigImg = big && big.querySelector("img");
-  var bigLabel = document.querySelector("[data-viewer-label]");
-  var thumbs = document.querySelectorAll("[data-shot]");
+  var nameEl = document.querySelector("[data-viewer-name]");
+  var descEl = document.querySelector("[data-viewer-desc]");
   var unis = document.querySelectorAll("[data-uni]");
-  function select(key, scroll) {
-    if (!bigImg) return;
-    var t = document.querySelector('[data-shot="' + key + '"]');
-    if (!t) return;
-    bigImg.classList.remove("on");
-    var src = t.getAttribute("data-src"), alt = t.getAttribute("data-alt") || "";
-    var img = new Image();
-    img.onload = function () { bigImg.src = src; bigImg.alt = alt; bigImg.classList.add("on"); };
-    img.src = src;
-    if (bigLabel) bigLabel.textContent = alt;
-    for (var k = 0; k < thumbs.length; k++) {
-      var on = thumbs[k] === t;
-      thumbs[k].classList.toggle("on", on);
-      thumbs[k].setAttribute("aria-pressed", on ? "true" : "false");
+  var base = bigImg ? bigImg.getAttribute("src").replace(/[^/]*$/, "") : "";
+  function select(btn) {
+    var key = btn.getAttribute("data-uni");
+    var src = base + key + ".webp";
+    if (nameEl) nameEl.textContent = btn.getAttribute("data-name");
+    if (descEl) descEl.textContent = btn.getAttribute("data-desc");
+    for (var u = 0; u < unis.length; u++) {
+      var on = unis[u] === btn;
+      unis[u].classList.toggle("on", on);
+      unis[u].setAttribute("aria-pressed", on ? "true" : "false");
     }
-    for (var u = 0; u < unis.length; u++) unis[u].classList.toggle("on", unis[u].getAttribute("data-uni") === key);
-    if (scroll) document.getElementById("apercu").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }
-  for (var a = 0; a < thumbs.length; a++) {
-    thumbs[a].addEventListener("click", function () { select(this.getAttribute("data-shot"), false); });
+    if (!bigImg || bigImg.getAttribute("src") === src) return;
+    bigImg.classList.remove("on");
+    var img = new Image();
+    img.onload = function () {
+      bigImg.src = src;
+      bigImg.alt = "MISSA X TV — " + btn.getAttribute("data-name");
+      bigImg.classList.add("on");
+    };
+    img.src = src;
   }
   for (var b = 0; b < unis.length; b++) {
-    unis[b].addEventListener("click", function () { select(this.getAttribute("data-uni"), true); });
+    unis[b].addEventListener("click", function () { select(this); });
+  }
+
+  // ---- Vidéo : grand bouton de lecture, puis commandes natives.
+  var vbox = document.querySelector("[data-video]");
+  if (vbox) {
+    var video = vbox.querySelector("video");
+    var play = vbox.querySelector("[data-play]");
+    play.addEventListener("click", function () {
+      vbox.classList.add("playing");
+      video.controls = true;
+      var p = video.play();
+      if (p && p.catch) p.catch(function () {});
+    });
   }
 
   // ---- Apparition douce des sections.
