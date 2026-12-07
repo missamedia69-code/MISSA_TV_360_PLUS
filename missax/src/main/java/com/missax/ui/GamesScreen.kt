@@ -34,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
@@ -75,15 +78,7 @@ fun GamesScreen() {
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 16.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.universe_games_title), color = XColors.Text, fontSize = if (compact) 19.sp else 22.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    stringResource(if (isTv(context)) R.string.games_intro_tv else R.string.games_intro),
-                    color = XColors.TextDim, fontSize = if (compact) 12.sp else 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        item(span = { GridItemSpan(maxLineSpan) }) { EmulatorBanner(games, compact) }
         if (games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 stringResource(if (catalogue == null) R.string.games_unavailable else R.string.games_empty),
@@ -211,6 +206,51 @@ private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () 
                     ActionLink(stringResource(R.string.close), dim = true) { job?.cancel(); onClose() }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Bannière de l'univers Jeux (demande du propriétaire) : présente l'émulateur Neo Geo intégré,
+ * avec trois jaquettes du catalogue en éventail à droite.
+ */
+@Composable
+private fun EmulatorBanner(games: List<Games.Game>, compact: Boolean) {
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier.fillMaxWidth().height(if (compact) 150.dp else 190.dp)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95), Color(0xFF0F172A))), shape),
+    ) {
+        // Jaquettes en éventail (décor), à droite.
+        Row(
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy((-28).dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            games.mapNotNull { it.coverUrl }.take(3).forEachIndexed { i, url ->
+                AsyncImage(
+                    url, null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.height(if (compact) (if (i == 1) 112 else 96).dp else (if (i == 1) 150 else 128).dp)
+                        .aspectRatio(3f / 4f).graphicsLayer { rotationZ = (i - 1) * 8f }
+                        .background(XColors.SurfaceHigh, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            }
+        }
+        Column(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(if (compact) 0.62f else 0.55f).padding(start = 16.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(stringResource(R.string.games_emulator_kicker), color = XColors.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp)
+            Text(stringResource(R.string.games_emulator_title), color = Color.White, fontSize = if (compact) 16.sp else 20.sp,
+                fontWeight = FontWeight.Bold, lineHeight = if (compact) 19.sp else 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(if (isTv(context)) R.string.games_intro_tv else R.string.games_emulator_text),
+                color = Color(0xFFCBD5E1), fontSize = if (compact) 11.sp else 13.sp, lineHeight = if (compact) 14.sp else 17.sp,
+                maxLines = if (compact) 3 else 3, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

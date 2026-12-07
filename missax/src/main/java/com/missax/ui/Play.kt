@@ -69,6 +69,7 @@ object Play {
 
     /** Vidéo YouTube, reprise à la position enregistrée. */
     fun youtube(context: Context, item: XItem) {
+        if (Stage.accepts(context)) return Stage.play(context, item)
         val app = context.applicationContext
         val where = universe
         Nav.open(Screen.Player())
@@ -97,6 +98,7 @@ object Play {
     fun resume(context: Context, entry: HistoryEntry) {
         val item = entry.xItem ?: return
         if (entry.audio) return Audio.resume(context, entry)
+        if (item.isYouTube && Stage.accepts(context)) return Stage.play(context, item)
         val app = context.applicationContext
         Nav.open(Screen.Player())
         XApp.scope.launch {

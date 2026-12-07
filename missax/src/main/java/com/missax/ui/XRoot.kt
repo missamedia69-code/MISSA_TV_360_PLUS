@@ -27,9 +27,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +70,9 @@ fun XRoot() {
         BackHandler {
             val leaving = Nav.current
             if (!Nav.back()) activity.finish()
-            else if (leaving is Screen.Player) XPlayer.stop()
+            else if (leaving is Screen.Player) {
+                if (Stage.expanded) Stage.expanded = false else XPlayer.stop()
+            }
         }
         if (!booted) {
             BootScreen { booted = true }
@@ -137,7 +141,9 @@ private fun MainScreen() {
         if (wide) TopBar(Modifier.statusBarsPadding())
         else PhoneHeader(Modifier.statusBarsPadding()) { sheet = true }
         Box(Modifier.weight(1f).fillMaxWidth()) { PageContent() }
-        MiniPlayer()
+        // Bannière-lecteur de l'univers affiché : le mini-lecteur du bas s'efface.
+        val ps by XPlayer.state.collectAsState()
+        if (!Stage.hidesMiniPlayer(ps.audio?.kind)) MiniPlayer()
         if (!wide) BottomBar(Modifier.navigationBarsPadding())
     }
     if (sheet) UniverseSheet { sheet = false }
@@ -252,6 +258,7 @@ private fun TopBar(modifier: Modifier) {
                 }
             }
             Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(24.dp).background(XColors.Divider))
+            MailAction()
             utilities().forEach { p ->
                 val on = Nav.page == p
                 IconAction(pageIconRes(p), stringResource(pageTitle(p)), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(p) }
@@ -270,6 +277,7 @@ private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Logo(Modifier.weight(1f), height = 28) // section 23.1 : 28 dp sur téléphone
             if (!Profiles.kidsMode) IconAction(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
+            MailAction()
             IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
         }
         if (Profiles.kidsMode) return@Column
@@ -413,4 +421,25 @@ private fun QuitDialog(onQuit: () -> Unit, onStay: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Enveloppe des messages personnels de l'administration, à côté de la recherche et du profil :
+ * un point d'accent avec le nombre de messages non lus ; un appui ouvre la boîte de réception.
+ */
+@Composable
+private fun MailAction() {
+    val inbox by com.missax.core.account.Messages.inbox
+    var open by remember { mutableStateOf(false) }
+    val unread = inbox.count { !it.read }
+    Box {
+        IconAction(R.drawable.ic_mail, stringResource(R.string.msg_inbox), open) { open = true }
+        if (unread > 0) Box(
+            Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 2.dp).size(16.dp).background(XColors.Live, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(if (unread > 9) "9+" else unread.toString(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+    if (open) InboxDialog { open = false }
 }

@@ -100,18 +100,27 @@ fun RadioScreen() {
     // Tuiles plus petites (demande du propriétaire) : 3 à 4 par ligne sur téléphone.
     val compact = isCompact()
     val pad = screenPadding()
+    val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    // Bannière-lecteur fixe (demande du propriétaire) : la station écoutée reste en haut,
+    // les stations défilent dessous ; sur TV elle défile avec la grille.
+    val fixed = !tv && Stage.roomy(context)
+    Column(Modifier.fillMaxSize()) {
+    if (fixed) StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {}
     LazyVerticalGrid(
         GridCells.Adaptive(if (compact) 96.dp else 120.dp),
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = pad, end = pad, bottom = 24.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp),
     ) {
+        if (!fixed) full { StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {} }
         full {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(RadioTab.entries) { t -> Pill(stringResource(t.label), t == tab) { tab = t } }
-                item { ActionLink(stringResource(R.string.radio_add), icon = "+") { adding = true } }
-            }
+            // Les 5 onglets et « Ajouter », par 3 sur deux lignes : rien de caché à droite.
+            val cells = RadioTab.entries.map<RadioTab, @Composable (Modifier) -> Unit> { t ->
+                { m -> GridTab(stringResource(t.label), t == tab, m) { tab = t } }
+            } + listOf<@Composable (Modifier) -> Unit>({ m -> GridTab("+ " + stringResource(R.string.radio_add), false, m) { adding = true } })
+            ControlGrid(cells, Modifier.padding(top = 8.dp))
         }
         when (tab) {
             RadioTab.FEATURED -> {
@@ -159,6 +168,7 @@ fun RadioScreen() {
                 if (submitted.isNotBlank()) results(list, favKeys, fav, ::play)
             }
         }
+    }
     }
     if (adding) AddRadioDialog(onDismiss = { adding = false }) { name, url ->
         Library.toggleFavorite(Radio.station(name, url, null, null), "radio")

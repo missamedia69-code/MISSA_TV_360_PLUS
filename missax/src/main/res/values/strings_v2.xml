@@ -6,4 +6,16 @@
     <string name="games_download_size">À télécharger : %1$s</string>
     <string name="player_rotate">Pivoter</string>
     <string name="msg_for_you">Message pour vous</string>
+    <string name="msg_inbox">Messages</string>
+    <string name="msg_empty">Aucun message pour le moment.</string>
+    <string name="msg_back">‹ Retour</string>
+    <string name="tv_display">Affichage</string>
+    <string name="stage_audio">Écouter en audio</string>
+    <string name="stage_video">Voir en vidéo</string>
+    <string name="stage_open">Ouvrir le lecteur</string>
+    <string name="sports_date">Date</string>
+    <string name="sports_sport">Sport</string>
+    <string name="games_emulator_kicker">ÉMULATEUR INTÉGRÉ</string>
+    <string name="games_emulator_title">Arcade Neo Geo dans MISSA X TV</string>
+    <string name="games_emulator_text">Les jeux tournent sur l’émulateur intégré à l’application : rien d’autre à installer. Manette Bluetooth, télécommande ou commandes tactiles à l’écran.</string>
 </resources>

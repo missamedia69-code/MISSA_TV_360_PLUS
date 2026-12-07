@@ -50,6 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -159,6 +163,8 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
     var sport by rememberSaveable { mutableStateOf<Sports.Sport?>(null) }
     var status by rememberSaveable { mutableStateOf(Status.ALL) }
     var statusOpen by remember { mutableStateOf(false) }
+    var dayOpen by remember { mutableStateOf(false) }
+    var sportOpen by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Sports.Match?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
@@ -206,17 +212,17 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
 
     LazyColumn(contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            LazyRow(verticalAlignment = Alignment.CenterVertically) {
-                items((-1..6).toList()) { d -> TextTab(dayLabel(d), d == day) { day = d } }
-            }
-        }
-        item {
+            // Date et sport en listes déroulantes, à gauche et à droite (demande du
+            // propriétaire), puis le statut : une seule ligne, rien de caché.
+            val sportLabel = sportTabs.firstOrNull { it.first == sport }?.second ?: sportTabs.first().second
             Row(verticalAlignment = Alignment.CenterVertically) {
-                sportTabs.forEach { (s, l) -> TextTab(stringResource(l), s == sport) { sport = s } }
-                Spacer(Modifier.width(12.dp))
-                SelectLink(stringResource(R.string.sports_status), stringResource(status.label, counts.getValue(status))) { statusOpen = true }
-                Spacer(Modifier.weight(1f))
-                ActionLink(stringResource(R.string.sports_refresh), icon = "↻", dim = true, onClick = onRefresh)
+                ControlGrid(listOf(
+                    { m -> GridSelect(stringResource(R.string.sports_date), dayLabel(day), m, active = day != 0) { dayOpen = true } },
+                    { m -> GridSelect(stringResource(R.string.sports_sport), stringResource(sportLabel), m, active = sport != null) { sportOpen = true } },
+                    { m -> GridSelect(stringResource(R.string.sports_status), stringResource(status.label, counts.getValue(status)), m,
+                        active = status != Status.ALL) { statusOpen = true } },
+                ), Modifier.weight(1f).padding(top = 4.dp))
+                IconAction(R.drawable.ic_refresh, stringResource(R.string.sports_refresh), onClick = onRefresh)
             }
         }
         if (featured.isNotEmpty()) {
@@ -244,6 +250,18 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
         }
     }
 
+    if (dayOpen) XDialog({ dayOpen = false }, width = 420.dp) {
+        DialogTitle(stringResource(R.string.sports_date))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            (-1..6).forEach { d -> ChoiceRow(dayLabel(d), d == day) { day = d; dayOpen = false } }
+        }
+    }
+    if (sportOpen) XDialog({ sportOpen = false }, width = 420.dp) {
+        DialogTitle(stringResource(R.string.sports_sport))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            sportTabs.forEach { (s, l) -> ChoiceRow(stringResource(l), s == sport) { sport = s; sportOpen = false } }
+        }
+    }
     if (statusOpen) XDialog({ statusOpen = false }, width = 420.dp) {
         DialogTitle(stringResource(R.string.sports_status))
         Status.entries.forEach { s -> ChoiceRow(stringResource(s.label, counts.getValue(s)), s == status) { status = s; statusOpen = false } }
@@ -274,8 +292,20 @@ private fun dayLabel(d: Int): String = when (d) {
 @Composable
 private fun MatchCard(m: Sports.Match, hasStream: Boolean, now: Long, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     val live = m.state == Sports.State.LIVE
+    // Fond nuancé aux couleurs des deux équipes (comme dans l'ancienne appli) : couleur de
+    // l'équipe à domicile à gauche, de l'équipe à l'extérieur à droite, fondues dans la surface.
+    val surface = XColors.Surface
+    val bg = remember(m.home?.color, m.away?.color, surface) {
+        val home = m.home?.color?.let { Color(it) }
+        val away = m.away?.color?.let { Color(it) }
+        if (home == null && away == null) Brush.horizontalGradient(listOf(surface, surface))
+        else Brush.horizontalGradient(listOf(
+            (home ?: surface).copy(alpha = 0.38f).compositeOver(surface), surface,
+            (away ?: surface).copy(alpha = 0.38f).compositeOver(surface),
+        ))
+    }
     Row(
-        modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).background(XColors.Surface).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).background(bg, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(84.dp)) {

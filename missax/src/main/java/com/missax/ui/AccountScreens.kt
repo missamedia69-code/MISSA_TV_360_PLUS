@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -163,39 +165,68 @@ fun LicenceGate() {
     // Rien par-dessus une vidéo : les fenêtres attendent la fin de la lecture.
     if (Nav.current is Screen.Player) return
     val announcement by Announcements.pending
-    val personal by com.missax.core.account.Messages.pending
     val update by Updater.available
     when {
-        personal != null -> PersonalMessageDialog(personal!!)
         announcement != null -> AnnouncementDialog(announcement!!)
         update != null -> UpdateDialog(update!!)
         reminder != null -> ReminderDialog(reminder!!) { reminder = null }
     }
 }
 
-/** Message personnel de l'administrateur (« Message pour vous »), montré une seule fois. */
+/**
+ * Boîte de réception (enveloppe de l'en-tête) : les messages personnels de l'administration,
+ * du plus récent au plus ancien ; un message ouvert est marqué lu.
+ */
 @Composable
-private fun PersonalMessageDialog(m: com.missax.core.account.Messages.Message) {
+fun InboxDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val close: () -> Unit = { scope.launch(Dispatchers.IO) { com.missax.core.account.Messages.read(context, m) } }
-    XDialog(close) {
+    val inbox by com.missax.core.account.Messages.inbox
+    var open by remember { mutableStateOf<com.missax.core.account.Messages.Message?>(null) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { com.missax.core.account.Messages.check(context, force = true) } }
+    val m = open
+    XDialog(if (m != null) ({ open = null }) else onClose) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Logo(height = 26)
-            Text(stringResource(R.string.msg_for_you), color = XColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.msg_inbox), color = XColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        DialogTitle(m.title)
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { DialogText(m.body) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val first = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-            XButton(stringResource(R.string.ok), modifier = Modifier.focusRequester(first), onClick = close)
-            m.link?.let { link ->
-                XButton(stringResource(R.string.announcement_open), primary = false) {
-                    close()
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
+        if (m != null) {
+            DialogTitle(m.title)
+            Text(shortDate(m.at), color = XColors.TextDim, fontSize = 12.sp)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { DialogText(m.body) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val first = remember { FocusRequester() }
+                LaunchedEffect(m.id) { runCatching { first.requestFocus() } }
+                XButton(stringResource(R.string.msg_back), modifier = Modifier.focusRequester(first)) { open = null }
+                m.link?.let { link ->
+                    XButton(stringResource(R.string.announcement_open), primary = false) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
+                    }
                 }
             }
+        } else {
+            if (inbox.isEmpty()) DialogText(stringResource(R.string.msg_empty))
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                inbox.forEach { msg ->
+                    Row(
+                        Modifier.fillMaxWidth().focusCard(RoundedCornerShape(10.dp)) {
+                            open = msg
+                            scope.launch(Dispatchers.IO) { com.missax.core.account.Messages.read(context, msg) }
+                        }.padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.size(8.dp).background(if (msg.read) Color.Transparent else XColors.Accent, CircleShape))
+                        Column(Modifier.weight(1f)) {
+                            Text(msg.title, color = XColors.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (msg.read) FontWeight.Normal else FontWeight.Bold)
+                            Text(msg.body, color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(shortDate(msg.at), color = XColors.TextDim, fontSize = 11.sp)
+                    }
+                }
+            }
+            XButton(stringResource(R.string.close), primary = false, onClick = onClose)
         }
     }
 }

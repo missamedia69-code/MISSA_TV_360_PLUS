@@ -5,4 +5,16 @@
     <string name="games_download_size">Download: %1$s</string>
     <string name="player_rotate">Rotate</string>
     <string name="msg_for_you">A message for you</string>
+    <string name="msg_inbox">Messages</string>
+    <string name="msg_empty">No messages yet.</string>
+    <string name="msg_back">‹ Back</string>
+    <string name="tv_display">Show</string>
+    <string name="stage_audio">Listen (audio)</string>
+    <string name="stage_video">Watch video</string>
+    <string name="stage_open">Open player</string>
+    <string name="sports_date">Date</string>
+    <string name="sports_sport">Sport</string>
+    <string name="games_emulator_kicker">BUILT-IN EMULATOR</string>
+    <string name="games_emulator_title">Neo Geo arcade inside MISSA X TV</string>
+    <string name="games_emulator_text">Games run on the emulator built into the app: nothing else to install. Bluetooth gamepad, remote or on-screen touch controls.</string>
 </resources>

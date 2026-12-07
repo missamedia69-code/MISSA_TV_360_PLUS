@@ -119,7 +119,7 @@ fun RoundIcon(text: String, primary: Boolean = false, size: Int = 42, modifier: 
 }
 
 @Composable
-private fun Cover(url: String?, size: Int) {
+fun Cover(url: String?, size: Int) {
     Box(Modifier.size(size.dp).background(XColors.Surface, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
         Text("♪", color = XColors.TextDim, fontSize = (size / 2).sp)
         if (url != null) AsyncImage(url, null, Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)

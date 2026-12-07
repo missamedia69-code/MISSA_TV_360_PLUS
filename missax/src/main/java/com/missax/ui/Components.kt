@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -472,5 +473,61 @@ fun XIcon(res: Int, tint: Color, modifier: Modifier = Modifier, size: Int = 24, 
 fun IconAction(res: Int, description: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(modifier.focusCard(CircleShape, onClick = onClick).padding(9.dp)) {
         XIcon(res, if (selected) XColors.Accent else XColors.Text, size = 22, description = description)
+    }
+}
+
+/**
+ * Grille de contrôles (demande du propriétaire) : filtres, tri et listes rangés par 3 sur des
+ * lignes de largeur égale, au lieu d'une barre qui défile de côté. Chaque cellule reçoit le
+ * Modifier de sa colonne.
+ */
+@Composable
+fun ControlGrid(cells: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier, columns: Int = 3) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        cells.chunked(columns).forEach { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                line.forEach { cell -> cell(Modifier.weight(1f)) }
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * Cellule de [ControlGrid] : libellé gris au-dessus, valeur blanche, flèche ▾ ; filet fin,
+ * liseré d'accent quand un filtre est appliqué. Compacte (≈ 44 dp de haut).
+ */
+@Composable
+fun GridSelect(label: String, value: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier.heightIn(min = 44.dp)
+            .border(1.dp, if (active) XColors.Accent else XColors.Divider, shape)
+            .focusCard(shape, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = if (active) XColors.Accent else XColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("▾", color = XColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+/** Onglet de [ControlGrid] : texte centré, filet fin ; l'onglet actif en couleur d'accent. */
+@Composable
+fun GridTab(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier.heightIn(min = 38.dp)
+            .then(if (selected) Modifier.background(XColors.Accent, shape) else Modifier.border(1.dp, XColors.Divider, shape))
+            .focusCard(shape, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) XColors.OnAccent else XColors.Text, fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

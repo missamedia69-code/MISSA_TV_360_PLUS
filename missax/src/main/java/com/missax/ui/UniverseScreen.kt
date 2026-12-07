@@ -101,6 +101,9 @@ class UFilter {
 
 private const val FIRST_ROWS = 8
 
+/** Univers à bannière-lecteur fixe (téléphone, tablette). */
+private val STAGED = setOf(XUniverse.DOCS, XUniverse.KIDS, XUniverse.MUSIC, XUniverse.PODCASTS)
+
 /** Largeur d'une affiche et nombre de colonnes d'une grille. */
 fun gridColumns(width: Dp, horizontal: Boolean = false): Int {
     val card = if (horizontal) POSTER_WIDE + 16.dp else POSTER + 16.dp
@@ -144,19 +147,39 @@ fun UniverseScreen(u: XUniverse) {
     var options by remember { mutableStateOf<HistoryEntry?>(null) }
     var removed by remember { mutableStateOf<HistoryEntry?>(null) }
 
+    // Bannière-lecteur (demande du propriétaire) : fixe en haut sur téléphone et tablette dans
+    // Docs & Live, Enfants, Musique et Podcasts ; seules les rangées défilent dessous.
+    val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    val fixed = !tv && u in STAGED && Stage.roomy(context)
+    val ps by com.missax.core.player.XPlayer.state.collectAsState()
+    androidx.compose.runtime.DisposableEffect(u) {
+        onDispose { if (Stage.universe == u && Nav.current !is Screen.Player) Stage.close() }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-            // Place du carrousel toujours réservée : sinon la liste garde sa position sous lui.
-            if (featured.isNotEmpty() || content.rows.isEmpty()) item(key = "carousel") {
+        val boxWidth = maxWidth
+        val banner: @Composable () -> Unit = {
+            StageBanner(u, wide) {
                 if (featured.isNotEmpty()) Carousel(featured, ads, u, wide)
                 else Box(Modifier.fillMaxWidth().height(heroHeight(wide)).background(XColors.Surface))
             }
+        }
+        Column(Modifier.fillMaxSize()) {
+        if (fixed) banner()
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 32.dp)) {
+            // Place du carrousel toujours réservée : sinon la liste garde sa position sous lui.
+            val staged = Stage.universe == u || Stage.listensIn(u, ps.audio?.kind)
+            if (!fixed && (featured.isNotEmpty() || content.rows.isEmpty() || staged)) item(key = "carousel") { banner() }
             if (resume.isNotEmpty()) item(key = "resume") {
                 ResumeRow(resume, audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO,
                     onOptions = { options = it })
             }
-            if (u == XUniverse.HOME) item(key = "explore") { ExploreUniverses() }
+            // Accueil : les cartes « Explorer les univers » faisaient doublon avec la roue de
+            // l'en-tête (demande du propriétaire) ; « Ma liste » prend leur place.
+            if (u == XUniverse.HOME && favorites.isNotEmpty()) item(key = "favorites") {
+                ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it, favorites) }
+            }
 
             // États obligatoires quand il n'y a rien à montrer.
             if (content.rows.isEmpty()) {
@@ -189,7 +212,7 @@ fun UniverseScreen(u: XUniverse) {
                 val tiles = f.apply(content.tiles.filter { chip in it.categories })
                 if (tiles.isEmpty()) item(key = "nofilter") { NoResult(f) }
                 val horizontal = content.rows.firstOrNull { it.id == chip }?.horizontal == true
-                val cols = gridColumns(maxWidth, horizontal)
+                val cols = gridColumns(boxWidth, horizontal)
                 tileGrid(tiles, cols, horizontal) { Play.open(context, it, tiles) }
             } else {
                 if (rows.isEmpty()) item(key = "nofilter") { NoResult(f) }
@@ -197,15 +220,13 @@ fun UniverseScreen(u: XUniverse) {
                 items(shown, key = { "row_" + it.id }) { row ->
                     RowSection(row, onSeeAll = { Nav.open(Screen.Grid(u, row.id)) }) { Play.open(context, it, row.tiles) }
                 }
-                if (u == XUniverse.HOME && favorites.isNotEmpty() && f.chip == null) item(key = "favorites") {
-                ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it, favorites) }
-            }
             if (rows.size > FIRST_ROWS && !f.expanded) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         ActionLink(stringResource(R.string.more_categories, rows.size - FIRST_ROWS) + "  ›") { f.expanded = true }
                     }
                 }
             }
+        }
         }
     }
 
@@ -450,23 +471,6 @@ private fun promoAction(context: android.content.Context, p: com.missax.core.acc
     }
 }
 
-/** Les 11 cartes « Explorer les univers » de l'Accueil. */
-@Composable
-private fun ExploreUniverses() {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text(
-            stringResource(R.string.explore_universes), color = XColors.Text, fontSize = 19.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(XUniverse.content, key = { it.id }) { u -> UniverseCard(u, Modifier.width(150.dp)) { Nav.go(u) } }
-        }
-    }
-}
-
 @Composable
 fun UniverseCard(u: XUniverse, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
@@ -495,22 +499,26 @@ private fun FilterBar(
     val total = content.sources.size
     val kept = content.sources.keys.count { it !in f.excluded }
     val chipRow = content.rows.firstOrNull { it.id == f.chip }
-    LazyRow(
-        contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (chipRow != null) item(key = "active") { ActiveFilter(stringResource(chipRow.chipRes)) { f.chip = null } }
-        if (f.excluded.isNotEmpty()) item(key = "active_src") {
-            ActiveFilter(stringResource(R.string.sources_some, kept, total)) { f.excluded = emptySet() }
+    // Grille de 3 contrôles de même largeur (demande du propriétaire) : plus rien de caché à droite.
+    val cells = buildList<@Composable (Modifier) -> Unit> {
+        if (content.rows.size >= 2) add { m ->
+            GridSelect(stringResource(R.string.categories),
+                chipRow?.let { stringResource(it.chipRes) } ?: stringResource(R.string.chip_all), m, active = chipRow != null, onClick = onFilters)
         }
-        if (content.rows.size >= 2) item(key = "filters") { ActionLink(stringResource(R.string.filters), icon = "☰", onClick = onFilters) }
-        item(key = "source") {
-            SelectLink(stringResource(R.string.filter_source),
-                if (f.excluded.isEmpty()) stringResource(R.string.filter_all_n, total) else "$kept / $total", onClick = onSources)
+        add { m ->
+            GridSelect(stringResource(R.string.filter_source),
+                if (f.excluded.isEmpty()) stringResource(R.string.filter_all_n, total) else "$kept / $total", m,
+                active = f.excluded.isNotEmpty(), onClick = onSources)
         }
-        item(key = "sort") { SelectLink(stringResource(R.string.filter_sort), stringResource(sortLabel(f.sort)), onClick = onSort) }
-        item(key = "updated") { UpdatedLabel(updatedAt, refreshing, Modifier.padding(start = 8.dp)) }
+        add { m -> GridSelect(stringResource(R.string.filter_sort), stringResource(sortLabel(f.sort)), m, active = f.sort != Sort.RECOMMENDED, onClick = onSort) }
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)) {
+        ControlGrid(cells)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (f.active) ActionLink(stringResource(R.string.action_reset_filters), icon = "✕", dim = true) { f.reset() }
+            Spacer(Modifier.weight(1f))
+            UpdatedLabel(updatedAt, refreshing, Modifier.padding(end = 4.dp))
+        }
     }
 }
 

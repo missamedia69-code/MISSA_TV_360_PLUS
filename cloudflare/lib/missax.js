@@ -461,10 +461,15 @@ async function adminLegacyException(request, env, h) {
 async function messagesFor(request, env, h) {
   const deviceId = String(new URL(request.url).searchParams.get("deviceId") || "");
   if (!/^[a-f0-9]{64}$/.test(deviceId)) return h.json({ error: "bad_device" }, 400);
-  const { results } = await env.DB.prepare(
-    "SELECT id, title, body, link, created_at FROM device_messages WHERE device_id = ? AND read_at IS NULL ORDER BY id LIMIT 5"
-  ).bind(deviceId).all();
-  return h.json({ messages: (results || []).map((r) => ({ id: r.id, title: r.title, body: r.body, link: r.link || null, at: r.created_at })) });
+  // ?all=1 : boîte de réception de l'appli (enveloppe de l'en-tête), lus compris, 30 derniers.
+  const all = new URL(request.url).searchParams.get("all") === "1";
+  const sql = all
+    ? "SELECT id, title, body, link, created_at, read_at FROM device_messages WHERE device_id = ? ORDER BY id DESC LIMIT 30"
+    : "SELECT id, title, body, link, created_at, read_at FROM device_messages WHERE device_id = ? AND read_at IS NULL ORDER BY id LIMIT 5";
+  const { results } = await env.DB.prepare(sql).bind(deviceId).all();
+  return h.json({ messages: (results || []).map((r) => ({
+    id: r.id, title: r.title, body: r.body, link: r.link || null, at: r.created_at, read: r.read_at != null,
+  })) });
 }
 
 async function messageRead(request, env, h) {

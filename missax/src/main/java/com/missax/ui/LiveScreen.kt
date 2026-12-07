@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -112,6 +113,13 @@ object LiveZap {
     fun unmute() {
         previewing = false
         XPlayer.player(appContext).volume = 1f
+    }
+
+    /** Ferme l'aperçu (téléphone) : plus de chaîne en cours à l'écran. */
+    fun close() {
+        stopPreview()
+        if (current != null && !previewing) XPlayer.stop()
+        current = null
     }
 
     fun stopPreview() {
@@ -212,6 +220,7 @@ fun LiveScreen() {
     var countryOpen by remember { mutableStateOf(false) }
     var groupOpen by remember { mutableStateOf(false) }
     var listOpen by rememberSaveable { mutableStateOf(true) }
+    var tabOpen by remember { mutableStateOf(false) }
 
     val byUrl = remember(state.channels) { state.channels.associateBy { it.url } }
     val countries = remember(state.channels) {
@@ -265,7 +274,14 @@ fun LiveScreen() {
         if (XPlayer.state.value.audio == null && (LiveZap.current?.url != ch.url || !LiveZap.previewing)) LiveZap.tune(ch, preview = true)
     }
     DisposableEffect(Unit) {
-        onDispose { if (Nav.current !is Screen.Player) LiveZap.stopPreview() }
+        onDispose {
+            if (Nav.current !is Screen.Player) { if (wide) LiveZap.stopPreview() else LiveZap.close() }
+        }
+    }
+    // Retour du plein écran (téléphone) : la chaîne reprend dans l'aperçu fixe.
+    if (!wide) LaunchedEffect(Unit) {
+        val ch = LiveZap.current ?: return@LaunchedEffect
+        if (XPlayer.state.value.sources.isEmpty()) LiveZap.tune(ch, preview = true, muted = false)
     }
 
     if (state.channels.isEmpty()) {
@@ -317,19 +333,41 @@ fun LiveScreen() {
             PreviewPane(shown, shown?.url in favorites, byUrl[last], Modifier.weight(1f), onFull = full, onResume = full)
         }
     } else {
-        // Téléphone (demande du propriétaire) : toute la page défile d'un seul bloc ; la liste des
-        // chaînes n'est plus coincée en bas dans un petit cadre. L'aperçu n'apparaît que lorsqu'une
-        // chaîne est lancée ; sinon, une ligne « Reprendre » discrète.
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
+        // Téléphone (demande du propriétaire) : pas d'aperçu au départ. Une chaîne touchée
+        // apparaît dans l'aperçu, qui reste fixe en haut avec son nom et ses actions ; la
+        // recherche et les filtres restent fixes dessous ; seule la liste des chaînes défile.
+        Column(Modifier.fillMaxSize()) {
             val resumeCh = byUrl[last]
-            if (shown != null) item(key = "preview") {
-                PreviewPane(shown, shown.url in favorites, resumeCh, Modifier.fillMaxWidth(), onFull = full, onResume = full)
-            } else if (resumeCh != null) item(key = "resume") {
-                ActionLink(stringResource(R.string.tv_resume_last, resumeCh.name), icon = "▶") { full(resumeCh) }
+            if (shown != null) PhonePreview(shown, shown.url in favorites, onFull = full)
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                InputField(query, { query = it }, stringResource(R.string.tv_search_hint), Modifier.fillMaxWidth().padding(top = 6.dp), search = true)
+                val tabLabel = stringResource(tab.label)
+                ControlGrid(listOf(
+                    { m -> GridSelect(stringResource(R.string.tv_country), country?.let(::countryLabel) ?: stringResource(R.string.all_m), m,
+                        active = country != null) { countryOpen = true } },
+                    { m -> GridSelect(stringResource(R.string.tv_category), group ?: stringResource(R.string.all_channels), m,
+                        active = group != null) { groupOpen = true } },
+                    { m -> GridSelect(stringResource(R.string.channel_count, channels.size), tabLabel, m,
+                        active = tab != LiveTab.ALL) { tabOpen = true } },
+                ), Modifier.padding(top = 6.dp, bottom = 4.dp))
             }
-            item(key = "controls") { Column { controls() } }
-            rows()
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                if (shown == null && resumeCh != null) item(key = "resume") {
+                    ActionLink(stringResource(R.string.tv_resume_last, resumeCh.name), icon = "▶") { preview(resumeCh) }
+                }
+                if (channels.isEmpty()) item(key = "empty") {
+                    EmptyState(stringResource(if (tab == LiveTab.FAVORITES) R.string.tv_no_favorites else R.string.tv_none), null)
+                }
+                rows()
+            }
         }
+    }
+    if (tabOpen) {
+        val labels = LiveTab.entries.associate { it.name to stringResource(it.label) }
+        PickDialog(
+            stringResource(R.string.tv_display), labels.getValue(LiveTab.ALL.name), listOf(LiveTab.FAVORITES.name, LiveTab.RECENT.name),
+            tab.name.takeIf { tab != LiveTab.ALL }, { labels.getValue(it) }, onClose = { tabOpen = false },
+        ) { tab = it?.let { n -> LiveTab.valueOf(n) } ?: LiveTab.ALL }
     }
 
     if (countryOpen) PickDialog(
@@ -403,6 +441,58 @@ private fun PreviewPane(
         }
         if (last != null && last.url != ch?.url) {
             ActionLink(stringResource(R.string.tv_resume_last, last.name), icon = "▶", dim = true) { onResume(last) }
+        }
+    }
+}
+
+/**
+ * Aperçu fixe du téléphone : la chaîne joue avec le son ; plein écran et fermeture sur l'image,
+ * nom, programme en cours et favori juste dessous (toujours visibles).
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun PhonePreview(ch: Channel, favorite: Boolean, onFull: (Channel) -> Unit) {
+    val context = LocalContext.current
+    val guide by Epg.guide.collectAsState()
+    val state by XPlayer.state.collectAsState()
+    Column(Modifier.fillMaxWidth().background(XColors.Surface)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+            AndroidView(
+                factory = {
+                    PlayerView(it).apply {
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        player = XPlayer.player(context)
+                    }
+                },
+                onRelease = { it.player = null },
+                modifier = Modifier.fillMaxSize().focusCard(RoundedCornerShape(0.dp), onDoubleClick = { onFull(ch) }) { onFull(ch) },
+            )
+            if (state.failed) Text(stringResource(R.string.tv_unreliable), color = XColors.Error, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.Center))
+            Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                StageButton("⛶", stringResource(R.string.tv_fullscreen)) { onFull(ch) }
+                StageButton("✕", stringResource(R.string.close)) { LiveZap.close() }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(ch.name, color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                guide.hashCode()
+                val now = Epg.nowNext(ch).first
+                Text(
+                    now?.let { stringResource(R.string.epg_now, clock(it.start), clock(it.end), it.title) }
+                        ?: listOfNotNull(ch.group.ifBlank { null }, ch.country?.substringBefore(';')?.let(::countryLabel)).joinToString(" · "),
+                    color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconAction(
+                if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                stringResource(if (favorite) R.string.tv_favorite_remove else R.string.tv_favorite_add),
+                selected = favorite,
+            ) { Channels.toggleFavorite(ch) }
         }
     }
 }
