@@ -30,6 +30,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+/** Dernier choix d'application de la liste des appareils (gardé pendant la session). */
+object AppFilter { var value = "missax" }
+
 /** Catégories de /admin/device-groups, dans l'ordre du serveur. */
 private val GROUP_LABELS = mapOf(
     "all" to "Tous",
@@ -48,13 +51,14 @@ private val GROUP_LABELS = mapOf(
 )
 
 @Composable
-fun DevicesScreen(nav: Nav) {
+fun DevicesScreen(nav: Nav, day: String? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf("all") }
+    var app by remember { mutableStateOf(if (day != null) "missax" else AppFilter.value) }
     var query by remember { mutableStateOf("") }
     var applied by remember { mutableStateOf("") }
-    val groups = rememberLoad { Api.get("/admin/device-groups") }
+    val groups = rememberLoad(app) { Api.get("/admin/device-groups?app=$app") }
     val items = remember { mutableStateListOf<JSONObject>() }
     var total by remember { mutableStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
@@ -64,7 +68,8 @@ fun DevicesScreen(nav: Nav) {
     suspend fun fetch(offset: Int) {
         loading = true
         try {
-            val r = Api.get("/admin/devices?filter=${Api.q(filter)}&q=${Api.q(applied)}&offset=$offset")
+            val r = Api.get("/admin/devices?filter=${Api.q(filter)}&q=${Api.q(applied)}&offset=$offset&app=$app" +
+                if (day != null) "&day=$day" else "")
             if (offset == 0) items.clear()
             items.addAll(r.list("items")); total = r.num("total"); error = null
         } catch (e: ApiError) {
@@ -72,10 +77,19 @@ fun DevicesScreen(nav: Nav) {
         }
         loading = false
     }
-    LaunchedEffect(filter, applied) { fetch(0) }
+    LaunchedEffect(filter, applied, app) { fetch(0) }
     LaunchedEffect(query) { delay(500); applied = query.trim() }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Gap) {
+        if (day == null) item {
+            Choice(listOf("missax" to "MISSA X TV", "old" to "Ancienne appli", "all" to "Toutes"), app) { app = it; AppFilter.value = it }
+        } else item {
+            Text("Nouveaux appareils MISSA X TV installés le $day (heure du Cameroun).", color = C.Muted, fontSize = 13.sp)
+        }
+        if (app == "old" && day == null) item {
+            Text("Ces appareils utilisent l'ancienne appli : ils restent servis, mais ne comptent pas dans les statistiques.",
+                color = C.Muted, fontSize = 13.sp)
+        }
         item { Field("Rechercher", query, { query = it }, hint = "Code, modèle, nom, téléphone ou e-mail du client") }
         item {
             val g = groups.data
@@ -125,6 +139,7 @@ private fun DeviceCard(d: JSONObject, onClick: () -> Unit) {
             Text(d.str("code"), color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Tag(state, color)
         }
+        if (d.str("app") == "old") Text("Ancienne appli", color = C.Orange, fontSize = 12.sp)
         Text(listOf(d.str("model"), d.str("version").let { if (it.isBlank()) "" else "v$it" }, d.str("country"))
             .filter { it.isNotBlank() }.joinToString(" · "), color = C.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("Vu ${Fmt.ago(d.num("lastSeen"))} · installé ${Fmt.ago(d.num("firstSeen"))}", color = C.Muted, fontSize = 13.sp)
@@ -138,7 +153,7 @@ fun DeviceScreen(nav: Nav, code: String) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val load = rememberLoad(code) {
-        Api.get("/admin/devices?filter=all&q=${Api.q(code)}").list("items").firstOrNull { it.str("code") == code }
+        Api.get("/admin/devices?filter=all&app=all&q=${Api.q(code)}").list("items").firstOrNull { it.str("code") == code }
             ?: throw ApiError(404, "Appareil introuvable.")
     }
     var days by remember { mutableStateOf("30") }
@@ -166,6 +181,8 @@ fun DeviceScreen(nav: Nav, code: String) {
                     Text(code, color = C.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Tag(state, color)
                 }
+                Line("Application", if (d.str("app") == "old") "Ancienne appli (hors statistiques)" else "MISSA X TV",
+                    if (d.str("app") == "old") C.Orange else C.Accent)
                 Line("Modèle", d.str("model").ifBlank { "—" })
                 Line("Version", d.str("version").ifBlank { "—" })
                 Line("Android", d.str("android").ifBlank { "—" })
@@ -222,9 +239,6 @@ fun DeviceScreen(nav: Nav, code: String) {
             Panel {
                 Title("Report depuis l'ancienne appli", "Passer le temps restant d'un code MISSA TV 360 PLUS sur ce code")
                 Ghost("Reporter un abonnement vers $code", Modifier.fillMaxWidth()) { nav.go(Page.CarryOver(to = code)) }
-                Ghost("Exception : garder utilisable (appareil de test)", Modifier.fillMaxWidth(), enabled = !busy) {
-                    act("/admin/legacy-exception", JSONObject().put("code", code), "Exception enregistrée pour $code.")
-                }
             }
         }
         item {

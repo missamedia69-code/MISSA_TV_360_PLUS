@@ -245,3 +245,23 @@ CREATE TABLE IF NOT EXISTS device_messages (
   read_at     INTEGER
 );
 CREATE INDEX IF NOT EXISTS device_messages_device ON device_messages(device_id, read_at);
+
+-- MISSA X TV : application de chaque appareil, téléchargement et plantage. Les statistiques de
+-- MISSA X Admin ne comptent que MISSA X TV, à partir de son premier téléchargement sur le site
+-- (settings.missax_stats_since). Les appareils de l'ancienne appli restent servis normalement
+-- et visibles dans la liste des appareils, hors statistiques.
+CREATE TABLE IF NOT EXISTS device_apps (
+  id   TEXT PRIMARY KEY,                 -- même empreinte que devices.id
+  app  TEXT NOT NULL,                    -- missax
+  at   INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS download_apps (
+  at       INTEGER NOT NULL,             -- même instant que downloads.at
+  app      TEXT NOT NULL,
+  country  TEXT
+);
+CREATE INDEX IF NOT EXISTS download_apps_at ON download_apps (at);
+CREATE TABLE IF NOT EXISTS crash_apps (
+  crash_id  INTEGER PRIMARY KEY,         -- crashes.id
+  app       TEXT NOT NULL
+);

@@ -417,58 +417,28 @@ fun CarryOverScreen(from0: String, to0: String) {
 @Composable
 fun RetireScreen() {
     val act = rememberAction()
-    var phrase by remember { mutableStateOf("") }
-    var exCode by remember { mutableStateOf("MISSA-") }
-    var confirmRetire by remember { mutableStateOf(false) }
-    val load = rememberLoad { Api.get("/admin/retire-old-app") }
+    val load = rememberLoad { Api.get("/admin/stats") }
     Screen(load) { r ->
-        val retired = r.optBoolean("retired")
+        val c = r.optJSONObject("contentAccess7d")
         item {
             Panel {
-                if (retired) {
-                    Title("MISSA TV 360 PLUS est arrêtée", "Depuis le ${Fmt.dateTime(r.num("at"))}")
-                    Text("Ses appareils voient l'écran « télécharger MISSA X TV ». La protection des contenus reste active. " +
-                        "Exceptions (appareils de test) : ${r.optInt("exceptions")}.", color = C.Muted, fontSize = 14.sp)
-                } else {
-                    Title("Arrêt définitif de MISSA TV 360 PLUS", "Sans retour possible")
-                    Text("Tous les appareils connus aujourd'hui seront considérés comme l'ancienne appli : ils verront l'écran « télécharger MISSA X TV » " +
-                        "et ne recevront plus de contenus. Les abonnés en cours se reportent ensuite à la main (Report d'abonnement).",
-                        color = C.Muted, fontSize = 14.sp)
-                    Text("Tapez : ${r.str("confirm")}", color = C.Orange, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Field("Phrase de confirmation", phrase, { phrase = it })
-                    Btn("Arrêter définitivement", Modifier.fillMaxWidth(), C.Red, enabled = phrase == r.str("confirm")) { confirmRetire = true }
-                }
-            }
-        }
-        item {
-            Panel {
-                Title("Exception pour un appareil de test", "Appareil MISSA X TV apparu avant l'arrêt, gardé utilisable")
-                Field("Code", exCode, { exCode = it.uppercase().trim() })
-                Grid(2, 2, gap = 8) { i, m ->
-                    if (i == 0) Btn("Ajouter", m, enabled = exCode.length > 6) {
-                        act { Api.post("/admin/legacy-exception", JSONObject().put("code", exCode)); load.reload(); "Exception ajoutée." }
-                    } else Ghost("Retirer", m, C.Red, enabled = exCode.length > 6) {
-                        act { Api.post("/admin/legacy-exception", JSONObject().put("code", exCode).put("remove", true)); load.reload(); "Exception retirée." }
-                    }
-                }
-            }
-        }
-        item {
-            Panel {
-                Title("Protection des contenus", "Active : les contenus sont refusés sans jeton de licence valide")
+                Title("Protection des contenus", "Active : les contenus sont refusés sans licence valide (essai, abonnement ou délai de grâce)")
+                Line("Mode actuel", if (c.str("mode") == "on") "Active" else "Observation seulement", if (c.str("mode") == "on") C.Green else C.Orange)
+                Line("Avec licence (7 j)", Fmt.n(c.num("withToken")))
+                Line("Sans licence (7 j)", Fmt.n(c.num("without")))
                 Grid(2, 2, gap = 8) { i, m ->
                     if (i == 0) Btn("Activer", m, C.Green) {
-                        act { Api.post("/admin/content-gating", JSONObject().put("mode", "on")); "Protection activée." }
-                    } else Ghost("Observer seulement", m, enabled = !retired) {
-                        act { Api.post("/admin/content-gating", JSONObject().put("mode", "log")); "Protection en observation." }
+                        act { Api.post("/admin/content-gating", JSONObject().put("mode", "on")); load.reload(); "Protection activée." }
+                    } else Ghost("Observer seulement", m) {
+                        act { Api.post("/admin/content-gating", JSONObject().put("mode", "log")); load.reload(); "Protection en observation." }
                     }
                 }
             }
         }
-    }
-    if (confirmRetire) Confirm("Arrêter MISSA TV 360 PLUS ?", "C'est définitif. Aucune route ne permet de revenir en arrière.", "Arrêter", true,
-        { confirmRetire = false }) {
-        act { Api.post("/admin/retire-old-app", JSONObject().put("confirm", phrase)); phrase = ""; load.reload(); "Ancienne appli arrêtée." }
+        item {
+            Text("L'ancienne appli n'est pas arrêtée : ses utilisateurs (essai ou abonnement) restent servis normalement. " +
+                "Ils apparaissent dans « Appareils », filtre « Ancienne appli », hors statistiques.", color = C.Muted, fontSize = 13.sp)
+        }
     }
 }
 

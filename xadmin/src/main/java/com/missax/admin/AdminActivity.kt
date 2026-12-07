@@ -57,6 +57,8 @@ sealed class Page(val title: String) {
     data object Promos : Page("Bannières")
     data object More : Page("Plus")
     data object Stats : Page("Statistiques")
+    data object Downloads : Page("Téléchargements du site")
+    data class DayDevices(val day: String) : Page("Installés le $day")
     data class Device(val code: String) : Page(code)
     data class Messages(val code: String = "") : Page("Messages personnels")
     data class PromoEdit(val promo: JSONObject?) : Page(if (promo == null) "Nouvelle bannière" else "Modifier la bannière")
@@ -65,7 +67,7 @@ sealed class Page(val title: String) {
     data object Announce : Page("Annonce dans l'appli")
     data object Reminder : Page("Rappel de mise à jour")
     data class CarryOver(val from: String = "", val to: String = "") : Page("Report d'abonnement")
-    data object Retire : Page("Ancienne appli")
+    data object Retire : Page("Protection des contenus")
     data object Grant : Page("Jours offerts")
     data object SebPay : Page("Clients SebPay")
 }
@@ -168,6 +170,8 @@ private fun Main(onLogout: () -> Unit) {
                 Page.Home -> HomeScreen(nav)
                 Page.Stats -> StatsScreen()
                 Page.Devices -> DevicesScreen(nav)
+                Page.Downloads -> DownloadsScreen(nav)
+                is Page.DayDevices -> DevicesScreen(nav, page.day)
                 is Page.Device -> DeviceScreen(nav, page.code)
                 Page.Tickets -> TicketsScreen(nav) { openTickets = it }
                 Page.Promos -> PromosScreen(nav)
@@ -237,11 +241,12 @@ fun MoreScreen(nav: Nav, onLogout: () -> Unit) {
         item { MenuRow("Rappel de mise à jour", "Versions en circulation, rappel aux retardataires") { nav.go(Page.Reminder) } }
         item { MenuRow("Plantages", "Regroupés par cause, alerte quand ils augmentent") { nav.go(Page.Crashes) } }
         item { MenuRow("Statistiques détaillées", "48 h, 30 jours, heures, pays, provenance, modèles") { nav.go(Page.Stats) } }
-        item { MenuRow("Ancienne appli et protection", "Arrêt définitif de MISSA TV 360 PLUS, exceptions") { nav.go(Page.Retire) } }
+        item { MenuRow("Téléchargements du site", "Par jour et cumulés, nouveaux appareils de chaque jour") { nav.go(Page.Downloads) } }
+        item { MenuRow("Protection des contenus", "Refuser les contenus sans licence valide") { nav.go(Page.Retire) } }
         item { Title("Compte") }
         item { MenuRow("Page d'administration du site", Api.SITE + "/admin/") { open(ctx, Api.SITE + "/admin/") } }
         item { MenuRow("Se déconnecter", "Le mot de passe est effacé de ce téléphone") { confirm = true } }
-        item { Text("MISSA X Admin 1.0", color = C.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        item { Text("MISSA X Admin 1.1", color = C.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
     }
     if (confirm) Confirm("Se déconnecter ?", "Il faudra saisir à nouveau le mot de passe administrateur.", "Se déconnecter",
         onDismiss = { confirm = false }, onOk = onLogout)

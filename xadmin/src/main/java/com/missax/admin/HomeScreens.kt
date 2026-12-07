@@ -16,7 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
 
-private class HomeData(val stats: JSONObject, val details: JSONObject?)
+private class HomeData(val stats: JSONObject, val details: JSONObject?, val daily: JSONObject?)
 
 @Composable
 fun HomeScreen(nav: Nav) {
@@ -24,7 +24,8 @@ fun HomeScreen(nav: Nav) {
         coroutineScope {
             val s = async { Api.get("/admin/stats") }
             val d = async { runCatching { Api.get("/admin/details") }.getOrNull() }
-            HomeData(s.await(), d.await())
+            val y = async { runCatching { Api.get("/admin/downloads-daily") }.getOrNull() }
+            HomeData(s.await(), d.await(), y.await())
         }
     }
     Screen(load) { data ->
@@ -34,6 +35,30 @@ fun HomeScreen(nav: Nav) {
                 Title("Aujourd'hui", "Mis à jour ${Fmt.ago(s.num("serverTime"))}")
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Ghost("Actualiser", onClick = load.reload)
+            }
+        }
+        if (!s.optBoolean("statsStarted")) item {
+            Panel {
+                Title("Statistiques de MISSA X TV pas encore commencées")
+                Text("Elles démarrent au premier téléchargement de MISSA X TV sur le site. Les appareils de l'ancienne appli " +
+                    "restent servis et visibles dans « Appareils » (Ancienne appli), mais ne comptent pas dans ces chiffres.",
+                    color = C.Muted, fontSize = 14.sp)
+            }
+        }
+        data.daily?.takeIf { it.optBoolean("started") }?.let { y ->
+            val today = y.list("days").firstOrNull()
+            item {
+                Title("Téléchargements sur le site", "Depuis le ${Fmt.date(y.num("since"))} · touchez pour le détail")
+                Grid(4, 2) { i, m ->
+                    when (i) {
+                        0 -> Stat("Téléchargés aujourd'hui", Fmt.n(today.num("downloads")), m, C.Blue) { nav.go(Page.Downloads) }
+                        1 -> Stat("Nouveaux appareils aujourd'hui", Fmt.n(today.num("installs")), m, C.Accent) {
+                            today?.let { nav.go(Page.DayDevices(it.str("day"))) }
+                        }
+                        2 -> Stat("Téléchargements cumulés", Fmt.n(y.num("totalDownloads")), m, C.Blue) { nav.go(Page.Downloads) }
+                        else -> Stat("Appareils cumulés", Fmt.n(y.num("totalInstalls")), m, C.Accent) { nav.go(Page.Downloads) }
+                    }
+                }
             }
         }
         item {
@@ -188,3 +213,59 @@ fun StatsScreen() {
 
 /** Ligne d'espacement standard. */
 val Gap = Arrangement.spacedBy(10.dp)
+
+/** Suivi des téléchargements du site : chaque jour, et le cumul depuis le premier. */
+@Composable
+fun DownloadsScreen(nav: Nav) {
+    val load = rememberLoad { Api.get("/admin/downloads-daily") }
+    Screen(load) { y ->
+        if (!y.optBoolean("started")) {
+            item {
+                Panel {
+                    Title("Pas encore de téléchargement de MISSA X TV")
+                    Text("Le suivi commence au premier téléchargement de MISSA X TV sur le site.", color = C.Muted, fontSize = 14.sp)
+                }
+            }
+            return@Screen
+        }
+        val days = y.list("days")
+        item {
+            Grid(2, 2) { i, m ->
+                if (i == 0) Stat("Téléchargements cumulés", Fmt.n(y.num("totalDownloads")), m, C.Blue, "depuis le ${Fmt.date(y.num("since"))}")
+                else Stat("Appareils cumulés", Fmt.n(y.num("totalInstalls")), m, C.Accent, "installés et ouverts")
+            }
+        }
+        if (days.size > 1) item {
+            Panel {
+                Title("Cumul")
+                val asc = days.reversed()
+                LineChart(asc.map { it.str("day") }, listOf(
+                    Series("Téléchargements", C.Blue, asc.map { it.num("totalDownloads") }),
+                    Series("Appareils", C.Accent, asc.map { it.num("totalInstalls") }),
+                ))
+            }
+        }
+        item {
+            Text("Par jour (heure du Cameroun). Touchez un jour pour voir ses nouveaux appareils. " +
+                "Un téléchargement n'est pas lié à un appareil : l'appareil apparaît quand l'appli est ouverte.",
+                color = C.Muted, fontSize = 13.sp)
+        }
+        days.forEach { d ->
+            item(key = d.str("day")) {
+                Panel(onClick = { nav.go(Page.DayDevices(d.str("day"))) }) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(d.str("day"), color = C.Text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            modifier = Modifier.weight(1f))
+                        Text("›", color = C.Muted, fontSize = 22.sp)
+                    }
+                    Grid(2, 2) { i, m ->
+                        if (i == 0) Text("${Fmt.n(d.num("downloads"))} téléchargement(s)", color = C.Blue, fontSize = 14.sp, modifier = m)
+                        else Text("${Fmt.n(d.num("installs"))} nouvel(s) appareil(s)", color = C.Accent, fontSize = 14.sp, modifier = m)
+                    }
+                    Text("Cumul : ${Fmt.n(d.num("totalDownloads"))} téléchargements · ${Fmt.n(d.num("totalInstalls"))} appareils",
+                        color = C.Muted, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
