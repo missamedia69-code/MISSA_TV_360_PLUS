@@ -24,4 +24,8 @@
     <string name="load_failed">Impossible d\'ouvrir ce contenu.</string>
     <string name="all_failed">Aucune source ne fonctionne pour le moment.</string>
     <string name="zap_hint">▲ ▼ pour changer de chaîne</string>
+    <string name="search_in">Rechercher dans</string>
+    <string name="search_in_hint">Rechercher dans %1$s…</string>
+    <string name="search_already_in">Dans %1$s</string>
+    <string name="search_choose_universe">Où voulez-vous chercher ?</string>
 </resources>

@@ -23,4 +23,8 @@
     <string name="load_failed">This title could not be opened.</string>
     <string name="all_failed">No source is working right now.</string>
     <string name="zap_hint">▲ ▼ to change channel</string>
+    <string name="search_in">Search in</string>
+    <string name="search_in_hint">Search in %1$s…</string>
+    <string name="search_already_in">In %1$s</string>
+    <string name="search_choose_universe">Where do you want to search?</string>
 </resources>

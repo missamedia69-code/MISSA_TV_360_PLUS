@@ -213,7 +213,8 @@ object Universes {
         }
     }
 
-    private fun allowed(api: MainAPI, universe: String): Boolean {
+    /** L'extension [api] a-t-elle sa place dans l'univers [universe] ? (aussi pour la recherche) */
+    fun allowed(api: MainAPI, universe: String): Boolean {
         val configured = Extensions.universesOf(api)
         if (configured.isEmpty()) return universe !in EXPLICIT_ONLY
         return universe in configured
