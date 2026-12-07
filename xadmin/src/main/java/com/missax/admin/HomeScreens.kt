@@ -185,7 +185,7 @@ fun StatsScreen() {
         item {
             Panel {
                 Title("Pays", "30 derniers jours")
-                Ranking(d.list("countries").map { it.str("country").ifBlank { "?" } to it.num("n") }, C.Blue, 15)
+                Ranking(d.list("countries").map { Pays.label(it.str("country")) to it.num("n") }, C.Blue, 15)
             }
         }
         item {
@@ -204,7 +204,7 @@ fun StatsScreen() {
             Panel {
                 Title("Derniers téléchargements")
                 d.list("recent").forEach { r ->
-                    Line(Fmt.dateTime(r.num("at")), listOf(r.str("country").ifBlank { "?" }, r.str("source")).joinToString(" · "))
+                    Line(Fmt.dateTime(r.num("at")), listOf(Pays.label(r.str("country")), r.str("source")).joinToString(" · "))
                 }
             }
         }

@@ -91,6 +91,21 @@ fun AdminTheme(content: @Composable () -> Unit) {
 
 // ------------------------------------------------------------------ formats
 
+/** Pays d'un code ISO à 2 lettres (vu par Cloudflare) : drapeau et nom en français. */
+object Pays {
+    fun flag(cc: String): String {
+        val c = cc.trim().uppercase()
+        if (c.length != 2 || !c.all { it in 'A'..'Z' }) return "\uD83C\uDF10"
+        return String(Character.toChars(0x1F1E6 + (c[0] - 'A'))) + String(Character.toChars(0x1F1E6 + (c[1] - 'A')))
+    }
+    fun name(cc: String): String {
+        val c = cc.trim().uppercase()
+        if (c.length != 2 || !c.all { it in 'A'..'Z' }) return "Pays inconnu"
+        return Locale("", c).getDisplayCountry(Locale.FRENCH).replaceFirstChar { it.uppercase() }.ifBlank { c }
+    }
+    fun label(cc: String) = flag(cc) + " " + name(cc)
+}
+
 object Fmt {
     private val fr = Locale.FRENCH
     fun n(v: Long): String = NumberFormat.getIntegerInstance(fr).format(v)

@@ -258,7 +258,7 @@ fun ContactsScreen() {
                         Text(c.str("value"), color = C.Text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Tag(if (c.str("type") == "whatsapp") "WhatsApp" else "E-mail", if (c.str("type") == "whatsapp") C.Green else C.Blue)
                     }
-                    Text(listOf(c.str("code"), c.str("model"), c.str("country"), c.str("lang").uppercase(),
+                    Text(listOf(c.str("code"), c.str("model"), c.str("country").let { if (it.isBlank()) "" else Pays.label(it) }, c.str("lang").uppercase(),
                         if (c.str("app") == "missax") "MISSA X TV" else "Ancienne appli").filter { it.isNotBlank() }.joinToString(" · "),
                         color = C.Muted, fontSize = 12.sp)
                     Text("Inscrit le ${Fmt.date(c.num("created_at"))}" +
