@@ -1592,7 +1592,8 @@ async function statsScope(env, now) {
     downloads: `(SELECT at, country FROM download_apps WHERE at >= ${from} AND app = 'missax')`,
     variants: `(SELECT * FROM download_variants WHERE at >= ${from} AND at IN (SELECT at FROM download_apps))`,
     sources: `(SELECT * FROM download_sources WHERE at >= ${from} AND at IN (SELECT at FROM download_apps))`,
-    crashes: `(SELECT * FROM crashes WHERE at >= ${from} AND id IN (SELECT crash_id FROM crash_apps))`,
+    // Plantages : toujours visibles (même avant le départ des statistiques), pour corriger vite.
+    crashes: `(SELECT * FROM crashes WHERE id IN (SELECT crash_id FROM crash_apps))`,
     payments: `(SELECT * FROM payments WHERE created_at >= ${from} AND device_id IN (SELECT id FROM device_apps))`,
     pings: `(SELECT * FROM device_pings WHERE id IN (SELECT id FROM devices WHERE first_seen >= ${from} AND id IN (SELECT id FROM device_apps)))`,
   };
