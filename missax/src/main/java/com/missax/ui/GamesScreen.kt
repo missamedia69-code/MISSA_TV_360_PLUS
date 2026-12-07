@@ -212,7 +212,7 @@ private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () 
 
 /**
  * Bannière de l'univers Jeux (demande du propriétaire) : présente l'émulateur Neo Geo intégré,
- * avec trois jaquettes du catalogue en éventail à droite.
+ * avec une console de salon rétro et sa manette dessinées à droite.
  */
 @Composable
 private fun EmulatorBanner(games: List<Games.Game>, compact: Boolean) {
@@ -222,22 +222,8 @@ private fun EmulatorBanner(games: List<Games.Game>, compact: Boolean) {
         Modifier.fillMaxWidth().height(if (compact) 150.dp else 190.dp)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95), Color(0xFF0F172A))), shape),
     ) {
-        // Jaquettes en éventail (décor), à droite.
-        Row(
-            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy((-28).dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            games.mapNotNull { it.coverUrl }.take(3).forEachIndexed { i, url ->
-                AsyncImage(
-                    url, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.height(if (compact) (if (i == 1) 112 else 96).dp else (if (i == 1) 150 else 128).dp)
-                        .aspectRatio(3f / 4f).graphicsLayer { rotationZ = (i - 1) * 8f }
-                        .background(XColors.SurfaceHigh, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp)),
-                )
-            }
-        }
+        // Console de salon rétro et sa manette, dessinées (décor), à droite.
+        ConsoleArt(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).height(if (compact) 110.dp else 150.dp).aspectRatio(1.45f))
         Column(
             Modifier.align(Alignment.CenterStart).fillMaxWidth(if (compact) 0.62f else 0.55f).padding(start = 16.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -252,5 +238,37 @@ private fun EmulatorBanner(games: List<Games.Game>, compact: Boolean) {
                 maxLines = if (compact) 3 else 3, overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** Console rétro générique (boîtier, fente à cartouche) et manette (croix, boutons), au Canvas. */
+@Composable
+private fun ConsoleArt(modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        fun r(x: Float, y: Float, rw: Float, rh: Float, c: Color, rad: Float = 0.04f) = drawRoundRect(
+            c, topLeft = androidx.compose.ui.geometry.Offset(x * w, y * h), size = androidx.compose.ui.geometry.Size(rw * w, rh * h),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(rad * w),
+        )
+        // Console : boîtier clair, bande sombre, fente à cartouche, deux boutons, voyant.
+        r(0.30f, 0.04f, 0.68f, 0.52f, Color(0xFFD6D3D1))
+        r(0.30f, 0.38f, 0.68f, 0.18f, Color(0xFF44403C))
+        r(0.40f, 0.10f, 0.48f, 0.14f, Color(0xFF292524), 0.015f)
+        r(0.36f, 0.43f, 0.09f, 0.07f, Color(0xFFDC2626), 0.01f)
+        r(0.48f, 0.43f, 0.09f, 0.07f, Color(0xFFDC2626), 0.01f)
+        drawCircle(Color(0xFFEF4444), radius = 0.012f * w, center = androidx.compose.ui.geometry.Offset(0.92f * w, 0.47f * h))
+        // Câble de la manette.
+        drawLine(Color(0xFF94A3B8), androidx.compose.ui.geometry.Offset(0.40f * w, 0.56f * h),
+            androidx.compose.ui.geometry.Offset(0.30f * w, 0.66f * h), strokeWidth = 0.012f * w)
+        // Manette : corps sombre, croix directionnelle, select / start, deux boutons rouges.
+        r(0.02f, 0.62f, 0.60f, 0.34f, Color(0xFF1F2937), 0.05f)
+        r(0.04f, 0.65f, 0.56f, 0.28f, Color(0xFF374151), 0.04f)
+        r(0.10f, 0.741f, 0.12f, 0.058f, Color(0xFF0B0F17), 0.008f)
+        r(0.14f, 0.69f, 0.04f, 0.16f, Color(0xFF0B0F17), 0.008f)
+        r(0.27f, 0.79f, 0.06f, 0.035f, Color(0xFF9CA3AF), 0.02f)
+        r(0.35f, 0.79f, 0.06f, 0.035f, Color(0xFF9CA3AF), 0.02f)
+        drawCircle(Color(0xFFDC2626), radius = 0.032f * w, center = androidx.compose.ui.geometry.Offset(0.47f * w, 0.80f * h))
+        drawCircle(Color(0xFFDC2626), radius = 0.032f * w, center = androidx.compose.ui.geometry.Offset(0.55f * w, 0.75f * h))
     }
 }

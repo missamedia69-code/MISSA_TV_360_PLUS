@@ -30,6 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -75,6 +80,12 @@ object Stage {
     var item by mutableStateOf<XItem?>(null)
         private set
 
+    /**
+     * Musique : la vidéo du titre écouté est affichée dans la bannière. Le titre est chargé
+     * image + son dès le départ (Audio), donc le passage audio ↔ vidéo est instantané.
+     */
+    var musicVideo by mutableStateOf(false)
+
     /** Plein écran ouvert depuis la bannière : au retour, la vidéo continue dans la bannière. */
     var expanded = false
 
@@ -91,14 +102,14 @@ object Stage {
     fun roomy(context: Context) = context.resources.configuration.screenHeightDp >= 520
 
     /** Lit [item] (vidéo YouTube) dans la bannière, en reprenant à la position enregistrée. */
-    fun play(context: Context, item: XItem) {
+    fun play(context: Context, item: XItem, startMs: Long? = null) {
         val app = context.applicationContext
         if (XPlayer.state.value.audio != null) Audio.stop()
         universe = Nav.universe
         this.item = item
         val where = Nav.universe.id
         XApp.scope.launch {
-            val start = Library.position(item.apiName, item.url)?.takeIf { !it.watched }?.positionMs ?: 0L
+            val start = startMs ?: Library.position(item.apiName, item.url)?.takeIf { !it.watched }?.positionMs ?: 0L
             val meta = PlayMeta(item, where, item.url, item.name, startMs = start, episodes = listOf(Ep(item.url, item.name)))
             withContext(Dispatchers.Main) { Links.play(app, null, meta) }
         }
@@ -130,7 +141,7 @@ object Stage {
         Nav.current == Screen.Main && Nav.page == Page.UNIVERSE && listensIn(Nav.universe, kind)
 }
 
-/** Hauteur de la bannière-lecteur : 16:9 sur téléphone, 300 dp sur tablette. */
+/** Hauteur de l'image de la bannière-lecteur : 16:9 sur téléphone, 300 dp sur tablette. */
 private fun Modifier.stageSize(wide: Boolean) = if (wide) fillMaxWidth().height(300.dp) else fillMaxWidth().aspectRatio(16f / 9f)
 
 /**
@@ -141,54 +152,67 @@ private fun Modifier.stageSize(wide: Boolean) = if (wide) fillMaxWidth().height(
 fun StageBanner(u: XUniverse, wide: Boolean, fallback: @Composable () -> Unit) {
     val ps by XPlayer.state.collectAsState()
     when {
-        Stage.universe == u && Stage.item != null -> VideoStage(u, wide)
+        Stage.universe == u && Stage.item != null -> VideoStage(wide)
         Stage.listensIn(u, ps.audio?.kind) -> AudioStage(wide)
         else -> fallback()
     }
 }
 
+/** Image du lecteur (sans commandes propres quand [controls] est faux). */
 @OptIn(UnstableApi::class)
 @Composable
-private fun VideoStage(u: XUniverse, wide: Boolean) {
+private fun StageVideo(controls: Boolean, modifier: Modifier) {
     val context = LocalContext.current
+    AndroidView(
+        factory = {
+            PlayerView(it).apply {
+                useController = controls
+                controllerShowTimeoutMs = 2_500
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                player = XPlayer.player(context)
+            }
+        },
+        onRelease = { it.player = null },
+        modifier = modifier,
+    )
+}
+
+/**
+ * Vidéo dans la bannière (Docs & Live, Enfants) : l'image, puis le titre dessous ; la bannière
+ * s'arrête au titre, les rangées défilent sous lui (demande du propriétaire).
+ */
+@Composable
+private fun VideoStage(wide: Boolean) {
     val state by XPlayer.state.collectAsState()
     val item = Stage.item ?: return
-    Box(Modifier.stageSize(wide).background(Color.Black)) {
-        AndroidView(
-            factory = {
-                PlayerView(it).apply {
-                    useController = true
-                    controllerShowTimeoutMs = 2_500
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    player = XPlayer.player(context)
-                }
-            },
-            onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp,
-            modifier = Modifier.align(Alignment.Center))
-        // Barre du haut : titre, retour à l'écoute (musique), plein écran, fermer.
-        Row(
-            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent)))
-                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(state.title.ifBlank { item.name }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (u == XUniverse.MUSIC && Play.isMusic(item)) StageButton("♪", stringResource(R.string.stage_audio)) {
-                Stage.close()
-                Audio.play(context, listOf(item), 0, AudioInfo.Kind.MUSIC)
+    Column(Modifier.fillMaxWidth().background(XColors.Surface)) {
+        Box(Modifier.stageSize(wide).background(Color.Black)) {
+            StageVideo(controls = true, modifier = Modifier.fillMaxSize())
+            if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.Center))
+            Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                StageButton("⛶", stringResource(R.string.tv_fullscreen)) { Stage.expand() }
+                StageButton("✕", stringResource(R.string.close)) { Stage.close() }
             }
-            StageButton("⛶", stringResource(R.string.tv_fullscreen)) { Stage.expand() }
-            StageButton("✕", stringResource(R.string.close)) { Stage.close() }
         }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(state.title.ifBlank { item.name }, color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+            item.subtitle?.takeIf { it.isNotBlank() }?.let {
+                Text(it, color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
     }
 }
 
-/** Lecteur audio de la bannière : pochette, titre, avance, commandes, clip (musique). */
+/**
+ * Lecteur audio de la bannière (Musique, Podcasts, Radio), en trois étages qui ne se chevauchent
+ * jamais : pochette (ou vidéo du titre) et titre ; barre d'avance fine ; commandes. En musique,
+ * « Vidéo » montre l'image du titre déjà chargée : pas d'attente.
+ */
 @Composable
 private fun AudioStage(wide: Boolean) {
     val context = LocalContext.current
@@ -197,77 +221,122 @@ private fun AudioStage(wide: Boolean) {
     val pb = rememberPlayback()
     val audio = state.audio ?: return
     val item = q.current
-    var seeking by remember { mutableStateOf<Float?>(null) }
-    Box(Modifier.stageSize(wide).background(XColors.Surface)) {
-        // Fond : la pochette agrandie, floutée et assombrie (couleurs du titre écouté).
-        audio.artwork?.let {
-            AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(24.dp).alpha(0.55f))
+    val music = item != null && Play.isMusic(item)
+    val hasVideo = state.current?.audioUrl != null
+    val showVideo = music && Stage.musicVideo && hasVideo
+    Column(Modifier.fillMaxWidth().background(XColors.Surface)) {
+        Box(Modifier.fillMaxWidth()) {
+            // Fond : la pochette floutée et assombrie (couleurs du titre écouté).
+            if (!showVideo) audio.artwork?.let {
+                AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().blur(24.dp).alpha(0.45f))
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x55000000), XColors.Surface))))
+            }
+            if (showVideo) {
+                Box(Modifier.stageSize(wide).background(Color.Black)) {
+                    StageVideo(controls = false, modifier = Modifier.fillMaxSize())
+                    Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                        StageButton("✕", stringResource(R.string.close)) { Stage.musicVideo = false; Audio.stop() }
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(audio.artwork, if (wide) 120 else 76)
+                    Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(when (audio.kind) {
+                                AudioInfo.Kind.RADIO -> R.string.universe_radio_title
+                                AudioInfo.Kind.MUSIC -> R.string.universe_music_title
+                                AudioInfo.Kind.PODCAST -> R.string.universe_podcasts_title
+                            }).uppercase() + "  ·  " + stringResource(R.string.radio_now_playing),
+                            color = XColors.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1,
+                        )
+                        Text(state.title, color = XColors.Text, fontSize = if (wide) 19.sp else 15.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (wide) 23.sp else 19.sp)
+                        Text(
+                            when {
+                                state.failed -> stringResource(R.string.audio_unavailable)
+                                state.sources.isEmpty() -> stringResource(R.string.loading)
+                                audio.kind == AudioInfo.Kind.RADIO -> "● " + stringResource(R.string.badge_live) +
+                                    (audio.artist?.let { "  ·  $it" } ?: "")
+                                else -> audio.artist ?: item?.subtitle.orEmpty()
+                            },
+                            color = when {
+                                state.failed -> XColors.Error
+                                audio.kind == AudioInfo.Kind.RADIO && state.sources.isNotEmpty() -> XColors.Live
+                                else -> XColors.TextDim
+                            },
+                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Column {
+                        StageButton("✕", stringResource(R.string.close)) { Stage.musicVideo = false; Audio.stop() }
+                        StageButton("⤢", stringResource(R.string.stage_open)) { Nav.open(Screen.NowPlaying) }
+                    }
+                }
+            }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), XColors.Background.copy(alpha = 0.92f)))))
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(when (audio.kind) {
-                        AudioInfo.Kind.RADIO -> R.string.universe_radio_title
-                        AudioInfo.Kind.MUSIC -> R.string.universe_music_title
-                        AudioInfo.Kind.PODCAST -> R.string.universe_podcasts_title
-                    }).uppercase() + "  ·  " + stringResource(R.string.radio_now_playing),
-                    color = XColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                StageButton("⤢", stringResource(R.string.stage_open)) { Nav.open(Screen.NowPlaying) }
-                StageButton("✕", stringResource(R.string.close)) { Audio.stop() }
-            }
-            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Cover(audio.artwork, if (wide) 150 else 96)
-                Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                    Text(state.title, color = XColors.Text, fontSize = if (wide) 20.sp else 16.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (wide) 24.sp else 20.sp)
-                    Text(
-                        when {
-                            state.failed -> stringResource(R.string.audio_unavailable)
-                            state.sources.isEmpty() -> stringResource(R.string.loading)
-                            else -> audio.artist ?: item?.subtitle.orEmpty()
-                        },
-                        color = if (state.failed) XColors.Error else XColors.TextDim, fontSize = 13.sp, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (audio.kind == AudioInfo.Kind.RADIO && state.sources.isNotEmpty() && !state.failed) {
-                        Text("● " + stringResource(R.string.badge_live), color = XColors.Live, fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-                    }
-                    if (item != null && Play.isMusic(item)) {
-                        ActionLink(stringResource(R.string.stage_video), icon = "▶", modifier = Modifier.padding(top = 2.dp)) {
-                            Audio.stop()
-                            Stage.play(context, item)
-                        }
-                    }
-                }
-            }
-            if (pb.duration > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatTime(((seeking ?: (pb.position.toFloat() / pb.duration)) * pb.duration).toLong()),
-                        color = XColors.TextDim, fontSize = 11.sp)
-                    Slider(
-                        value = seeking ?: (pb.position.toFloat() / pb.duration).coerceIn(0f, 1f),
-                        onValueChange = { seeking = it },
-                        onValueChangeFinished = { seeking?.let { XPlayer.seekTo((it * pb.duration).toLong()) }; seeking = null },
-                        colors = SliderDefaults.colors(thumbColor = XColors.Accent, activeTrackColor = XColors.Accent,
-                            inactiveTrackColor = Color(0x33FFFFFF)),
-                        modifier = Modifier.weight(1f).height(28.dp).padding(horizontal = 8.dp),
-                    )
-                    Text(formatTime(pb.duration), color = XColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        if (pb.duration > 0) SeekBar(pb, Modifier.padding(horizontal = 16.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (q.queue.size > 1) RoundIcon("⏮", size = 38) { Audio.previous() }
-                if (pb.duration > 0) RoundIcon("↺", size = 38) { XPlayer.seekBy(-15_000) }
-                RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true, size = 46) { XPlayer.toggle() }
-                if (pb.duration > 0) RoundIcon("↻", size = 38) { XPlayer.seekBy(30_000) }
-                if (q.queue.size > 1) RoundIcon("⏭", size = 38) { Audio.next() }
+                if (q.queue.size > 1) RoundIcon("⏮", size = 36) { Audio.previous() }
+                if (pb.duration > 0 && !music) RoundIcon("↺", size = 36) { XPlayer.seekBy(-15_000) }
+                RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true, size = 44) { XPlayer.toggle() }
+                if (pb.duration > 0 && !music) RoundIcon("↻", size = 36) { XPlayer.seekBy(30_000) }
+                if (q.queue.size > 1) RoundIcon("⏭", size = 36) { Audio.next() }
+            }
+            if (music && item != null) {
+                // Audio ↔ vidéo : l'image est déjà là (même lecture), sinon on la charge à la même seconde.
+                GridTab(if (showVideo) "♪  " + stringResource(R.string.stage_audio_short) else "▶  " + stringResource(R.string.stage_video_short),
+                    selected = showVideo, modifier = Modifier.width(104.dp)) {
+                    if (hasVideo) Stage.musicVideo = !Stage.musicVideo
+                    else { val at = XPlayer.position(); Audio.stop(); Stage.play(context, item, at) }
+                }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
+    }
+}
+
+/** Barre d'avance fine (4 dp) avec les temps de part et d'autre ; toucher ou glisser pour avancer. */
+@Composable
+private fun SeekBar(pb: Playback, modifier: Modifier = Modifier) {
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val fraction = drag ?: (pb.position.toFloat() / pb.duration).coerceIn(0f, 1f)
+    val accent = XColors.Accent
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(formatTime((fraction * pb.duration).toLong()), color = XColors.TextDim, fontSize = 11.sp, maxLines = 1)
+        var width by remember { mutableStateOf(1) }
+        Box(
+            Modifier.weight(1f).height(24.dp).padding(horizontal = 10.dp)
+                .onSizeChanged { width = it.width.coerceAtLeast(1) }
+                .pointerInput(pb.duration) {
+                    detectTapGestures { o -> XPlayer.seekTo(((o.x / width).coerceIn(0f, 1f) * pb.duration).toLong()) }
+                }
+                .pointerInput(pb.duration) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> drag = (o.x / width).coerceIn(0f, 1f) },
+                        onDragEnd = { drag?.let { XPlayer.seekTo((it * pb.duration).toLong()) }; drag = null },
+                        onDragCancel = { drag = null },
+                    ) { change, _ -> drag = (change.position.x / width).coerceIn(0f, 1f) }
+                }
+                .drawBehind {
+                    val y = size.height / 2
+                    val h = 4.dp.toPx()
+                    drawRoundRect(Color(0x33FFFFFF), topLeft = androidx.compose.ui.geometry.Offset(0f, y - h / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h))
+                    drawRoundRect(accent, topLeft = androidx.compose.ui.geometry.Offset(0f, y - h / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width * fraction, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h))
+                    drawCircle(accent, radius = 6.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width * fraction, y))
+                },
+        )
+        Text(formatTime(pb.duration), color = XColors.TextDim, fontSize = 11.sp, maxLines = 1)
     }
 }
 

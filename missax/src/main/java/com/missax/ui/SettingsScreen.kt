@@ -191,7 +191,6 @@ fun SettingsPage() {
             }
         }
         item { SettingRow(stringResource(R.string.set_legal)) { open = Open.LEGAL } }
-        item { SettingRow(stringResource(R.string.set_licenses)) { open = Open.LICENSES } }
     }
 
     val close: () -> Unit = { open = null; tick++ }

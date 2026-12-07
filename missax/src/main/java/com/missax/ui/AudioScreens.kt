@@ -245,55 +245,67 @@ fun PodcastScreen(show: XItem) {
     val byData = progress.associateBy { it.dataKey }
     val favorite by Library.favoriteKeys.collectAsState()
     val first = remember { FocusRequester() }
+    val ps by XPlayer.state.collectAsState()
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val playingHere = ps.audio?.kind == AudioInfo.Kind.PODCAST && Audio.state.collectAsState().value.show?.url == show.url
+    val pad = if (wide) 24.dp else 16.dp
+    // Mise en page téléphone revue (demande du propriétaire) : l'épisode écouté se lit dans la
+    // bannière-lecteur fixe en haut ; dessous, l'en-tête compact du podcast (pochette, titre,
+    // boutons côte à côte, jamais de texte vertical) ; seule la liste des épisodes défile.
     Column(Modifier.fillMaxSize().background(XColors.Background).statusBarsPadding()) {
-        Box(Modifier.weight(1f)) {
-            LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Cover(feed?.image ?: show.poster, 160)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(feed?.title ?: show.name, color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            (feed?.author ?: show.subtitle)?.let { Text(it, color = XColors.TextDim, fontSize = 14.sp) }
-                            feed?.description?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                feed?.let { f ->
-                                    if (f.episodes.isNotEmpty()) XButton(stringResource(R.string.listen), modifier = Modifier.focusRequester(first)) {
-                                        Audio.podcast(context, show, f.episodes, 0)
-                                        Nav.open(Screen.NowPlaying)
-                                    }
-                                }
-                                XButton(if (Library.keyOf(show) in favorite) "♥ " + stringResource(R.string.favorite) else "♡ " + stringResource(R.string.favorite), primary = false) {
-                                    Library.toggleFavorite(show, "podcasts")
-                                }
-                            }
-                        }
+        if (playingHere) StageBanner(com.missax.core.universe.XUniverse.PODCASTS, wide) {}
+        Column(Modifier.padding(start = pad, end = pad, top = 12.dp, bottom = 4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!playingHere) Cover(feed?.image ?: show.poster, if (wide) 140 else 88)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(feed?.title ?: show.name, color = XColors.Text, fontSize = if (wide) 22.sp else 18.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (wide) 26.sp else 22.sp)
+                    (feed?.author ?: show.subtitle)?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    if (!playingHere) feed?.description?.let {
+                        Text(it, color = XColors.TextDim, fontSize = 12.sp, maxLines = if (wide) 4 else 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
                     }
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val f = feed
+                if (f != null && f.episodes.isNotEmpty() && !playingHere) XButton("▶  " + stringResource(R.string.listen),
+                    modifier = Modifier.weight(1f).focusRequester(first)) {
+                    Audio.podcast(context, show, f.episodes, 0)
+                }
+                XButton(
+                    (if (Library.keyOf(show) in favorite) "♥  " else "♡  ") + stringResource(R.string.favorite), primary = false,
+                    modifier = Modifier.weight(1f),
+                ) { Library.toggleFavorite(show, "podcasts") }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            LazyColumn(contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     failed -> item { Message(stringResource(R.string.podcast_error), Modifier.height(160.dp)) }
                     feed == null -> item { Message(stringResource(R.string.loading), Modifier.height(160.dp)) }
                     else -> {
-                        item { Text(stringResource(R.string.episodes_count, feed!!.episodes.size), color = XColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
+                        item { Text(stringResource(R.string.episodes_count, feed!!.episodes.size), color = XColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                         itemsIndexed(feed!!.details, key = { i, e -> "$i|${e.item.url}" }) { i, e ->
                             val p = byData[Library.dataKey(show.apiName, e.item.url)]
-                            EpisodeLine(e, p?.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } ?: 0f) {
+                            val current = playingHere && Audio.state.value.current?.url == e.item.url
+                            EpisodeLine(e, p?.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } ?: 0f, current) {
                                 Audio.podcast(context, show, feed!!.episodes, i)
-                                Nav.open(Screen.NowPlaying)
                             }
                         }
                     }
                 }
             }
         }
-        MiniPlayer()
+        if (!playingHere) MiniPlayer()
     }
     LaunchedEffect(feed) { if (feed != null) runCatching { first.requestFocus() } }
 }
 
 @Composable
-private fun EpisodeLine(e: Podcasts.Episode, fraction: Float, onClick: () -> Unit) {
+private fun EpisodeLine(e: Podcasts.Episode, fraction: Float, current: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().focusCard(RoundedCornerShape(8.dp), onClick = onClick).background(XColors.Surface).padding(12.dp)) {
-        Text(e.item.name, color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (current) Text("♪ " + stringResource(R.string.radio_now_playing), color = XColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(e.item.name, color = if (current) XColors.Accent else XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             e.date?.let { Text(it, color = XColors.TextDim, fontSize = 12.sp) }
             if (e.seconds > 0) Text(formatTime(e.seconds * 1000), color = XColors.TextDim, fontSize = 12.sp)

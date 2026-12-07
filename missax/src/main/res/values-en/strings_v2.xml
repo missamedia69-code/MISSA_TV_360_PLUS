@@ -17,4 +17,8 @@
     <string name="games_emulator_kicker">BUILT-IN EMULATOR</string>
     <string name="games_emulator_title">Neo Geo arcade inside MISSA X TV</string>
     <string name="games_emulator_text">Games run on the emulator built into the app: nothing else to install. Bluetooth gamepad, remote or on-screen touch controls.</string>
+    <string name="stage_audio_short">Audio</string>
+    <string name="stage_video_short">Video</string>
+    <string name="tv_tuning">Loading %1$s…</string>
+    <string name="support_copy">Copy address</string>
 </resources>

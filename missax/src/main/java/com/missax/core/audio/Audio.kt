@@ -137,10 +137,20 @@ object Audio {
                 XPlayer.loading(item.name, audio = info)
                 job = XApp.scope.launch {
                     val id = item.url.removePrefix(XItem.YT_PREFIX)
-                    val url = YouTube.audio(id)
+                    // Musique : l'image (petite qualité) est chargée avec le son, pour passer de
+                    // l'écoute à la vidéo sans aucune attente (demande du propriétaire). Mode
+                    // économie de données : le son seul.
+                    val saver = com.missax.core.Prefs.dataSaver
+                    val s = YouTube.streams(id, if (saver) 0 else if (com.missax.core.Prefs.lightDevice) 360 else 480)
+                    val sources = buildList {
+                        if (!saver && s?.video != null && s.audio != null) {
+                            add(XSource(s.video, "YouTube · ${s.height}p", s.height, XSource.Kind.PROGRESSIVE, audioUrl = s.audio))
+                        }
+                        (s?.audio ?: s?.muxed ?: s?.hls)?.let { add(XSource(it, "YouTube")) }
+                    }
                     withContext(Dispatchers.Main) {
                         XPlayer.loading(item.name, audio = info)
-                        XPlayer.play(app, item.name, listOfNotNull(url?.let { XSource(it, "YouTube") }))
+                        XPlayer.play(app, item.name, sources)
                     }
                 }
             }

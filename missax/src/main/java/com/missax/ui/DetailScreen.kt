@@ -237,7 +237,40 @@ private fun DetailContent(
                                 modifier = if (wide) Modifier else Modifier.clickable { more = !more })
                         }
                         Spacer(Modifier.height(if (wide) 16.dp else 10.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!wide) {
+                            // Téléphone (demande du propriétaire) : « Regarder » sur toute la
+                            // largeur, puis les autres actions en grille de 3 : rien ne défile.
+                            val first = playable.firstOrNull()
+                            if (first != null) {
+                                val playFocus = remember { FocusRequester() }
+                                LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
+                                if (resume != null) {
+                                    val where = listOfNotNull(
+                                        listOfNotNull(resume.season?.let { "S$it" }, resume.episode?.let { "E$it" }).joinToString("").ifBlank { null },
+                                        resume.positionMs.takeIf { it > 0 }?.let { formatTime(it) },
+                                    ).joinToString(" · ")
+                                    XButton(
+                                        "▶  " + stringResource(R.string.resume) + if (where.isNotBlank()) "  ($where)" else "",
+                                        modifier = Modifier.fillMaxWidth().focusRequester(playFocus),
+                                    ) { Play.resume(context, resume) }
+                                } else {
+                                    XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.fillMaxWidth().focusRequester(playFocus)) { play(first) }
+                                }
+                            }
+                            val cells = buildList<@Composable (Modifier) -> Unit> {
+                                if (resume != null && first != null) add { m ->
+                                    GridAction("↺", stringResource(R.string.from_start), m) {
+                                        play(playable.firstOrNull { it.data == resume.dataUrl } ?: first, fromStart = true)
+                                    }
+                                }
+                                add { m -> GridAction(if (favorite) "♥" else "♡", stringResource(R.string.favorite), m) { Library.toggleFavorite(item, Play.universe) } }
+                                if (sourceCount > 1) add { m -> GridSelect(stringResource(R.string.filter_source), item.apiName, m, onClick = onChooseSource) }
+                                add { m -> GridAction("▷", stringResource(R.string.trailer), m) { trailer() } }
+                                add { m -> GridAction("↗", stringResource(R.string.share), m, dim = true) { share() } }
+                                add { m -> GridAction("⌕", stringResource(R.string.search_elsewhere), m, dim = true) { Nav.search(data.name) } }
+                            }
+                            ControlGrid(cells, Modifier.padding(top = 8.dp))
+                        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             val first = playable.firstOrNull()
                             if (first != null) item {
                                 // La télécommande arrive directement sur « Regarder » / « Reprendre ».

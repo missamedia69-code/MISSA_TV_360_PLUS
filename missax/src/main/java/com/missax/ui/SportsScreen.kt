@@ -390,7 +390,7 @@ private fun WhereToWatch(m: Sports.Match, linked: List<XItem>, onClose: () -> Un
         onClose()
         when (f) {
             is Found.Tv -> playChannel(f.ch, sportChannels.ifEmpty { listOf(f.ch) })
-            is Found.Ext -> Play.open(context, f.item)
+            is Found.Ext -> Play.direct(context, f.item)
         }
     }
 
@@ -524,7 +524,7 @@ private fun Streams(sportFilter: Sports.Sport?, onClearSport: () -> Unit) {
                         items(liveNow, key = { f -> if (f is Found.Tv) "c" + f.ch.url else "e" + (f as Found.Ext).item.let { it.apiName + it.url } }) { f ->
                             when (f) {
                                 is Found.Tv -> ChannelCard(f.ch, false, Modifier.onFocusChanged { if (it.isFocused) focused = f.ch }) { playChannel(f.ch, channels) }
-                                is Found.Ext -> PosterCard(f.item, horizontal = false) { Play.open(context, f.item) }
+                                is Found.Ext -> PosterCard(f.item, horizontal = false) { Play.direct(context, f.item) }
                             }
                         }
                     }
@@ -532,7 +532,7 @@ private fun Streams(sportFilter: Sports.Sport?, onClearSport: () -> Unit) {
             }
         }
         items(shownRows, key = { it.first }) { (r, list) ->
-            RowSection(stringResource(r), list, horizontal = false, onSeeAll = null) { Play.open(context, it, list) }
+            RowSection(stringResource(r), list, horizontal = false, onSeeAll = null) { Play.direct(context, it.item) }
         }
         if (channels.isNotEmpty()) item {
             Column(Modifier.padding(vertical = 8.dp)) {

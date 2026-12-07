@@ -18,4 +18,8 @@
     <string name="games_emulator_kicker">ÉMULATEUR INTÉGRÉ</string>
     <string name="games_emulator_title">Arcade Neo Geo dans MISSA X TV</string>
     <string name="games_emulator_text">Les jeux tournent sur l’émulateur intégré à l’application : rien d’autre à installer. Manette Bluetooth, télécommande ou commandes tactiles à l’écran.</string>
+    <string name="stage_audio_short">Audio</string>
+    <string name="stage_video_short">Vidéo</string>
+    <string name="tv_tuning">Chargement de %1$s…</string>
+    <string name="support_copy">Copier l’adresse</string>
 </resources>

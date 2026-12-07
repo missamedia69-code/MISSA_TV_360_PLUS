@@ -757,24 +757,44 @@ fun SupportDialog(onClose: () -> Unit) {
     XDialog(onClose, width = 760.dp) {
         DialogTitle(stringResource(R.string.support_title))
         DialogText(stringResource(R.string.support_intro, AdminLock.CONTACT_EMAIL), dim = true)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(cats) { c -> Pill(stringResource(c), c == cat) { cat = c } }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            QrImage(mailto, 170.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DialogText(stringResource(R.string.support_scan))
-                Text(AdminLock.CONTACT_EMAIL, color = XColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                code?.let { DialogText(stringResource(R.string.lic_your_code) + " : " + it, dim = true) }
+        // Sujets par 2, sur des cases de même largeur (demande du propriétaire) : aucun sujet
+        // caché à droite, aucun texte coupé.
+        ControlGrid(cats.map<Int, @Composable (Modifier) -> Unit> { c -> { m -> GridTab(stringResource(c), c == cat, m) { cat = c } } },
+            columns = 2)
+        val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+        if (tv) {
+            // TV : le QR code ouvre le même e-mail sur le téléphone.
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                QrImage(mailto, 170.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogText(stringResource(R.string.support_scan))
+                    Text(AdminLock.CONTACT_EMAIL, color = XColors.Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    code?.let { DialogText(stringResource(R.string.lic_your_code) + " : " + it, dim = true) }
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            XButton(stringResource(R.string.support_write)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                XButton(stringResource(R.string.support_write)) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, mailto.toUri())) }
+                        .onFailure { copyText(context, AdminLock.CONTACT_EMAIL) }
+                }
+                XButton("⧉  " + stringResource(R.string.support_copy), primary = false) { copyText(context, AdminLock.CONTACT_EMAIL) }
+                XButton(stringResource(R.string.close), primary = false, onClick = onClose)
+            }
+        } else {
+            // Téléphone : pas de QR code (on est déjà sur le téléphone) ; l'adresse sur une
+            // ligne, le code de l'appareil, puis les boutons sur toute la largeur.
+            code?.let { DialogText(stringResource(R.string.lic_your_code) + " : " + it, dim = true) }
+            XButton("✉  " + stringResource(R.string.support_write), modifier = Modifier.fillMaxWidth()) {
                 runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, mailto.toUri())) }
                     .onFailure { copyText(context, AdminLock.CONTACT_EMAIL) }
             }
-            XButton("⧉  " + AdminLock.CONTACT_EMAIL, primary = false) { copyText(context, AdminLock.CONTACT_EMAIL) }
-            XButton(stringResource(R.string.close), primary = false, onClick = onClose)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                XButton("⧉  " + stringResource(R.string.support_copy), primary = false, modifier = Modifier.weight(1f)) {
+                    copyText(context, AdminLock.CONTACT_EMAIL)
+                }
+                XButton(stringResource(R.string.close), primary = false, modifier = Modifier.weight(1f), onClick = onClose)
+            }
         }
     }
 }

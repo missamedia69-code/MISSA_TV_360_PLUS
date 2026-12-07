@@ -97,7 +97,7 @@ fun RadioScreen() {
     }
     val fav: (XItem) -> Unit = { Library.toggleFavorite(it, "radio") }
 
-    // Tuiles plus petites (demande du propriétaire) : 3 à 4 par ligne sur téléphone.
+    // Tuiles plus petites (demande du propriétaire) : 4 à 5 par ligne sur téléphone.
     val compact = isCompact()
     val pad = screenPadding()
     val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
@@ -108,7 +108,7 @@ fun RadioScreen() {
     Column(Modifier.fillMaxSize()) {
     if (fixed) StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {}
     LazyVerticalGrid(
-        GridCells.Adaptive(if (compact) 96.dp else 120.dp),
+        GridCells.Adaptive(if (compact) 78.dp else 100.dp),
         Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = pad, end = pad, bottom = 24.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
@@ -220,16 +220,18 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
         ) {
             Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Black)
             item.poster?.let {
-                AsyncImage(it, null, Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
+                AsyncImage(it, null, Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
             }
             if (favorite) Text("♥", color = XColors.Accent, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
-            if (playing) Badge(stringResource(R.string.radio_now_playing), XColors.Accent, Modifier.align(Alignment.BottomCenter).padding(5.dp),
-                textColor = XColors.OnAccent)
+            // Tuile petite : la station écoutée garde son liseré et une note ♪ dans le coin.
+            if (playing) Text("♪", color = XColors.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(XColors.Accent, RoundedCornerShape(50))
+                    .padding(horizontal = 6.dp, vertical = 1.dp))
         }
-        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 5.dp))
+        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         item.subtitle?.let {
-            Text(it.substringBefore(" •"), color = XColors.TextDim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(it.substringBefore(" •"), color = XColors.TextDim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }

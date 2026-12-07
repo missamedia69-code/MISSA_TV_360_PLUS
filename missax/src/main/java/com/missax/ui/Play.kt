@@ -131,6 +131,33 @@ object Play {
         }
     }
 
+    /**
+     * Lecture directe, sans passer par la fiche (Sports, demande du propriétaire) : le lecteur
+     * s'ouvre tout de suite sur « chargement », les liens du titre sont cherchés derrière ; la
+     * fiche ne s'ouvre que si rien n'est lisible.
+     */
+    fun direct(context: Context, item: XItem) {
+        if (audio(context, item, listOf(item))) return
+        if (item.isYouTube) return youtube(context, item)
+        val api = Details.api(item) ?: return Nav.open(Screen.Detail(item))
+        val app = context.applicationContext
+        val where = universe
+        com.missax.core.player.XPlayer.loading(item.name)
+        Nav.open(Screen.Player())
+        XApp.scope.launch {
+            val episodes = Details.load(item, 20_000)?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            withContext(Dispatchers.Main) {
+                val first = episodes.firstOrNull()
+                if (first == null) {
+                    if (Nav.current is Screen.Player) { com.missax.core.player.XPlayer.stop(); Nav.back() }
+                    Nav.open(Screen.Detail(item))
+                } else if (Nav.current is Screen.Player) {
+                    Links.play(app, api, PlayMeta(item, where, first.data, first.title, first.season, first.episode, 0L, episodes))
+                }
+            }
+        }
+    }
+
     fun online(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
         val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false

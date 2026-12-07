@@ -343,8 +343,29 @@ fun XButton(text: String, primary: Boolean = true, modifier: Modifier = Modifier
             .then(if (primary) Modifier.background(XColors.Accent, shape) else Modifier.border(1.dp, XColors.Divider, shape))
             .padding(horizontal = 20.dp, vertical = 11.dp),
     ) {
+        // Jamais de texte vertical ni coupé en plein mot (demande du propriétaire) : une ligne.
         Text(text, color = if (primary) XColors.OnAccent else XColors.Text, fontSize = 15.sp,
-            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium)
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center))
+    }
+}
+
+/**
+ * Action d'une grille (fiche d'un titre, téléphone) : icône au-dessus d'un libellé court, sur
+ * une case de largeur égale ; rien ne défile de côté.
+ */
+@Composable
+fun GridAction(icon: String, text: String, modifier: Modifier = Modifier, dim: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier.heightIn(min = 52.dp).border(1.dp, XColors.Divider, shape).focusCard(shape, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(icon, color = if (dim) XColors.TextDim else XColors.Text, fontSize = 15.sp, maxLines = 1)
+        Text(text, color = if (dim) XColors.TextDim else XColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

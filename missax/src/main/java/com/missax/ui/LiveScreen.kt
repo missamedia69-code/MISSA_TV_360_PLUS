@@ -63,6 +63,9 @@ import com.missax.core.live.LiveTv
 import com.missax.core.player.Links.toSource
 import com.missax.core.player.XPlayer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -228,24 +231,36 @@ fun LiveScreen() {
         FIRST_COUNTRIES.filter { it in counts } + counts.entries.filter { it.key !in FIRST_COUNTRIES }
             .sortedByDescending { it.value }.map { it.key }
     }
-    val channels = remember(state.channels, tab, group, country, query, favorites, recent) {
-        var base = when (tab) {
-            LiveTab.ALL -> state.channels
-            LiveTab.FAVORITES -> state.channels.filter { it.url in favorites }
-            LiveTab.RECENT -> recent.mapNotNull { byUrl[it] }
+    // Recherche fluide (demande du propriétaire) : texte de chaque chaîne normalisé une seule
+    // fois, en arrière-plan ; le filtre attend 250 ms après la dernière lettre et tourne hors du
+    // fil de l'interface (11 600 chaînes).
+    val index by produceState<Map<String, String>>(emptyMap(), state.channels) {
+        value = withContext(Dispatchers.Default) {
+            state.channels.associate { ch ->
+                ch.url to (XItem.normalize(ch.name) + " " + XItem.normalize(ch.group) + " " +
+                    (ch.country?.let { XItem.normalize(countryLabel(it.substringBefore(';'))) } ?: ""))
+            }
         }
-        group?.let { g -> base = base.filter { it.group == g } }
-        country?.let { c -> base = base.filter { it.country?.split(';')?.contains(c) == true } }
-        val q = XItem.normalize(query)
-        if (q.isBlank()) base else base.filter { ch ->
-            XItem.normalize(ch.name).contains(q) || XItem.normalize(ch.group).contains(q) ||
-                ch.country?.let { XItem.normalize(countryLabel(it.substringBefore(';'))).contains(q) } == true
+    }
+    var typed by remember { mutableStateOf(query) }
+    LaunchedEffect(query) { if (query.isNotBlank()) delay(250); typed = query }
+    val channels by produceState(state.channels, state.channels, tab, group, country, typed, favorites, recent, index) {
+        value = withContext(Dispatchers.Default) {
+            var base = when (tab) {
+                LiveTab.ALL -> state.channels
+                LiveTab.FAVORITES -> state.channels.filter { it.url in favorites }
+                LiveTab.RECENT -> recent.mapNotNull { byUrl[it] }
+            }
+            group?.let { g -> base = base.filter { it.group == g } }
+            country?.let { c -> base = base.filter { it.country?.split(';')?.contains(c) == true } }
+            val q = XItem.normalize(typed)
+            if (q.isBlank()) base else base.filter { ch -> (index[ch.url] ?: XItem.normalize(ch.name)).contains(q) }
         }
     }
     // Groupes : par catégorie, ou par pays quand une catégorie est choisie. Favoris, récentes
     // et recherche : liste simple.
     val international = stringResource(R.string.tv_international)
-    val grouped = tab == LiveTab.ALL && query.isBlank()
+    val grouped = tab == LiveTab.ALL && typed.isBlank()
     val groups = remember(channels, grouped, group) {
         if (!grouped) emptyList()
         else channels.groupBy { ch ->
@@ -455,6 +470,18 @@ private fun PhonePreview(ch: Channel, favorite: Boolean, onFull: (Channel) -> Un
     val context = LocalContext.current
     val guide by Epg.guide.collectAsState()
     val state by XPlayer.state.collectAsState()
+    // Chargement visible (demande du propriétaire) : dès l'appui, l'aperçu s'ouvre avec le nom
+    // de la chaîne et un indicateur, jusqu'à la première image.
+    var ready by remember(ch.url) { mutableStateOf(false) }
+    DisposableEffect(ch.url) {
+        val p = XPlayer.player(context)
+        if (p.playbackState == Player.STATE_READY && LiveZap.current?.url == ch.url && p.videoSize.width > 0) ready = true
+        val l = object : Player.Listener {
+            override fun onRenderedFirstFrame() { ready = true }
+        }
+        p.addListener(l)
+        onDispose { p.removeListener(l) }
+    }
     Column(Modifier.fillMaxWidth().background(XColors.Surface)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
             AndroidView(
@@ -472,6 +499,16 @@ private fun PhonePreview(ch: Channel, favorite: Boolean, onFull: (Channel) -> Un
             )
             if (state.failed) Text(stringResource(R.string.tv_unreliable), color = XColors.Error, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.Center))
+            else if (!ready) Column(
+                Modifier.fillMaxSize().background(Color.Black), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                ch.logo?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp, 40.dp)) }
+                androidx.compose.material3.CircularProgressIndicator(color = XColors.Accent, strokeWidth = 3.dp,
+                    modifier = Modifier.padding(top = 10.dp).size(30.dp))
+                Text(stringResource(R.string.tv_tuning, ch.name), color = XColors.TextDim, fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp))
+            }
             Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                 StageButton("⛶", stringResource(R.string.tv_fullscreen)) { onFull(ch) }
                 StageButton("✕", stringResource(R.string.close)) { LiveZap.close() }
