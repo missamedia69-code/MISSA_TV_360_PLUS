@@ -1,4 +1,4 @@
-// MISSA TV 360 PLUS — site vitrine.
+// MISSA X TV — site vitrine.
 // Lit la dernière version publiée (/api/version, serveur du site) pour afficher son numéro,
 // sa taille et sa date. Sans réponse, les boutons gardent leur lien /api/dl : rien ne casse.
 
@@ -11,7 +11,7 @@
         downloads: function (n) { return n + (n === "1" ? " download" : " downloads"); } }
     : { locale: "fr-FR", mb: " Mo", version: "Version ", published: "publiée le ", android: "Android 6 et plus",
         downloads: function (n) { return n + (n === "1" ? " téléchargement" : " téléchargements"); } };
-  var API = "/api/version";
+  var API = "/api/version?app=missax";
 
   // L'adresse de la page, à saisir dans l'application Downloader sur une TV.
   var siteUrl = document.getElementById("site-url");

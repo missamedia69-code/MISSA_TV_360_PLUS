@@ -125,3 +125,46 @@ jobs:
             gh release create "$TAG" "$APK_NAME" "$APK_NAME.sha256" \
               --title "MISSA X TV $NAME" --notes "MISSA X TV $NAME (com.missax.tv)" --target "$GITHUB_SHA"
           fi
+
+      # Le site sert l'APK de MISSA X TV (/api/dl?app=missax) et sa mise à jour intégrée
+      # (/api/version?app=missax) depuis Cloudflare R2 : app/missax/version.json + APK.
+      - name: Mettre l'APK sur le site (Cloudflare R2)
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID absents : APK non mis sur le site."
+            exit 1
+          fi
+          BUCKET=missatv-jeux
+          FILE="app/missax/MISSA-X-TV-$NAME.apk"
+          CODE=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' missax/build.gradle.kts | head -n 1)
+          OLD=""
+          if npx --yes wrangler@3 r2 object get "$BUCKET/app/missax/version.json" --file old-version.json >/dev/null 2>&1; then
+            OLD=$(python3 -c "import json; print(json.load(open('old-version.json')).get('file', ''))" 2>/dev/null || true)
+          fi
+          npx --yes wrangler@3 r2 object put "$BUCKET/$FILE" --file "$APK_NAME" \
+            --content-type application/vnd.android.package-archive
+          python3 - "$NAME" "$TAG" "$CODE" "$FILE" "$APK_NAME" <<'PY'
+          import datetime, hashlib, json, os, sys
+          version, tag, code, file, apk = sys.argv[1:6]
+          with open(apk, "rb") as f:
+              digest = hashlib.sha256(f.read()).hexdigest()
+          json.dump({
+              "version": version, "tag": tag, "versionCode": int(code), "file": file,
+              "bytes": os.path.getsize(apk), "sha256": digest, "notes": "",
+              "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }, open("version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          PY
+          cat version.json
+          npx --yes wrangler@3 r2 object put "$BUCKET/app/missax/version.json" --file version.json \
+            --content-type "application/json; charset=utf-8"
+          if [[ -n "$OLD" && "$OLD" == app/missax/*.apk && "$OLD" != "$FILE" ]]; then
+            npx --yes wrangler@3 r2 object delete "$BUCKET/$OLD" || true
+          fi
+          echo "### MISSA X TV en ligne : https://missatv.pages.dev/api/dl?app=missax" >> "$GITHUB_STEP_SUMMARY"

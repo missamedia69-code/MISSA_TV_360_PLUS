@@ -1,4 +1,4 @@
-// MISSA TV 360 PLUS — page d'accueil en onglets.
+// MISSA X TV — page d'accueil en onglets.
 // Onglets liés à l'adresse (#tarifs, #installer…), transitions animées, carrousel de
 // captures. Sans JavaScript, toutes les sections restent affichées l'une sous l'autre.
 (function () {

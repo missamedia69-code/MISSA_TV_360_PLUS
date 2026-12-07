@@ -1,4 +1,4 @@
-// MISSA TV 360 PLUS — mesure des publicités Meta (Facebook / Instagram).
+// MISSA X TV — mesure des publicités Meta (Facebook / Instagram).
 //
 // 1. Provenance des téléchargements, sans cookie : si la page est ouverte avec ?src=facebook
 //    (ou depuis une pub Meta, qui ajoute fbclid), les boutons « Télécharger » envoient cette
@@ -28,9 +28,9 @@
   var params = new URLSearchParams(location.search);
   var src = (params.get("src") || params.get("utm_source") || (params.get("fbclid") ? "facebook" : "") || "")
     .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
-  var links = document.querySelectorAll('a[href$="/api/dl"], a[href="/api/dl"]');
+  var links = document.querySelectorAll('a[href$="/api/dl"], a[href$="/api/dl?app=missax"]');
   for (var i = 0; i < links.length; i++) {
-    if (src) links[i].setAttribute("href", "/api/dl?src=" + encodeURIComponent(src));
+    if (src) links[i].setAttribute("href", "/api/dl?app=missax&src=" + encodeURIComponent(src));
     links[i].addEventListener("click", function () {
       if (window.fbq) window.fbq("track", "Lead", { content_name: "APK" });
     });
