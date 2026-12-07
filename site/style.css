@@ -13,8 +13,8 @@
   --muted: #a6aebc;
   --soft: #7f8899;
 
-  --green: #2fd37a;
-  --green-ink: #062414;
+  --green: #facc15;
+  --green-ink: #111111;
   --amber: #f5b800;
   --blue: #4ea8ff;
   --violet: #a87dff;
@@ -872,3 +872,15 @@ mark.todo {
 .consent-no { border: 1px solid rgba(255,255,255,.2); background: transparent; color: #eef1f6; }
 .consent-yes { border: 0; background: #2fd37a; color: #062414; }
 .consent-actions button:focus-visible { outline: 3px solid #2fd37a; outline-offset: 2px; }
+
+/* Refonte MISSA X TV (déc. 2026) : en-tête et pied clairs avec le logo complet (jamais sur du
+   noir), accents jaunes comme dans l'application. */
+.topbar { background: rgba(255, 255, 255, .94) !important; border-bottom: 1px solid rgba(17, 24, 39, .08) !important; }
+.topnav a, .lang-switch { color: #111827 !important; }
+.topnav a:hover { background: rgba(17, 24, 39, .06) !important; color: #111827 !important; }
+.lang-switch { border-color: rgba(17, 24, 39, .2) !important; }
+.brand img.brand-logo { width: auto; height: 42px; border-radius: 0; }
+.footer { background: #fff !important; color: #4b5563 !important; }
+.footer h2 { color: #111827 !important; }
+.footer a { color: #111827 !important; }
+.footer p { color: #4b5563; }
