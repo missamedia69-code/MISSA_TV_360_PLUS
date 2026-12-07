@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>MISSA X TV — vidéo publicitaire</title>
+<style>
+@font-face{font-family:X;font-weight:900;src:url(file:///usr/share/fonts/opentype/inter/Inter-Black.otf)}
+@font-face{font-family:X;font-weight:900;font-style:italic;src:url(file:///usr/share/fonts/opentype/inter/Inter-BlackItalic.otf)}
+@font-face{font-family:X;font-weight:800;src:url(file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf)}
+@font-face{font-family:X;font-weight:700;src:url(file:///usr/share/fonts/opentype/inter/Inter-Bold.otf)}
+@font-face{font-family:X;font-weight:600;src:url(file:///usr/share/fonts/opentype/inter/Inter-SemiBold.otf)}
+html,body{margin:0;background:#0B0F17;overflow:hidden}
+#s{position:relative;overflow:hidden;font-family:X,sans-serif;color:#fff;background:#0B0F17}
+#bg{position:absolute;inset:-20%;opacity:.55}
+.sc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;padding:0 6rem;box-sizing:border-box}
+.y{color:#FACC15}
+.grad{background:linear-gradient(135deg,#FDE047,#22C55E);}
+.gtext{background:linear-gradient(135deg,#FDE047 10%,#22C55E 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#stop{font-weight:900;font-style:italic;font-size:26rem;line-height:1;color:#FACC15;text-shadow:0 1.2rem 4rem rgba(250,204,21,.35)}
+#q{font-weight:800;font-size:6.6rem;line-height:1.2;margin-top:4rem;max-width:88rem}
+#q span{display:inline-block;opacity:0;margin:0 .6rem}
+#s2a{padding:0}
+#s2a .passe{font-weight:800;font-size:8rem;color:#0B0F17}
+#logo2{width:78rem;max-width:88%;margin-top:3rem}
+#s2b{padding:0}
+#splash{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#s3 h2,#s4 h2,#s6 h2{font-weight:900;font-size:7rem;line-height:1.15;margin:0 0 4rem}
+#grid{display:grid;gap:2.6rem;justify-content:center}
+.tile{width:26rem;padding:2.6rem 1rem 2.2rem;border-radius:3.2rem;background:rgba(255,255,255,.07);border:.3rem solid rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;opacity:0}
+.tile .ic{width:11rem;height:11rem;border-radius:50%;background:linear-gradient(135deg,#CA8A04,#15803D);display:flex;align-items:center;justify-content:center}
+.tile .ic img{width:6.6rem;height:6.6rem}
+.tile b{font-weight:800;font-size:3.9rem;margin-top:1.8rem;line-height:1.15}
+#tv{position:relative;border-radius:2.4rem;border:1.4rem solid #1F2937;background:#000;box-shadow:0 3rem 8rem rgba(0,0,0,.6),0 0 0 .3rem rgba(255,255,255,.08);overflow:hidden}
+#tv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+#stand{width:22%;height:2.2rem;background:#1F2937;border-radius:0 0 1.4rem 1.4rem}
+#s4 .sub{font-weight:700;font-size:5.4rem;margin-top:5rem;line-height:1.2}
+#big12{font-weight:900;font-style:italic;font-size:36rem;line-height:.95}
+#s5 .l1{font-weight:900;font-size:10rem;line-height:1.1}
+#s5 .l2{font-weight:700;font-size:6rem;margin-top:2.5rem}
+#cards{display:flex;gap:4rem;align-items:stretch;justify-content:center}
+.card{position:relative;width:46rem;padding:5rem 2rem 4.4rem;border-radius:4rem;background:#111827;border:.5rem solid rgba(255,255,255,.14);opacity:0}
+.card .p{font-weight:900;font-size:10.5rem;line-height:1}
+.card .c{font-weight:800;font-size:4.6rem;margin-top:1rem;color:#FACC15}
+.card .d{font-weight:700;font-size:4.6rem;margin-top:1.6rem;color:#cbd5e1}
+.card.best{border-color:#FACC15}
+#badge{position:absolute;left:50%;top:-5.4rem;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:4.6rem;color:#0B0F17;padding:1.6rem 3.6rem;border-radius:5rem;opacity:0}
+#s7{padding:0}
+#s7 .in{display:flex;flex-direction:column;align-items:center;padding:0 6rem}
+#logo7{width:80rem;max-width:90%}
+#s7 .t1{font-weight:900;font-size:8.2rem;line-height:1.12;color:#0B0F17;margin-top:3.6rem}
+#s7 .t2{font-weight:800;font-size:6rem;color:#0B0F17;margin-top:2.4rem;opacity:0}
+#url{margin-top:5rem;font-weight:900;font-size:6rem;color:#FACC15;background:#0B0F17;padding:2.6rem 6rem;border-radius:8rem;opacity:0}
+#wipe{position:absolute;inset:0}
+/* mises en page */
+.portrait #grid{grid-template-columns:repeat(3,26rem)}
+.square #grid,.feed #grid{grid-template-columns:repeat(3,26rem)}
+.square .tile{padding:1.8rem 1rem 1.6rem}.square .tile .ic{width:9rem;height:9rem}.square .tile .ic img{width:5.4rem;height:5.4rem}.square .tile b{font-size:3.4rem;margin-top:1.2rem}
+.square #grid{gap:2rem}.square #s3 h2{margin-bottom:3rem;font-size:6.4rem}
+.landscape #grid{grid-template-columns:repeat(5,30rem)}
+.landscape .tile{width:30rem}
+.portrait #cards{flex-direction:column;gap:9rem;align-items:center}
+.portrait .card{width:66rem}
+.portrait #big12{font-size:44rem}
+</style></head>
+<body><div id="s">
+<div id="bg"></div>
+
+<div class="sc" id="s1"><div id="stop">STOP !</div>
+<div id="q"></div></div>
+
+<div class="sc grad" id="s2a"><div class="passe">Passe à</div><img id="logo2" src="../android/res/drawable-nodpi/logo_missax_complet.webp"></div>
+<div class="sc" id="s2b"><img id="splash"></div>
+
+<div class="sc" id="s3"><h2 id="h3">Tout dans <span class="y">une seule application</span> !</h2><div id="grid"></div></div>
+
+<div class="sc" id="s4"><h2 id="h4a">Trouve facilement <span class="y">tes programmes</span></h2>
+<div id="tvw"><div id="tv">
+<img src="../../../docs/captures/theme_jaune_tv.png"><img src="../../../docs/captures/apres_tv_direct_tv.png">
+<img src="../../../docs/captures/sports_matchs_tv.png"><img src="../../../docs/captures/theme_choix_tv.png">
+</div><div id="stand" style="margin:0 auto"></div></div>
+<div class="sub" id="h4b">Fluide, <span class="y">même avec un petit débit</span> Internet</div></div>
+
+<div class="sc" id="s5"><div id="big12" class="gtext">12 H</div><div class="l1">d'essai <span class="y">GRATUIT</span></div><div class="l2">pour tout découvrir !</div></div>
+
+<div class="sc" id="s6"><h2 id="h6">Ensuite, seulement</h2><div id="cards">
+<div class="card" id="c1"><div class="p">1 000</div><div class="c">FCFA</div><div class="d">par mois</div></div>
+<div class="card best" id="c2"><div id="badge" class="grad">2 mois offerts !</div><div class="p">10 000</div><div class="c">FCFA</div><div class="d">par an</div></div>
+</div></div>
+
+<div class="sc" id="s7"><div id="wipe" class="grad"></div><div class="in">
+<img id="logo7" src="../android/res/drawable-nodpi/logo_missax_complet.webp">
+<div class="t1" id="t1">Télécharge MISSA X TV maintenant !</div>
+<div class="t2" id="t2">Ton écran mérite mieux !</div>
+<div id="url">missatv.pages.dev</div></div></div>
+</div>
+<script>
+const P=new URLSearchParams(location.search);
+const W=+P.get('w')||1080,H=+P.get('h')||1920;
+const S=document.getElementById('s');S.style.width=W+'px';S.style.height=H+'px';
+document.documentElement.style.fontSize=(Math.min(W,H)/100)+'px';
+const layout=W>H?'landscape':(H/W>1.5?'portrait':(H>W?'feed':'square'));S.classList.add(layout);
+const $=id=>document.getElementById(id);
+$('splash').src='../android/res/drawable-nodpi/'+(layout==='landscape'?'demarrage_paysage.webp':'demarrage_portrait.webp');
+if(layout==='square')$('splash').style.objectPosition='50% 22%';
+if(layout==='feed')$('splash').style.objectPosition='50% 30%';
+// question mot à mot, deux groupes en jaune
+const words="Tu paies encore |chaque mois| pour regarder toujours |la même chose| ?".split('|');
+words.forEach((g,i)=>g.trim().split(' ').forEach(w=>{const s=document.createElement('span');s.textContent=w;if(i%2)s.className='y';$('q').appendChild(s)}));
+const qs=[...$('q').children];
+// univers
+const U=[['films','Films'],['series','Séries & Mangas'],['live_tv','+10 000 chaînes en direct'],['sports','Sport'],['music','Musique'],['podcasts','Podcasts'],['radio','Radio'],['games','Jeux vidéo'],['kids','Enfants']];
+U.forEach(([k,l])=>{const d=document.createElement('div');d.className='tile';d.innerHTML=`<div class="ic"><img src="../android/res/drawable-nodpi/ic_univers_${k}.webp"></div><b>${l}</b>`;$('grid').appendChild(d)});
+const tiles=[...$('grid').children];
+// téléviseur
+const tvw=layout==='landscape'?96:(layout==='portrait'?92:(layout==='feed'?88:82));
+const tvW=Math.min(W*0.9,tvw*Math.min(W,H)/100*(layout==='landscape'?1.25:1));
+$('tv').style.width=tvW+'px';$('tv').style.height=(tvW*9/16)+'px';$('tvw').style.width=tvW+'px';
+if(layout==='landscape'){$('tv').style.width=(W*0.5)+'px';$('tv').style.height=(W*0.5*9/16)+'px';$('tvw').style.width=(W*0.5)+'px'}
+const shots=[...$('tv').querySelectorAll('img')];
+// outils d'animation
+const cl=x=>Math.max(0,Math.min(1,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const back=x=>{const c=1.70158,c3=c+1;return 1+c3*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const pop=(el,t,a,d=.45,from=.6)=>{const p=seg(t,a,a+d);el.style.opacity=cl(p*2.5);el.style.transform=`scale(${from+(1-from)*back(p)})`};
+const rise=(el,t,a,d=.5,dy=6)=>{const p=eo(seg(t,a,a+d));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*dy}rem)`};
+const show=(id,t,a,b,fi=.25,fo=.3)=>{const el=$(id);const o=Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));el.style.opacity=t<a||t>b?0:o;el.style.display=t<a-0.01||t>b+0.01?'none':'flex';return el};
+const T={s1:[0,3.2],s2a:[3.2,5.2],s2b:[5.0,7.2],s3:[7.2,15],s4:[15,21],s5:[21,24.2],s6:[24.2,29.2],s7:[29.2,34]};
+window.DURATION=34;
+window.render=function(t){
+  // fond animé
+  $('bg').style.background=`radial-gradient(circle at ${30+10*Math.sin(t*.4)}% ${25+8*Math.cos(t*.3)}%,rgba(250,204,21,.35),transparent 40%),radial-gradient(circle at ${72+8*Math.cos(t*.35)}% ${78+6*Math.sin(t*.45)}%,rgba(34,197,94,.35),transparent 42%)`;
+  // 1. STOP
+  const s1=show('s1',t,...T.s1,.01,.3);
+  {const p=seg(t,0,.35);const sh=t>.35&&t<.75?Math.sin(t*90)*(1-seg(t,.35,.75))*2:0;$('stop').style.transform=`scale(${2.4-1.4*back(p)}) translateX(${sh}rem)`;$('stop').style.opacity=cl(p*3);
+   qs.forEach((w,i)=>rise(w,t,.75+i*.11,.35,3));
+   s1.style.transform=`scale(${1-.08*seg(t,2.9,3.2)})`;}
+  // 2. Passe à + logo, puis écran de démarrage
+  const s2a=show('s2a',t,...T.s2a,.2,.25);
+  if(t>=3.2&&t<=5.2){rise(s2a.children[0],t,3.3,.4,5);pop($('logo2'),t,3.55,.6,.3)}
+  const s2b=show('s2b',t,...T.s2b,.25,.3);
+  if(t>=5&&t<=7.2){$('splash').style.transform=`scale(${1.12-.12*eo(seg(t,5,7.2))})`}
+  // 3. univers
+  const s3=show('s3',t,...T.s3,.3,.3);
+  if(t>=7.2&&t<=15){rise($('h3'),t,7.3,.5,5);tiles.forEach((el,i)=>pop(el,t,7.8+i*.55,.45,.4));
+   const e=seg(t,13,14.5);tiles.forEach((el,i)=>{if(t>13){el.style.transform=`scale(${1+.06*Math.sin((t-13)*6+i)*(1-e)})`}})}
+  // 4. captures de l'appli
+  const s4=show('s4',t,...T.s4,.3,.3);
+  if(t>=15&&t<=21){rise($('h4a'),t,15.1,.5,5);pop($('tvw'),t,15.3,.6,.7);
+   shots.forEach((im,i)=>{const a=15.4+i*1.4;im.style.opacity=i===0?1:seg(t,a,a+.35);im.style.transform=`scale(${1.06-.06*seg(t,a,a+1.8)})`});
+   rise($('h4b'),t,17.6,.5,5)}
+  // 5. 12 H
+  const s5=show('s5',t,...T.s5,.15,.3);
+  if(t>=21&&t<=24.2){pop($('big12'),t,21.05,.5,.2);pop(s5.children[1],t,21.6,.45,.5);rise(s5.children[2],t,22.2,.4,4)}
+  // 6. prix
+  const s6=show('s6',t,...T.s6,.25,.3);
+  if(t>=24.2&&t<=29.2){rise($('h6'),t,24.3,.45,5);rise($('c1'),t,24.7,.5,10);rise($('c2'),t,25.2,.5,10);
+   const pb=seg(t,25.9,26.4);$('badge').style.opacity=cl(pb*3);$('badge').style.transform=`translateX(-50%) scale(${.3+.7*back(pb)}) rotate(${t>26.4?Math.sin((t-26.4)*7)*3*Math.max(0,1-(t-26.4)/2):-6+6*pb}deg)`;
+   const g=t>26.6?1+.03*Math.sin((t-26.6)*5):1;$('c2').style.transform+=` scale(${g})`}
+  // 7. fin
+  const s7=show('s7',t,...T.s7,.05,.01);
+  if(t>=29.2){const r=eo(seg(t,29.2,29.75))*150;$('wipe').style.clipPath=`circle(${r}% at 50% 50%)`;
+   pop($('logo7'),t,29.6,.6,.3);rise($('t1'),t,30.1,.45,5);rise($('t2'),t,30.6,.45,4);
+   const pu=seg(t,31.1,31.5);$('url').style.opacity=pu;$('url').style.transform=`scale(${(.6+.4*back(pu))*(t>31.6?1+.035*Math.sin((t-31.6)*6):1)})`}
+};
+window.ready=Promise.all([...document.images].map(i=>i.decode().catch(()=>{})).concat([document.fonts.ready]));
+render(+P.get('t')||0);
+</script></body></html>
