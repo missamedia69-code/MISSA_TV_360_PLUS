@@ -90,6 +90,8 @@ export async function onRequest(context) {
     if (path === "/admin/devices" && request.method === "GET") return await adminDevices(request, env);
     if (path === "/admin/device-groups" && request.method === "GET") return await adminDeviceGroups(request, env);
     if (path === "/admin/downloads-daily" && request.method === "GET") return await adminDownloadsDaily(request, env);
+    if (path === "/admin/device-countries" && request.method === "GET") return await adminDeviceCountries(request, env);
+    if (path === "/admin/device-profile" && request.method === "GET") return await adminDeviceProfile(request, env);
     if (path === "/admin/ban" && request.method === "POST") return await adminBan(request, env);
     if (path === "/admin/content-gating" && request.method === "POST") return await adminContentGating(request, env);
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
@@ -338,6 +340,10 @@ async function adminDevices(request, env) {
     if (g) { const [w, a] = g(now, trial, last); where.push(w); args.push(...a); }
   }
   if (day) { where.push("d.first_seen >= ? AND d.first_seen < ?"); args.push(day, day + DAY); }
+  // ?country=CM : appareils de ce pays ; ?country=- : pays inconnu.
+  const cc = (url.searchParams.get("country") || "").toUpperCase();
+  if (cc === "-") where.push("(i.country IS NULL OR i.country = '')");
+  else if (/^[A-Z]{2}$/.test(cc)) { where.push("i.country = ?"); args.push(cc); }
   if (q) {
     // Code, modèle, ou client payeur (nom, e-mail, téléphone, sans tenir compte des espaces).
     const digits = q.replace(/\D/g, "");
@@ -456,6 +462,102 @@ async function adminDownloadsDaily(request, env) {
     if (k === label(now) || days.length > 400) break;
   }
   return json({ started: true, since: sc.since, totalDownloads: cumDl, totalInstalls: cumInst, days: days.reverse(), serverTime: now });
+}
+
+/**
+ * Nombre d'appareils par pays (pays vu par Cloudflare à l'ouverture de l'appli), avec ceux
+ * installés ces 30 derniers jours et ceux actifs ces 7 derniers jours. ?app= comme la liste.
+ */
+async function adminDeviceCountries(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const list = deviceListScope(new URL(request.url));
+  const now = Date.now();
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT COALESCE(NULLIF(i.country, ''), '-') AS country, COUNT(*) AS n, " +
+      "SUM(CASE WHEN d.first_seen > ? THEN 1 ELSE 0 END) AS recent, " +
+      "SUM(CASE WHEN MAX(d.last_seen, COALESCE(p.last_ping, 0)) > ? THEN 1 ELSE 0 END) AS active " +
+      `FROM ${list} d LEFT JOIN device_info i ON i.id = d.id LEFT JOIN device_pings p ON p.id = d.id ` +
+      "GROUP BY 1 ORDER BY n DESC LIMIT 250"
+    ).bind(now - 30 * DAY, now - 7 * DAY).all();
+    const countries = (results || []).map((r) => ({ country: r.country, n: r.n || 0, recent: r.recent || 0, active: r.active || 0 }));
+    return json({ total: countries.reduce((t, c) => t + c.n, 0), countries, serverTime: now });
+  } catch (e) {
+    console.error("device countries", e);
+    return json({ error: "server" }, 500);
+  }
+}
+
+/**
+ * Profil complet d'un appareil (?code=MISSA-XXXX) : tous les moyens de contact laissés par
+ * l'utilisateur (e-mail / WhatsApp de l'appli, nom, e-mail et téléphone saisis au paiement,
+ * contact laissé dans les messages d'aide), l'historique des paiements, les messages d'aide,
+ * les appareils qui partagent l'abonnement et le nombre de messages personnels envoyés.
+ */
+async function adminDeviceProfile(request, env) {
+  if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
+  const code = (new URL(request.url).searchParams.get("code") || "").trim().toUpperCase();
+  if (!code) return json({ error: "bad_request" }, 400);
+  try {
+    const d = await env.DB.prepare(
+      "SELECT d.id, d.code, d.subscription_id, i.country, i.android, i.version FROM devices d " +
+      "LEFT JOIN device_info i ON i.id = d.id WHERE d.code = ?"
+    ).bind(code).first();
+    if (!d) return json({ error: "not_found" }, 404);
+    const all = (q, ...a) => env.DB.prepare(q).bind(...a).all().then((r) => r.results || []).catch(() => []);
+    const [contact, customers, payments, tickets, linked, messages] = await Promise.all([
+      env.DB.prepare("SELECT type, value, country, lang, consent, source, created_at, updated_at, changes FROM user_contacts WHERE device_id = ?")
+        .bind(d.id).first().catch(() => null),
+      all("SELECT external_id, name, email, phone, at FROM payment_customers WHERE device_id = ? ORDER BY at DESC", d.id),
+      all("SELECT external_id, plan, amount, currency, status, is_test, created_at, completed_at FROM payments WHERE device_id = ? ORDER BY created_at DESC LIMIT 50", d.id),
+      all("SELECT id, at, category, message, contact, status, source FROM tickets WHERE code = ? ORDER BY at DESC LIMIT 50", code),
+      d.subscription_id
+        ? all("SELECT code, model, first_seen, last_seen FROM devices WHERE subscription_id = ? AND id != ? ORDER BY first_seen", d.subscription_id, d.id)
+        : Promise.resolve([]),
+      all("SELECT COUNT(*) AS n, SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) AS read FROM device_messages WHERE device_id = ?", d.id),
+    ]);
+    // Tous les contacts connus, sans doublon, avec leur provenance.
+    const seen = new Set();
+    const contacts = [];
+    const add = (kind, value, from, at) => {
+      const v = String(value || "").trim();
+      if (!v) return;
+      const key = kind + ":" + v.toLowerCase().replace(/[\s.-]/g, "");
+      if (seen.has(key)) return;
+      seen.add(key);
+      contacts.push({ kind, value: v, from, at: at || 0 });
+    };
+    if (contact) add(contact.type === "whatsapp" ? "whatsapp" : "email", contact.value, "Appli (Restons en contact)", contact.updated_at);
+    for (const c of customers) {
+      add("name", c.name, "Paiement", c.at);
+      add("email", c.email, "Paiement", c.at);
+      add("phone", c.phone, "Paiement", c.at);
+    }
+    for (const t of tickets) {
+      const v = String(t.contact || "").trim();
+      if (!v) continue;
+      add(v.includes("@") ? "email" : "phone", v, "Message d'aide", t.at);
+    }
+    const paid = payments.filter((p) => p.status === "COMPLETED" && !p.is_test);
+    return json({
+      code, country: d.country || "", android: d.android || "", version: d.version || "",
+      contacts,
+      contact: contact ? { type: contact.type, value: contact.value, consent: !!contact.consent, source: contact.source || "",
+        lang: contact.lang || "", createdAt: contact.created_at, changes: contact.changes || 0 } : null,
+      customers: customers.map((c) => ({ name: c.name || "", email: c.email || "", phone: c.phone || "", at: c.at })),
+      payments: payments.map((p) => ({ id: p.external_id, plan: p.plan, amount: p.amount, currency: p.currency, status: p.status,
+        test: !!p.is_test, at: p.completed_at || p.created_at })),
+      totalPaid: paid.reduce((t, p) => t + (p.amount || 0), 0),
+      currency: paid.length ? paid[0].currency : "",
+      tickets: tickets.map((t) => ({ id: t.id, at: t.at, category: t.category, message: t.message, contact: t.contact || "", status: t.status })),
+      linked: linked.map((l) => ({ code: l.code, model: l.model || "", firstSeen: l.first_seen, lastSeen: l.last_seen })),
+      messagesSent: (messages[0] && messages[0].n) || 0,
+      messagesRead: (messages[0] && messages[0].read) || 0,
+    });
+  } catch (e) {
+    console.error("device profile", e);
+    return json({ error: "server" }, 500);
+  }
 }
 
 async function adminDeviceGroups(request, env) {

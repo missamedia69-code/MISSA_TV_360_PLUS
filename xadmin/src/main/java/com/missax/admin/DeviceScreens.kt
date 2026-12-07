@@ -51,7 +51,7 @@ private val GROUP_LABELS = mapOf(
 )
 
 @Composable
-fun DevicesScreen(nav: Nav, day: String? = null) {
+fun DevicesScreen(nav: Nav, day: String? = null, country: String? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf("all") }
@@ -69,7 +69,7 @@ fun DevicesScreen(nav: Nav, day: String? = null) {
         loading = true
         try {
             val r = Api.get("/admin/devices?filter=${Api.q(filter)}&q=${Api.q(applied)}&offset=$offset&app=$app" +
-                if (day != null) "&day=$day" else "")
+                (if (day != null) "&day=$day" else "") + (if (country != null) "&country=$country" else ""))
             if (offset == 0) items.clear()
             items.addAll(r.list("items")); total = r.num("total"); error = null
         } catch (e: ApiError) {
@@ -81,6 +81,9 @@ fun DevicesScreen(nav: Nav, day: String? = null) {
     LaunchedEffect(query) { delay(500); applied = query.trim() }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Gap) {
+        if (country != null) item {
+            Text("Appareils : ${Pays.label(country)}", color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
         if (day == null) item {
             Choice(listOf("missax" to "MISSA X TV", "old" to "Ancienne appli", "all" to "Toutes"), app) { app = it; AppFilter.value = it }
         } else item {
@@ -97,6 +100,7 @@ fun DevicesScreen(nav: Nav, day: String? = null) {
             val n = if (filter == "all") g.num("total") else g?.optJSONObject("groups").num(filter)
             Row(horizontalArrangement = Gap, verticalAlignment = Alignment.CenterVertically) {
                 Btn("$label (${Fmt.n(n)})", Modifier.weight(1f), C.Raised) { showGroups = !showGroups }
+                if (country == null) Ghost("Pays", onClick = { nav.go(Page.Countries) })
                 Ghost("CSV", onClick = {
                     scope.launch {
                         runCatching { Api.saveCsv(ctx, "/admin/devices.csv", "appareils-missa.csv") }
@@ -140,8 +144,9 @@ private fun DeviceCard(d: JSONObject, onClick: () -> Unit) {
             Tag(state, color)
         }
         if (d.str("app") == "old") Text("Ancienne appli", color = C.Orange, fontSize = 12.sp)
-        Text(listOf(d.str("model"), d.str("version").let { if (it.isBlank()) "" else "v$it" }, d.str("country"))
+        Text(listOf(d.str("model"), d.str("version").let { if (it.isBlank()) "" else "v$it" })
             .filter { it.isNotBlank() }.joinToString(" · "), color = C.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(Pays.label(d.str("country")), color = C.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("Vu ${Fmt.ago(d.num("lastSeen"))} · installé ${Fmt.ago(d.num("firstSeen"))}", color = C.Muted, fontSize = 13.sp)
         if (cust != null && cust.str("name").isNotBlank()) Text("Client : ${cust.str("name")}", color = C.Accent, fontSize = 13.sp)
     }
@@ -156,6 +161,7 @@ fun DeviceScreen(nav: Nav, code: String) {
         Api.get("/admin/devices?filter=all&app=all&q=${Api.q(code)}").list("items").firstOrNull { it.str("code") == code }
             ?: throw ApiError(404, "Appareil introuvable.")
     }
+    val profile = rememberLoad(code) { runCatching { Api.get("/admin/device-profile?code=${Api.q(code)}") }.getOrNull() }
     var days by remember { mutableStateOf("30") }
     var note by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -186,7 +192,7 @@ fun DeviceScreen(nav: Nav, code: String) {
                 Line("Modèle", d.str("model").ifBlank { "—" })
                 Line("Version", d.str("version").ifBlank { "—" })
                 Line("Android", d.str("android").ifBlank { "—" })
-                Line("Pays", d.str("country").ifBlank { "—" })
+                Line("Pays", Pays.label(d.str("country")))
                 Line("Installé le", Fmt.dateTime(d.num("firstSeen")))
                 Line("Dernier signe", Fmt.ago(d.num("lastSeen")) + if (d.optBoolean("tracked")) "" else " (sans suivi quotidien)")
                 Line("Dernière ouverture", Fmt.dateTime(d.num("lastOpen")))
@@ -198,7 +204,52 @@ fun DeviceScreen(nav: Nav, code: String) {
                 Ghost("Copier le code", Modifier.fillMaxWidth()) { copy(ctx, code) }
             }
         }
-        d.optJSONObject("customer")?.let { c ->
+        val prof = profile.data
+        if (prof != null) {
+            item { ContactsPanel(prof) }
+            val pays = prof.list("payments")
+            if (pays.isNotEmpty()) item {
+                Panel {
+                    Title("Paiements", "Total payé : ${Fmt.n(prof.num("totalPaid"))} ${prof.str("currency")}")
+                    pays.forEach { p ->
+                        val ok = p.str("status") == "COMPLETED"
+                        Line(Fmt.dateTime(p.num("at")) + " · " + p.str("plan"),
+                            "${Fmt.n(p.num("amount"))} ${p.str("currency")}" + when {
+                                p.optBoolean("test") -> " (test)"
+                                ok -> ""
+                                p.str("status") == "PENDING" -> " (en attente)"
+                                else -> " (échoué)"
+                            }, if (ok) C.Green else C.Muted)
+                    }
+                }
+            }
+            val tickets = prof.list("tickets")
+            if (tickets.isNotEmpty()) item {
+                Panel {
+                    Title("Messages d'aide envoyés", "${tickets.size} message(s)")
+                    tickets.take(10).forEach { t ->
+                        Text(Fmt.dateTime(t.num("at")) + " · " + t.str("category") + if (t.str("status") == "open") " · à traiter" else "",
+                            color = C.Muted, fontSize = 12.sp)
+                        Text(t.str("message"), color = C.Text, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                }
+            }
+            val linked = prof.list("linked")
+            if (linked.isNotEmpty()) item {
+                Panel {
+                    Title("Autres appareils du même abonnement")
+                    linked.forEach { l ->
+                        Ghost(l.str("code") + (if (l.str("model").isBlank()) "" else " · " + l.str("model")), Modifier.fillMaxWidth()) {
+                            nav.go(Page.Device(l.str("code")))
+                        }
+                    }
+                }
+            }
+            if (prof.num("messagesSent") > 0) item {
+                Panel { Line("Messages personnels", "${Fmt.n(prof.num("messagesSent"))} envoyé(s) · ${Fmt.n(prof.num("messagesRead"))} lu(s)") }
+            }
+        } else d.optJSONObject("customer")?.let { c ->
             item {
                 Panel {
                     Title("Client payeur")
@@ -206,15 +257,6 @@ fun DeviceScreen(nav: Nav, code: String) {
                     Line("Téléphone", c.str("phone").ifBlank { "—" })
                     Line("E-mail", c.str("email").ifBlank { "—" })
                     Line("Payé le", Fmt.dateTime(c.num("at")))
-                    val phone = c.str("phone").filter { it.isDigit() || it == '+' }
-                    val acts = buildList {
-                        if (phone.length >= 6) {
-                            add("WhatsApp" to { open(ctx, "https://wa.me/" + phone.trimStart('+')) })
-                            add("Appeler" to { open(ctx, "tel:$phone") })
-                        }
-                        if (c.str("email").contains("@")) add("E-mail" to { open(ctx, "mailto:" + c.str("email")) })
-                    }
-                    if (acts.isNotEmpty()) Grid(acts.size, acts.size.coerceAtMost(3), gap = 8) { i, m -> Ghost(acts[i].first, m) { acts[i].second() } }
                 }
             }
         }
@@ -288,5 +330,83 @@ fun GrantScreen() {
             }
         }
         result?.let { Panel { Text(it, color = C.Green, fontSize = 15.sp) } }
+    }
+}
+
+/** Appareils par pays (drapeau, nom, total, installés sur 30 jours, actifs sur 7 jours). */
+@Composable
+fun CountriesScreen(nav: Nav) {
+    var app by remember { mutableStateOf(AppFilter.value) }
+    val load = rememberLoad(app) { Api.get("/admin/device-countries?app=$app") }
+    Screen(load) { r ->
+        item { Choice(listOf("missax" to "MISSA X TV", "old" to "Ancienne appli", "all" to "Toutes"), app) { app = it; AppFilter.value = it } }
+        val rows = r.list("countries")
+        val known = rows.count { it.str("country") != "-" }
+        item {
+            Grid(2, 2) { i, m ->
+                if (i == 0) Stat("Appareils", Fmt.n(r.num("total")), m) else Stat("Pays", Fmt.n(known.toLong()), m)
+            }
+        }
+        item { Text("Pays vu à l'ouverture de l'appli. Touchez un pays pour voir ses appareils.", color = C.Muted, fontSize = 13.sp) }
+        items(rows, key = { it.str("country") }) { c ->
+            val cc = c.str("country")
+            val total = r.num("total").coerceAtLeast(1)
+            Panel(onClick = { nav.go(Page.CountryDevices(cc)) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Pays.flag(cc), fontSize = 28.sp, modifier = Modifier.padding(end = 12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(Pays.name(cc), color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${Fmt.n(c.num("recent"))} installé(s) en 30 j · ${Fmt.n(c.num("active"))} actif(s) en 7 j",
+                            color = C.Muted, fontSize = 13.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(Fmt.n(c.num("n")), color = C.Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("${c.num("n") * 100 / total} %", color = C.Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Tout ce que l'utilisateur a laissé pour être contacté, avec les boutons pour le joindre. */
+@Composable
+private fun ContactsPanel(p: JSONObject) {
+    val ctx = LocalContext.current
+    val contacts = p.list("contacts")
+    Panel {
+        Title("Identité et contacts", if (contacts.isEmpty()) "Rien laissé pour l'instant" else "Laissés par l'utilisateur lui-même")
+        if (contacts.isEmpty()) {
+            Text("Cet utilisateur n'a laissé ni nom, ni téléphone, ni e-mail (ni dans l'appli, ni au paiement, ni dans un message d'aide).",
+                color = C.Muted, fontSize = 13.sp)
+        }
+        contacts.forEach { c ->
+            val v = c.str("value")
+            val label = when (c.str("kind")) {
+                "name" -> "Nom"
+                "email" -> "E-mail"
+                "whatsapp" -> "WhatsApp"
+                else -> "Téléphone"
+            }
+            Line(label, v, if (c.str("kind") == "name") C.Accent else C.Text)
+            Text("Source : " + c.str("from"), color = C.Muted, fontSize = 12.sp)
+            val digits = v.filter { it.isDigit() || it == '+' }
+            val acts = buildList<Pair<String, () -> Unit>> {
+                when (c.str("kind")) {
+                    "email" -> add("Écrire" to { open(ctx, "mailto:$v") })
+                    "whatsapp", "phone" -> if (digits.length >= 6) {
+                        add("WhatsApp" to { open(ctx, "https://wa.me/" + digits.trimStart('+')) })
+                        add("Appeler" to { open(ctx, "tel:$digits") })
+                    }
+                }
+                add("Copier" to { copy(ctx, v) })
+            }
+            Grid(acts.size, acts.size, gap = 8) { i, m -> Ghost(acts[i].first, m) { acts[i].second() } }
+        }
+        p.optJSONObject("contact")?.let { c ->
+            Text("Consentement donné dans l'appli le ${Fmt.date(c.num("createdAt"))}" +
+                (if (c.num("changes") > 0) " · modifié ${c.num("changes")} fois" else ""), color = C.Muted, fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp))
+        }
     }
 }
