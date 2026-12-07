@@ -22,4 +22,6 @@
     <string name="stage_video_short">Vidéo</string>
     <string name="tv_tuning">Chargement de %1$s…</string>
     <string name="support_copy">Copier l’adresse</string>
+    <string name="games_count">%1$d jeux disponibles</string>
+    <string name="player_lock">Verrouiller</string>
 </resources>

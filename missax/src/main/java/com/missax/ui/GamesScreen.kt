@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -211,64 +212,41 @@ private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () 
 }
 
 /**
- * Bannière de l'univers Jeux (demande du propriétaire) : présente l'émulateur Neo Geo intégré,
- * avec une console de salon rétro et sa manette dessinées à droite.
+ * Bannière de l'univers Jeux (demande du propriétaire) : présente l'émulateur intégré. Le texte
+ * à gauche sur le fond sombre, la photo des consoles portables à droite dans sa propre case
+ * (fond blanc de la photo) : rien n'est écrit par-dessus l'image.
  */
 @Composable
 private fun EmulatorBanner(games: List<Games.Game>, compact: Boolean) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(16.dp)
-    Box(
-        Modifier.fillMaxWidth().height(if (compact) 150.dp else 190.dp)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95), Color(0xFF0F172A))), shape),
+    val h = if (compact) 150.dp else 190.dp
+    Row(
+        Modifier.fillMaxWidth().height(h)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95), Color(0xFF0F172A))), shape)
+            .clip(shape),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Console de salon rétro et sa manette, dessinées (décor), à droite.
-        ConsoleArt(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).height(if (compact) 110.dp else 150.dp).aspectRatio(1.45f))
         Column(
-            Modifier.align(Alignment.CenterStart).fillMaxWidth(if (compact) 0.62f else 0.55f).padding(start = 16.dp, end = 8.dp),
+            Modifier.weight(1f).padding(start = 16.dp, end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(stringResource(R.string.games_emulator_kicker), color = XColors.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp)
+                letterSpacing = 1.5.sp, maxLines = 1)
             Text(stringResource(R.string.games_emulator_title), color = Color.White, fontSize = if (compact) 16.sp else 20.sp,
                 fontWeight = FontWeight.Bold, lineHeight = if (compact) 19.sp else 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(if (isTv(context)) R.string.games_intro_tv else R.string.games_emulator_text),
                 color = Color(0xFFCBD5E1), fontSize = if (compact) 11.sp else 13.sp, lineHeight = if (compact) 14.sp else 17.sp,
-                maxLines = if (compact) 3 else 3, overflow = TextOverflow.Ellipsis,
+                maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
+            if (games.isNotEmpty()) Text(stringResource(R.string.games_count, games.size), color = XColors.Accent, fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
         }
-    }
-}
-
-/** Console rétro générique (boîtier, fente à cartouche) et manette (croix, boutons), au Canvas. */
-@Composable
-private fun ConsoleArt(modifier: Modifier) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        fun r(x: Float, y: Float, rw: Float, rh: Float, c: Color, rad: Float = 0.04f) = drawRoundRect(
-            c, topLeft = androidx.compose.ui.geometry.Offset(x * w, y * h), size = androidx.compose.ui.geometry.Size(rw * w, rh * h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(rad * w),
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.games_banner_consoles), null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f).background(Color.White),
         )
-        // Console : boîtier clair, bande sombre, fente à cartouche, deux boutons, voyant.
-        r(0.30f, 0.04f, 0.68f, 0.52f, Color(0xFFD6D3D1))
-        r(0.30f, 0.38f, 0.68f, 0.18f, Color(0xFF44403C))
-        r(0.40f, 0.10f, 0.48f, 0.14f, Color(0xFF292524), 0.015f)
-        r(0.36f, 0.43f, 0.09f, 0.07f, Color(0xFFDC2626), 0.01f)
-        r(0.48f, 0.43f, 0.09f, 0.07f, Color(0xFFDC2626), 0.01f)
-        drawCircle(Color(0xFFEF4444), radius = 0.012f * w, center = androidx.compose.ui.geometry.Offset(0.92f * w, 0.47f * h))
-        // Câble de la manette.
-        drawLine(Color(0xFF94A3B8), androidx.compose.ui.geometry.Offset(0.40f * w, 0.56f * h),
-            androidx.compose.ui.geometry.Offset(0.30f * w, 0.66f * h), strokeWidth = 0.012f * w)
-        // Manette : corps sombre, croix directionnelle, select / start, deux boutons rouges.
-        r(0.02f, 0.62f, 0.60f, 0.34f, Color(0xFF1F2937), 0.05f)
-        r(0.04f, 0.65f, 0.56f, 0.28f, Color(0xFF374151), 0.04f)
-        r(0.10f, 0.741f, 0.12f, 0.058f, Color(0xFF0B0F17), 0.008f)
-        r(0.14f, 0.69f, 0.04f, 0.16f, Color(0xFF0B0F17), 0.008f)
-        r(0.27f, 0.79f, 0.06f, 0.035f, Color(0xFF9CA3AF), 0.02f)
-        r(0.35f, 0.79f, 0.06f, 0.035f, Color(0xFF9CA3AF), 0.02f)
-        drawCircle(Color(0xFFDC2626), radius = 0.032f * w, center = androidx.compose.ui.geometry.Offset(0.47f * w, 0.80f * h))
-        drawCircle(Color(0xFFDC2626), radius = 0.032f * w, center = androidx.compose.ui.geometry.Offset(0.55f * w, 0.75f * h))
     }
 }

@@ -21,4 +21,6 @@
     <string name="stage_video_short">Video</string>
     <string name="tv_tuning">Loading %1$s…</string>
     <string name="support_copy">Copy address</string>
+    <string name="games_count">%1$d games available</string>
+    <string name="player_lock">Lock</string>
 </resources>

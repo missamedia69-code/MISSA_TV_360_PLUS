@@ -1,6 +1,7 @@
 package com.missax.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -190,7 +191,11 @@ fun PlayerScreen(zap: List<Channel>?) {
                     view = this
                 }
             },
-            update = { it.useController = !locked && !XWindow.pip },
+            update = {
+                it.useController = !locked && !XWindow.pip
+                // Le rouage du bas doublait « Options » de la barre du haut : retiré.
+                it.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_settings)?.visibility = android.view.View.GONE
+            },
             modifier = Modifier.fillMaxSize(),
             onRelease = { it.player = null },
         )
@@ -225,21 +230,15 @@ fun PlayerScreen(zap: List<Channel>?) {
         if ((bannerVisible || typed.isNotEmpty() || controls) && !locked) {
             if (live && channel != null) {
                 // Téléphone en portrait : sous la rangée « Options », pas dessous.
-                ChannelBanner(channel, typed, Modifier.align(Alignment.TopStart).padding(top = if (narrow) 64.dp else 0.dp))
+                // Sous la barre du haut quand elle est affichée (deux étages en portrait).
+                ChannelBanner(channel, typed, Modifier.align(Alignment.TopStart)
+                    .padding(top = if (controls) (if (narrow) 128.dp else 72.dp) else 0.dp))
                 Column(
                     Modifier.align(Alignment.CenterEnd).padding(end = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     ZapButton("▲") { LiveZap.step(+1); banner++ }
                     ZapButton("▼") { LiveZap.step(-1); banner++ }
-                }
-            } else if (!live) {
-                Column(
-                    Modifier.align(Alignment.TopStart).padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = if (narrow) 88.dp else 24.dp)
-                        .background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(14.dp),
-                ) {
-                    Text(state.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    state.notice?.let { Text(it, color = XColors.TextDim, fontSize = 13.sp) }
                 }
             }
         }
@@ -250,20 +249,19 @@ fun PlayerScreen(zap: List<Channel>?) {
                 banner++
             }
         }
-        // Boutons du lecteur (visibles avec les contrôles).
-        if (controls && !locked) {
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 24.dp)
-                    .background(Color(0x66000000), RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                // Actions discrètes (consigne « pastilles », section 3) : texte et icône, sans fond.
-                if (state.meta?.next != null) ActionLink(stringResource(R.string.next_episode_short), icon = "⏭") { Links.playNext(context) }
+        // Barre du haut (demande du propriétaire) : fond en dégradé sur toute la largeur,
+        // retour et titre à gauche, puis les actions en vraies icônes avec leur libellé
+        // dessous (cibles de 56 dp). Téléphone en portrait : les actions passent sur une
+        // seconde ligne, réparties sur toute la largeur.
+        val showTop = !locked && (controls || (!live && (bannerVisible || typed.isNotEmpty())))
+        if (showTop) {
+            val actions: @Composable () -> Unit = {
+                if (state.meta?.next != null) PlayerAction(R.drawable.ic_skip_next, stringResource(R.string.next_episode_short)) { Links.playNext(context) }
                 if (!live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(state.meta, state.current)) {
                     val dl by com.missax.core.downloads.Downloads.items.collectAsState()
                     val id = state.meta?.let { com.missax.core.downloads.Downloads.idFor(it) }
                     val have = dl.any { it.id == id }
-                    ActionLink(stringResource(if (have) R.string.dl_added else R.string.dl_download), icon = if (have) "✓" else "⬇") {
+                    PlayerAction(if (have) R.drawable.ic_check else R.drawable.ic_download, stringResource(if (have) R.string.dl_added else R.string.dl_download)) {
                         val m = state.meta; val src = state.current
                         if (!have && m != null && src != null) {
                             com.missax.core.downloads.Downloads.add(context, m, src)
@@ -271,10 +269,10 @@ fun PlayerScreen(zap: List<Channel>?) {
                         }
                     }
                 }
-                ActionLink(stringResource(R.string.player_menu), icon = "⚙") { menu = true }
-                if (!tv) ActionLink(stringResource(R.string.player_rotate), icon = "⟳") {
-                    // Bouton « Pivoter » (demande du propriétaire) : paysage ↔ portrait, sans
-                    // dépendre de la rotation automatique du téléphone.
+                PlayerAction(R.drawable.ic_settings, stringResource(R.string.player_menu)) { menu = true }
+                if (!tv) PlayerAction(R.drawable.ic_rotate, stringResource(R.string.player_rotate)) {
+                    // « Pivoter » (demande du propriétaire) : paysage ↔ portrait, sans dépendre de
+                    // la rotation automatique du téléphone.
                     val act = context as? android.app.Activity
                     if (act != null) {
                         val landscape = act.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -282,13 +280,36 @@ fun PlayerScreen(zap: List<Channel>?) {
                         else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     }
                 }
-                if (!tv) ActionLink("🔒") { locked = true; view?.hideController() }
+                if (!tv) PlayerAction(R.drawable.ic_lock, stringResource(R.string.player_lock)) { locked = true; view?.hideController() }
+            }
+            Column(
+                Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xCC000000), Color(0x66000000), Color.Transparent)))
+                    .statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 18.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!tv) PlayerAction(R.drawable.ic_arrow_back, null) {
+                        (context as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.onBackPressed()
+                    }
+                    Column(Modifier.weight(1f).padding(start = 8.dp, end = 8.dp)) {
+                        if (!live) {
+                            Text(state.title, color = Color.White, fontSize = if (narrow) 16.sp else 18.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (narrow) 20.sp else 23.sp)
+                            state.notice?.let { Text(it, color = Color(0xFFB0B8C4), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                    if (controls && !narrow) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { actions() }
+                }
+                if (controls && narrow) Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) { actions() }
             }
         }
         if (locked) {
             var hintVisible by remember { mutableStateOf(true) }
             LaunchedEffect(unlockHint) { hintVisible = true; delay(3_000); hintVisible = false }
-            if (hintVisible) ActionLink(stringResource(R.string.unlock), Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
+            if (hintVisible) ActionLink(stringResource(R.string.unlock), Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 16.dp)
                 .background(Color(0x66000000), RoundedCornerShape(12.dp)), icon = "🔓") {
                 locked = false
             }
@@ -501,5 +522,18 @@ private fun ChannelOverlay(onClose: () -> Unit, onPick: (Channel) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Action de la barre du haut du lecteur : icône 24 dp, libellé court dessous, cible de 56 dp. */
+@Composable
+private fun PlayerAction(icon: Int, label: String?, onClick: () -> Unit) {
+    Column(
+        Modifier.widthIn(min = 56.dp).focusCard(RoundedCornerShape(12.dp), onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        XIcon(icon, Color.White, size = 24, description = label)
+        if (label != null) Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
     }
 }
