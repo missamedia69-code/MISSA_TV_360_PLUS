@@ -443,6 +443,21 @@ fun InputField(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; keyboard?.show() }
 }
 
+/**
+ * Téléphone (pas TV, moins de 600 dp de large) : mises en page plus serrées, tuiles plus
+ * petites (demande du propriétaire : l'appli doit être aussi bien rangée sur téléphone que sur TV).
+ */
+@Composable
+fun isCompact(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tv = remember { isTv(context) }
+    return !tv && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+}
+
+/** Marge latérale des écrans : 16 dp sur téléphone, 24 dp ailleurs. */
+@Composable
+fun screenPadding() = if (isCompact()) 16.dp else 24.dp
+
 /** Icône monochrome (res/drawable, blanche) teintée. */
 @Composable
 fun XIcon(res: Int, tint: Color, modifier: Modifier = Modifier, size: Int = 24, description: String? = null) {

@@ -92,6 +92,12 @@ android {
 
     buildTypes {
         release {
+            // APK d'essai (-PmissaxTest=true) : s'installe à côté de la version du propriétaire
+            // (autre identifiant, « -test » dans le numéro de version).
+            if (providers.gradleProperty("missaxTest").orNull == "true") {
+                applicationIdSuffix = ".test"
+                versionNameSuffix = "-test"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = if (signingFile != null) {

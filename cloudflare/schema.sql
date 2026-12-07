@@ -233,3 +233,15 @@ CREATE TABLE IF NOT EXISTS legacy_exceptions (
   device_id  TEXT PRIMARY KEY,
   at         INTEGER NOT NULL
 );
+
+-- Message personnel de l'administrateur à un appareil (affiché une fois dans MISSA X TV).
+CREATE TABLE IF NOT EXISTS device_messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id   TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  link        TEXT,
+  created_at  INTEGER NOT NULL,
+  read_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS device_messages_device ON device_messages(device_id, read_at);

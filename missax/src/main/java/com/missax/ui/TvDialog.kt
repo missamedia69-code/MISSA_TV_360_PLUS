@@ -1,5 +1,31 @@
 package com.missax.ui
 
+import androidx.compose.ui.unit.dp
+
+import androidx.compose.ui.graphics.Color
+
+import androidx.compose.ui.Alignment
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import androidx.compose.foundation.layout.height
+
+import androidx.compose.foundation.layout.width
+
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.layout.navigationBarsPadding
+
+import androidx.compose.foundation.layout.fillMaxWidth
+
+import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.foundation.layout.Column
+
+import androidx.compose.foundation.background
+
+import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -35,7 +61,41 @@ fun TvDialog(
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+    // Téléphone (demande du propriétaire : menus « grossiers ») : la fenêtre devient un panneau
+    // posé en bas de l'écran, sur toute la largeur, avec une poignée ; toucher à côté la ferme.
+    val compact = isCompact()
+    val props = if (compact) DialogProperties(
+        dismissOnBackPress = properties.dismissOnBackPress, dismissOnClickOutside = properties.dismissOnClickOutside,
+        usePlatformDefaultWidth = false,
+    ) else properties
+    Dialog(onDismissRequest = onDismissRequest, properties = props) {
+        if (compact) {
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) { if (properties.dismissOnClickOutside) onDismissRequest() },
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                        ) {},
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.padding(bottom = 6.dp).width(40.dp).height(4.dp).background(Color(0x66FFFFFF), RoundedCornerShape(2.dp)))
+                    DialogBody(onDismissRequest, content)
+                }
+            }
+        } else DialogBody(onDismissRequest, content)
+    }
+}
+
+@Composable
+private fun DialogBody(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    run {
         val focus = LocalFocusManager.current
         val group = remember { FocusRequester() }
         var inside by remember { mutableStateOf(false) }

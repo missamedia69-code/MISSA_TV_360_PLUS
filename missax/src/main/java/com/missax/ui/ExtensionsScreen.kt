@@ -1,5 +1,13 @@
 package com.missax.ui
 
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.horizontalScroll
+
+import androidx.compose.foundation.layout.navigationBarsPadding
+
+import androidx.compose.foundation.layout.statusBarsPadding
+
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -83,25 +91,32 @@ fun ExtensionsScreen() {
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val guard: (() -> Unit) -> Unit = { action -> if (Extensions.syncDisabled) action() else pending = action }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // La recherche de focus de Compose saute les onglets depuis « ‹ Paramètres » (le titre
-            // entre les deux) : liens explicites pour la télécommande.
-            val tabFocus = remember { ExtTab.entries.map { FocusRequester() } }
-            val backFocus = remember { FocusRequester() }
-            ActionLink(stringResource(R.string.ext_back),
-                Modifier.focusRequester(backFocus).focusProperties { right = tabFocus[0] }, icon = "‹", dim = true) { Nav.back() }
-            Text(stringResource(R.string.ext_title), color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp, end = 16.dp))
+    // Sous la barre d'état et au-dessus de la barre de navigation (l'en-tête passait sous
+    // l'heure et le réseau sur téléphone). Téléphone : titre puis onglets sur deux lignes.
+    val compact = isCompact()
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = screenPadding())) {
+        // La recherche de focus de Compose saute les onglets depuis « ‹ Paramètres » (le titre
+        // entre les deux) : liens explicites pour la télécommande.
+        val tabFocus = remember { ExtTab.entries.map { FocusRequester() } }
+        val backFocus = remember { FocusRequester() }
+        val tabs: @Composable () -> Unit = {
             ExtTab.entries.forEachIndexed { i, t ->
                 TextTab(stringResource(t.label), t == tab, Modifier.focusRequester(tabFocus[i]).focusProperties {
                     left = if (i == 0) backFocus else tabFocus[i - 1]
                     if (i < tabFocus.lastIndex) right = tabFocus[i + 1]
-                }) { tab = t; openRepo = null }
+                }, fontSize = if (compact) 14 else 15) { tab = t; openRepo = null }
             }
-            Spacer(Modifier.weight(1f))
-            if (ext.loading) Text(stringResource(R.string.ext_syncing), color = XColors.TextDim, fontSize = 13.sp)
         }
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            ActionLink(if (compact) "" else stringResource(R.string.ext_back),
+                Modifier.focusRequester(backFocus).focusProperties { right = tabFocus[0] }, icon = "‹", dim = true) { Nav.back() }
+            Text(stringResource(R.string.ext_title), color = XColors.Text, fontSize = if (compact) 19.sp else 22.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 4.dp, end = 16.dp))
+            if (!compact) tabs()
+            Spacer(Modifier.weight(1f))
+            if (ext.loading) Text(stringResource(R.string.ext_syncing), color = XColors.TextDim, fontSize = 12.sp, maxLines = 1)
+        }
+        if (compact) Row(Modifier.horizontalScroll(rememberScrollState())) { tabs() }
         when (tab) {
             ExtTab.REPOS -> openRepo?.let { url -> RepoContent(url, repos, guard) { openRepo = null } }
                 ?: ReposTab(repos, guard) { openRepo = it }

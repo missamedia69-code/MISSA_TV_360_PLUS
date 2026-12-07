@@ -107,16 +107,17 @@ fun QrImage(text: String, size: Dp = 190.dp) {
 @Composable
 fun XDialog(onDismiss: () -> Unit, width: Dp = 560.dp, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     TvDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val compact = isCompact()
         Column(
-            Modifier.widthIn(max = width).padding(16.dp).heightIn(max = 680.dp)
-                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.widthIn(max = width).padding(if (compact) 0.dp else 16.dp).heightIn(max = 680.dp)
+                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(if (compact) 18.dp else 22.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
         ) { content() }
     }
 }
 
 @Composable
-fun DialogTitle(text: String) = Text(text, color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+fun DialogTitle(text: String) = Text(text, color = XColors.Text, fontSize = if (isCompact()) 18.sp else 20.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 fun DialogText(text: String, dim: Boolean = false) =
@@ -145,6 +146,7 @@ fun LicenceGate() {
                 if (v == Licence.Verdict.OPEN) Licence.takeExpiryReminder(context)?.let { reminder = it }
                 if (!v.blocked) withContext(Dispatchers.IO) {
                     Announcements.check(context)
+                    com.missax.core.account.Messages.check(context)
                     Updater.check(context)
                     com.missax.core.account.Contact.flush() // coordonnées saisies hors connexion
                 }
@@ -161,11 +163,40 @@ fun LicenceGate() {
     // Rien par-dessus une vidéo : les fenêtres attendent la fin de la lecture.
     if (Nav.current is Screen.Player) return
     val announcement by Announcements.pending
+    val personal by com.missax.core.account.Messages.pending
     val update by Updater.available
     when {
+        personal != null -> PersonalMessageDialog(personal!!)
         announcement != null -> AnnouncementDialog(announcement!!)
         update != null -> UpdateDialog(update!!)
         reminder != null -> ReminderDialog(reminder!!) { reminder = null }
+    }
+}
+
+/** Message personnel de l'administrateur (« Message pour vous »), montré une seule fois. */
+@Composable
+private fun PersonalMessageDialog(m: com.missax.core.account.Messages.Message) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val close: () -> Unit = { scope.launch(Dispatchers.IO) { com.missax.core.account.Messages.read(context, m) } }
+    XDialog(close) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Logo(height = 26)
+            Text(stringResource(R.string.msg_for_you), color = XColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        DialogTitle(m.title)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { DialogText(m.body) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val first = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            XButton(stringResource(R.string.ok), modifier = Modifier.focusRequester(first), onClick = close)
+            m.link?.let { link ->
+                XButton(stringResource(R.string.announcement_open), primary = false) {
+                    close()
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }
+                }
+            }
+        }
     }
 }
 

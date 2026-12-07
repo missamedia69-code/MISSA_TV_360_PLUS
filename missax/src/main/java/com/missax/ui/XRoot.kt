@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -232,18 +233,22 @@ else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)
 private fun TopBar(modifier: Modifier) {
     // En entrant dans la barre, le focus revient sur l'univers (ou la page) affiché.
     val selected = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(modifier.fillMaxWidth().height(64.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(Modifier.padding(end = 20.dp), height = 36) // section 23.1 : 36 dp sur TV, jamais focalisable
+    Row(modifier.fillMaxWidth().height(72.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo(Modifier.padding(end = 16.dp), height = 36) // section 23.1 : 36 dp sur TV, jamais focalisable
         Row(Modifier.weight(1f).focusRestorer(selected), verticalAlignment = Alignment.CenterVertically) {
+            val list = if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList()
+            val wheel = androidx.compose.foundation.lazy.rememberLazyListState()
+            CenterOnCurrent(wheel, list)
             LazyRow(
+                state = wheel,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList(), key = { it.id }) { u ->
+                items(list, key = { it.id }) { u ->
                     val on = Nav.page == Page.UNIVERSE && Nav.universe == u
-                    TextTab(stringResource(u.shortTitle), on, if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
+                    UniverseTab(u, on, tv = true, modifier = if (on) Modifier.focusRequester(selected) else Modifier) { Nav.go(u) }
                 }
             }
             Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(24.dp).background(XColors.Divider))
@@ -255,9 +260,6 @@ private fun TopBar(modifier: Modifier) {
     }
 }
 
-/** Univers montrés directement sur téléphone ; les autres sont dans « Plus… ». */
-private val PHONE_TABS = listOf(XUniverse.HOME, XUniverse.FILMS, XUniverse.SERIES, XUniverse.LIVE, XUniverse.SPORTS)
-
 /**
  * En-tête téléphone (section 8) : logo, recherche et profil ; dessous, les univers en onglets
  * texte qui défilent, les univers secondaires derrière « Plus… ».
@@ -265,18 +267,65 @@ private val PHONE_TABS = listOf(XUniverse.HOME, XUniverse.FILMS, XUniverse.SERIE
 @Composable
 private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Logo(Modifier.weight(1f), height = 28) // section 23.1 : 28 dp sur téléphone
             if (!Profiles.kidsMode) IconAction(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
             IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
         }
         if (Profiles.kidsMode) return@Column
+        // Roue des univers (demande du propriétaire) : tous les univers avec leur icône, qui
+        // défilent de gauche à droite ; l'univers affiché est ramené au centre.
         val current = Nav.universe.takeIf { Nav.page == Page.UNIVERSE }
-        val tabs = PHONE_TABS + listOfNotNull(current?.takeIf { it !in PHONE_TABS })
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            items(tabs, key = { it.id }) { u -> TextTab(stringResource(u.shortTitle), u == current, fontSize = 14) { Nav.go(u) } }
-            item { TextTab(stringResource(R.string.chip_more), false, fontSize = 14, onClick = onMore) }
+        val list = XUniverse.entries.toList()
+        val wheel = androidx.compose.foundation.lazy.rememberLazyListState()
+        CenterOnCurrent(wheel, list)
+        LazyRow(state = wheel, contentPadding = PaddingValues(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(list, key = { it.id }) { u -> UniverseTab(u, u == current, tv = false) { Nav.go(u) } }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
+    }
+}
+
+/** Ramène l'univers affiché vers le milieu de la roue quand il change. */
+@Composable
+private fun CenterOnCurrent(state: androidx.compose.foundation.lazy.LazyListState, list: List<XUniverse>) {
+    val index = list.indexOf(Nav.universe).takeIf { Nav.page == Page.UNIVERSE } ?: -1
+    LaunchedEffect(index) {
+        if (index < 0) return@LaunchedEffect
+        val visible = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(3)
+        val target = (index - visible / 2).coerceAtLeast(0)
+        if (Prefs.lightDevice) state.scrollToItem(target) else state.animateScrollToItem(target)
+    }
+}
+
+/**
+ * Onglet de la roue des univers : icône du propriétaire au-dessus d'un libellé court. Au repos
+ * gris, actif en couleur d'accent avec un trait dessous ; ni fond ni cadre (consigne « pastilles »).
+ */
+@Composable
+private fun UniverseTab(u: XUniverse, selected: Boolean, tv: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val accent = XColors.Accent
+    Column(
+        modifier.width(if (tv) 84.dp else 68.dp)
+            .focusCard(RoundedCornerShape(10.dp), onClick = onClick)
+            .drawBehind {
+                if (selected) {
+                    val w = size.width * 0.42f
+                    drawRect(accent, topLeft = androidx.compose.ui.geometry.Offset((size.width - w) / 2, size.height - 3.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(w, 3.dp.toPx()))
+                }
+            }
+            .padding(top = 6.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        UniverseIcon(u, selected, size = if (tv) 26 else 24)
+        Text(
+            stringResource(u.shortTitle), fontSize = if (tv) 12.sp else 11.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            color = if (selected) XColors.Text else XColors.TextDim,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
+        )
     }
 }
 
@@ -338,7 +387,7 @@ private fun UniverseSheet(onClose: () -> Unit) {
             Text(stringResource(R.string.nav_universes), color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 12.dp))
             LazyVerticalGrid(
-                GridCells.Fixed(2),
+                GridCells.Adaptive(96.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

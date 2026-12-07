@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -64,19 +65,22 @@ fun GamesScreen() {
 
     val games = catalogue?.games.orEmpty()
     val first = remember { FocusRequester() }
+    // Tuiles plus petites (demande du propriétaire) : 3 par ligne sur téléphone, 6 à 8 sur TV.
+    val compact = isCompact()
+    val pad = screenPadding()
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp),
+        GridCells.Adaptive(if (compact) 100.dp else 132.dp),
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = pad, end = pad, top = 12.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 16.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.universe_games_title), color = XColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.universe_games_title), color = XColors.Text, fontSize = if (compact) 19.sp else 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     stringResource(if (isTv(context)) R.string.games_intro_tv else R.string.games_intro),
-                    color = XColors.TextDim, fontSize = 14.sp,
+                    color = XColors.TextDim, fontSize = if (compact) 12.sp else 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -100,18 +104,21 @@ fun GamesScreen() {
 
 @Composable
 private fun GameCard(game: Games.Game, installed: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(modifier.focusCard(shape, onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(shape).background(XColors.SurfaceHigh)) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).focusCard(shape, onClick = onClick).background(XColors.SurfaceHigh)) {
             game.coverUrl?.let { AsyncImage(it, game.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             if (installed) Text(
-                "✓", color = XColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                    .background(XColors.Accent, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                "✓", color = XColors.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                    .background(XColors.Accent, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
-        Text(game.title, color = XColors.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+        Text(game.title, color = XColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp))
+        game.genre.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = XColors.TextDim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+        }
     }
 }
 
@@ -132,69 +139,77 @@ private fun GameSheet(catalogue: Games.Catalogue, game: Games.Game, onClose: () 
         onClose()
     }
 
+    val compact = isCompact()
     TvDialog(onDismissRequest = { job?.cancel(); onClose() }) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(max = 560.dp)
-                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        // Fiche compacte (demande du propriétaire) : en-tête petite affiche + titre, description
+        // courte qui défile, une seule rangée de boutons ; la taille n'est donnée qu'une fois.
+        Column(
+            Modifier.fillMaxWidth().widthIn(max = 560.dp).heightIn(max = if (compact) 520.dp else 480.dp)
+                .background(XColors.Surface, RoundedCornerShape(16.dp)).padding(if (compact) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.width(150.dp).aspectRatio(3f / 4f).clip(RoundedCornerShape(10.dp)).background(XColors.SurfaceHigh)) {
-                game.coverUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(game.title, color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    listOf(game.genre, game.author, game.players.takeIf { it.isNotBlank() }?.let { "$it j." } ?: "", "Neo Geo")
-                        .filter { it.isNotBlank() }.joinToString(" · "),
-                    color = XColors.TextDim, fontSize = 13.sp,
-                )
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    Text(game.description, color = XColors.Text, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.width(if (compact) 76.dp else 104.dp).aspectRatio(3f / 4f).clip(RoundedCornerShape(8.dp)).background(XColors.SurfaceHigh)) {
+                    game.coverUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
-                val p = progress
-                when {
-                    engine == null -> Text(stringResource(R.string.neogeo_unsupported_device), color = XColors.TextDim, fontSize = 14.sp)
-                    bios == null -> Text(stringResource(R.string.neogeo_bios_missing), color = XColors.TextDim, fontSize = 14.sp)
-                    p != null -> {
-                        Text(
-                            stringResource(if (p.step == Games.Step.GAME) R.string.games_step_game else R.string.games_step_engine, p.percent),
-                            color = XColors.Text, fontSize = 14.sp,
-                        )
-                        ProgressLine(p.percent / 100f)
-                        XButton(stringResource(R.string.games_cancel), primary = false) { job?.cancel(); job = null; progress = null }
-                    }
-                    else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val label = if (installed) stringResource(R.string.games_play)
-                        else stringResource(R.string.games_download, Formatter.formatShortFileSize(context, plan.bytes(game)))
-                        val focus = remember { FocusRequester() }
-                        XButton("▶  $label", modifier = Modifier.focusRequester(focus)) {
-                            if (installed) { play(); return@XButton }
-                            job = scope.launch {
-                                progress = Games.Progress(0, plan.bytes(game), Games.Step.ENGINE)
-                                val ok = runCatching { Games.install(context, catalogue, game) { progress = it } }.isSuccess
-                                progress = null
-                                job = null
-                                installed = Games.isGameInstalled(context, catalogue, game)
-                                if (ok && installed) {
-                                    Toast.makeText(context, context.getString(R.string.games_ready, game.title), Toast.LENGTH_SHORT).show()
-                                    play()
-                                } else if (!ok) {
-                                    Toast.makeText(context, R.string.games_download_error, Toast.LENGTH_LONG).show()
-                                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(game.title, color = XColors.Text, fontSize = if (compact) 17.sp else 19.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOf(game.genre, game.author, game.players.takeIf { it.isNotBlank() }?.let { "$it j." } ?: "", "Neo Geo")
+                            .filter { it.isNotBlank() }.joinToString(" · "),
+                        color = XColors.TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (installed) stringResource(R.string.games_size, Formatter.formatShortFileSize(context, game.pkg.bytes))
+                        else stringResource(R.string.games_download_size, Formatter.formatShortFileSize(context, plan.bytes(game))),
+                        color = XColors.TextDim, fontSize = 12.sp,
+                    )
+                }
+            }
+            if (game.description.isNotBlank()) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Text(game.description, color = XColors.Text, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            val p = progress
+            when {
+                engine == null -> Text(stringResource(R.string.neogeo_unsupported_device), color = XColors.TextDim, fontSize = 13.sp)
+                bios == null -> Text(stringResource(R.string.neogeo_bios_missing), color = XColors.TextDim, fontSize = 13.sp)
+                p != null -> {
+                    Text(
+                        stringResource(if (p.step == Games.Step.GAME) R.string.games_step_game else R.string.games_step_engine, p.percent),
+                        color = XColors.Text, fontSize = 13.sp,
+                    )
+                    ProgressLine(p.percent / 100f)
+                    XButton(stringResource(R.string.games_cancel), primary = false) { job?.cancel(); job = null; progress = null }
+                }
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val label = if (installed) stringResource(R.string.games_play) else stringResource(R.string.games_get)
+                    val focus = remember { FocusRequester() }
+                    XButton("▶  $label", modifier = Modifier.focusRequester(focus)) {
+                        if (installed) { play(); return@XButton }
+                        job = scope.launch {
+                            progress = Games.Progress(0, plan.bytes(game), Games.Step.ENGINE)
+                            val ok = runCatching { Games.install(context, catalogue, game) { progress = it } }.isSuccess
+                            progress = null
+                            job = null
+                            installed = Games.isGameInstalled(context, catalogue, game)
+                            if (ok && installed) {
+                                Toast.makeText(context, context.getString(R.string.games_ready, game.title), Toast.LENGTH_SHORT).show()
+                                play()
+                            } else if (!ok) {
+                                Toast.makeText(context, R.string.games_download_error, Toast.LENGTH_LONG).show()
                             }
                         }
-                        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                        if (Games.isGameFilePresent(context, game)) XButton(stringResource(R.string.remove), primary = false) {
-                            Games.deleteGame(context, game)
-                            installed = false
-                            Toast.makeText(context, R.string.games_removed, Toast.LENGTH_SHORT).show()
-                        }
                     }
+                    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                    if (Games.isGameFilePresent(context, game)) ActionLink(stringResource(R.string.remove), dim = true) {
+                        Games.deleteGame(context, game)
+                        installed = false
+                        Toast.makeText(context, R.string.games_removed, Toast.LENGTH_SHORT).show()
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    ActionLink(stringResource(R.string.close), dim = true) { job?.cancel(); onClose() }
                 }
-                Text(
-                    stringResource(R.string.games_size, Formatter.formatShortFileSize(context, game.pkg.bytes)),
-                    color = XColors.TextDim, fontSize = 12.sp, textAlign = TextAlign.Start,
-                )
             }
         }
     }

@@ -13,6 +13,8 @@
 //   GET  /api/admin/promos       POST /api/admin/promos        POST /api/admin/promos/delete
 //   GET  /api/admin/contacts     GET  /api/admin/contacts.csv
 //   POST /api/admin/carry-over   {fromCode, toCode}  reporte le temps restant d'un abonné sur MISSA X TV
+//   GET  /api/messages?deviceId=  POST /api/messages/read {deviceId, id}   messages personnels
+//   POST /api/admin/messages {code, title, body, link}  GET /api/admin/messages?code=  POST /api/admin/messages/delete {id}
 //   GET|POST /api/admin/retire-old-app  {confirm}  arrêt DÉFINITIF de MISSA TV 360 PLUS
 //   POST /api/admin/legacy-exception {code}       appareil MISSA X TV de test, connu avant l'arrêt
 
@@ -36,6 +38,11 @@ export async function missaxRoute(path, request, env, h) {
   if (path === "/contact" && m === "POST") return h.cors(await contactSave(request, env, h));
   if (path === "/contact" && m === "GET") return h.cors(await contactStatus(request, env, h));
   if (path === "/contact/delete" && m === "POST") return h.cors(await contactDelete(request, env, h));
+  if (path === "/messages" && m === "GET") return h.cors(await messagesFor(request, env, h));
+  if (path === "/messages/read" && m === "POST") return h.cors(await messageRead(request, env, h));
+  if (path === "/admin/messages" && m === "GET") return await adminMessages(request, env, h);
+  if (path === "/admin/messages" && m === "POST") return await adminMessageSend(request, env, h);
+  if (path === "/admin/messages/delete" && m === "POST") return await adminMessageDelete(request, env, h);
   if (path === "/admin/carry-over" && m === "POST") return await adminCarryOver(request, env, h);
   if (path === "/admin/retire-old-app" && m === "GET") return await adminRetireStatus(request, env, h);
   if (path === "/admin/retire-old-app" && m === "POST") return await adminRetire(request, env, h);
@@ -442,5 +449,65 @@ async function adminLegacyException(request, env, h) {
   } else {
     await env.DB.prepare("INSERT OR IGNORE INTO legacy_exceptions (device_id, at) VALUES (?, ?)").bind(d.id, Date.now()).run();
   }
+  return h.json({ ok: true });
+}
+
+// ------------------------------------------------------------------ messages personnels
+
+/**
+ * Message écrit par l'administrateur pour UN appareil (désigné par son code MISSA-XXXXXX).
+ * L'appli le demande à l'ouverture puis toutes les 10 min, l'affiche une fois, puis le marque lu.
+ */
+async function messagesFor(request, env, h) {
+  const deviceId = String(new URL(request.url).searchParams.get("deviceId") || "");
+  if (!/^[a-f0-9]{64}$/.test(deviceId)) return h.json({ error: "bad_device" }, 400);
+  const { results } = await env.DB.prepare(
+    "SELECT id, title, body, link, created_at FROM device_messages WHERE device_id = ? AND read_at IS NULL ORDER BY id LIMIT 5"
+  ).bind(deviceId).all();
+  return h.json({ messages: (results || []).map((r) => ({ id: r.id, title: r.title, body: r.body, link: r.link || null, at: r.created_at })) });
+}
+
+async function messageRead(request, env, h) {
+  const body = await h.readJson(request);
+  const deviceId = String(body.deviceId || "");
+  const id = Number(body.id);
+  if (!/^[a-f0-9]{64}$/.test(deviceId) || !Number.isInteger(id)) return h.json({ error: "bad_request" }, 400);
+  await env.DB.prepare("UPDATE device_messages SET read_at = ? WHERE id = ? AND device_id = ? AND read_at IS NULL")
+    .bind(Date.now(), id, deviceId).run();
+  return h.json({ ok: true });
+}
+
+async function adminMessageSend(request, env, h) {
+  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
+  const body = await h.readJson(request);
+  const code = h.normCode(body.code);
+  const title = String(body.title || "").trim().slice(0, 80);
+  const text = String(body.body || "").trim().slice(0, 2000);
+  const link = String(body.link || "").trim();
+  if (!code || !title || !text) return h.json({ error: "bad_request" }, 400);
+  if (link && !/^https:\/\/[^\s]{4,300}$/.test(link)) return h.json({ error: "bad_link" }, 400);
+  const d = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
+  if (!d) return h.json({ error: "unknown_code" }, 404);
+  const r = await env.DB.prepare("INSERT INTO device_messages (device_id, title, body, link, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(d.id, title, text, link || null, Date.now()).run();
+  return h.json({ ok: true, id: r.meta && r.meta.last_row_id });
+}
+
+async function adminMessages(request, env, h) {
+  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
+  const code = h.normCode(new URL(request.url).searchParams.get("code"));
+  const sql = "SELECT m.id, d.code, m.title, m.body, m.link, m.created_at, m.read_at FROM device_messages m " +
+    "JOIN devices d ON d.id = m.device_id " + (code ? "WHERE d.code = ? " : "") + "ORDER BY m.id DESC LIMIT 200";
+  const st = env.DB.prepare(sql);
+  const { results } = await (code ? st.bind(code) : st).all();
+  return h.json({ messages: results || [] });
+}
+
+async function adminMessageDelete(request, env, h) {
+  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
+  const body = await h.readJson(request);
+  const id = Number(body.id);
+  if (!Number.isInteger(id)) return h.json({ error: "bad_request" }, 400);
+  await env.DB.prepare("DELETE FROM device_messages WHERE id = ?").bind(id).run();
   return h.json({ ok: true });
 }

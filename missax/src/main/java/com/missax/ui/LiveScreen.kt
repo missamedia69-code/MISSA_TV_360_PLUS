@@ -278,53 +278,57 @@ fun LiveScreen() {
     }
     val full: (Channel) -> Unit = { ch -> playChannel(ch, channels.ifEmpty { listOf(ch) }) }
 
-    val list: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier) {
-            InputField(query, { query = it }, stringResource(R.string.tv_search_hint), Modifier.fillMaxWidth(), search = true)
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SelectLink(stringResource(R.string.tv_country), country?.let(::countryLabel) ?: stringResource(R.string.all_m)) { countryOpen = true }
-                SelectLink(stringResource(R.string.tv_category), group ?: stringResource(R.string.all_channels)) { groupOpen = true }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LiveTab.entries.forEach { t -> TextTab(stringResource(t.label), t == tab) { tab = t } }
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.channel_count, channels.size), color = XColors.TextDim, fontSize = 12.sp, maxLines = 1)
-            }
-            if (channels.isEmpty()) {
-                EmptyState(stringResource(if (tab == LiveTab.FAVORITES) R.string.tv_no_favorites else R.string.tv_none), null)
-            }
-            LazyColumn(
-                Modifier.fillMaxWidth().weight(1f),
-                state = rememberLazyListState(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-            ) {
-                items(lines, key = { l -> if (l is LiveLine.Header) "h_" + l.name else "c_" + (l as LiveLine.Item).ch.number }) { l ->
-                    when (l) {
-                        is LiveLine.Header -> GroupHeader(l) { toggled = if (l.name in toggled) toggled - l.name else toggled + l.name }
-                        is LiveLine.Item -> ChannelRow(
-                            l.ch, l.ch.url in favorites, l.ch.url in unreliable, l.ch.url == LiveZap.current?.url,
-                            Modifier.onFocusChanged { if (it.isFocused) focused = l.ch },
-                            onFavorite = { Channels.toggleFavorite(l.ch) },
-                            onDoubleClick = if (tv) null else ({ full(l.ch) }),
-                        ) { if (tv) full(l.ch) else preview(l.ch) }
-                    }
-                }
+    val controls: @Composable () -> Unit = {
+        InputField(query, { query = it }, stringResource(R.string.tv_search_hint), Modifier.fillMaxWidth(), search = true)
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            SelectLink(stringResource(R.string.tv_country), country?.let(::countryLabel) ?: stringResource(R.string.all_m)) { countryOpen = true }
+            SelectLink(stringResource(R.string.tv_category), group ?: stringResource(R.string.all_channels)) { groupOpen = true }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LiveTab.entries.forEach { t -> TextTab(stringResource(t.label), t == tab) { tab = t } }
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.channel_count, channels.size), color = XColors.TextDim, fontSize = 12.sp, maxLines = 1)
+        }
+        if (channels.isEmpty()) {
+            EmptyState(stringResource(if (tab == LiveTab.FAVORITES) R.string.tv_no_favorites else R.string.tv_none), null)
+        }
+    }
+    val rows: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        items(lines, key = { l -> if (l is LiveLine.Header) "h_" + l.name else "c_" + (l as LiveLine.Item).ch.number }) { l ->
+            when (l) {
+                is LiveLine.Header -> GroupHeader(l) { toggled = if (l.name in toggled) toggled - l.name else toggled + l.name }
+                is LiveLine.Item -> ChannelRow(
+                    l.ch, l.ch.url in favorites, l.ch.url in unreliable, l.ch.url == LiveZap.current?.url,
+                    Modifier.onFocusChanged { if (it.isFocused) focused = l.ch },
+                    onFavorite = { Channels.toggleFavorite(l.ch) },
+                    onDoubleClick = if (tv) null else ({ full(l.ch) }),
+                ) { if (tv) full(l.ch) else preview(l.ch) }
             }
         }
     }
 
     if (wide) {
         Row(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            list(Modifier.width(340.dp).fillMaxSize())
+            Column(Modifier.width(340.dp).fillMaxSize()) {
+                controls()
+                LazyColumn(Modifier.fillMaxWidth().weight(1f), state = rememberLazyListState(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) { rows() }
+            }
             PreviewPane(shown, shown?.url in favorites, byUrl[last], Modifier.weight(1f), onFull = full, onResume = full)
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            PreviewPane(shown, shown?.url in favorites, byUrl[last], Modifier.fillMaxWidth(), onFull = full, onResume = full)
-            ActionLink(
-                stringResource(R.string.tv_list) + " (" + channels.size + ")", icon = if (listOpen) "▴" else "▾",
-            ) { listOpen = !listOpen }
-            if (listOpen) list(Modifier.fillMaxWidth().weight(1f))
+        // Téléphone (demande du propriétaire) : toute la page défile d'un seul bloc ; la liste des
+        // chaînes n'est plus coincée en bas dans un petit cadre. L'aperçu n'apparaît que lorsqu'une
+        // chaîne est lancée ; sinon, une ligne « Reprendre » discrète.
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
+            val resumeCh = byUrl[last]
+            if (shown != null) item(key = "preview") {
+                PreviewPane(shown, shown.url in favorites, resumeCh, Modifier.fillMaxWidth(), onFull = full, onResume = full)
+            } else if (resumeCh != null) item(key = "resume") {
+                ActionLink(stringResource(R.string.tv_resume_last, resumeCh.name), icon = "▶") { full(resumeCh) }
+            }
+            item(key = "controls") { Column { controls() } }
+            rows()
         }
     }
 

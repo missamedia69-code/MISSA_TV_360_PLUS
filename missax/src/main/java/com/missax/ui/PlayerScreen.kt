@@ -98,6 +98,10 @@ fun PlayerScreen(zap: List<Channel>?) {
         bannerVisible = false
     }
     LaunchedEffect(flash) { if (flash != null) { delay(900); flash = null } }
+    // En quittant le lecteur, l'appli retrouve la rotation automatique.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { (context as? android.app.Activity)?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
     // Numéro tapé : la chaîne change 1,5 s après le dernier chiffre.
     LaunchedEffect(typed) {
         if (typed.isEmpty()) return@LaunchedEffect
@@ -268,6 +272,16 @@ fun PlayerScreen(zap: List<Channel>?) {
                     }
                 }
                 ActionLink(stringResource(R.string.player_menu), icon = "⚙") { menu = true }
+                if (!tv) ActionLink(stringResource(R.string.player_rotate), icon = "⟳") {
+                    // Bouton « Pivoter » (demande du propriétaire) : paysage ↔ portrait, sans
+                    // dépendre de la rotation automatique du téléphone.
+                    val act = context as? android.app.Activity
+                    if (act != null) {
+                        val landscape = act.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        act.requestedOrientation = if (landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    }
+                }
                 if (!tv) ActionLink("🔒") { locked = true; view?.hideController() }
             }
         }

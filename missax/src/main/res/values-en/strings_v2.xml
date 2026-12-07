@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_now_playing">Playing</string>
+    <string name="games_get">Download</string>
+    <string name="games_download_size">Download: %1$s</string>
+    <string name="player_rotate">Rotate</string>
+    <string name="msg_for_you">A message for you</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Améliorations téléphone / tablette / TV (demandes du propriétaire, décembre 2026). -->
+<resources>
+    <string name="radio_now_playing">En écoute</string>
+    <string name="games_get">Télécharger</string>
+    <string name="games_download_size">À télécharger : %1$s</string>
+    <string name="player_rotate">Pivoter</string>
+    <string name="msg_for_you">Message pour vous</string>
+</resources>

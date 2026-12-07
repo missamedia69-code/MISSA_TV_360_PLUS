@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -200,7 +202,7 @@ private fun DetailContent(
         if (backdrop != null) {
             Backdrop(posterRequest(backdrop, data.posterHeaders ?: item.posterHeaders), wide)
         }
-        LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(if (wide) 24.dp else 16.dp)) {
             item(key = "head") {
                 Row {
                     if (wide) {
@@ -213,7 +215,7 @@ private fun DetailContent(
                         Spacer(Modifier.width(28.dp))
                     }
                     Column(Modifier.fillMaxWidth()) {
-                        Text(data.name, color = XColors.Text, fontSize = if (wide) 30.sp else 24.sp, fontWeight = FontWeight.Bold)
+                        Text(data.name, color = XColors.Text, fontSize = if (wide) 30.sp else 22.sp, fontWeight = FontWeight.Bold)
                         val status = (data as? TvSeriesLoadResponse)?.showStatus ?: (data as? AnimeLoadResponse)?.showStatus
                         val meta = listOfNotNull(
                             data.year?.toString(),
@@ -226,11 +228,15 @@ private fun DetailContent(
                             },
                             data.tags?.take(4)?.joinToString(" · ")?.ifBlank { null },
                         ).joinToString("   ")
-                        Text(meta, color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+                        Text(meta, color = XColors.TextDim, fontSize = if (wide) 14.sp else 12.sp, modifier = Modifier.padding(vertical = if (wide) 8.dp else 6.dp))
                         data.plot?.let {
-                            Text(it, color = XColors.Text, fontSize = 15.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                            // Sur téléphone : 4 lignes, le reste au toucher (le texte ne pousse plus les épisodes hors de l'écran).
+                            var more by remember { mutableStateOf(false) }
+                            Text(it, color = XColors.Text, fontSize = if (wide) 15.sp else 13.sp, lineHeight = if (wide) 21.sp else 18.sp,
+                                maxLines = if (more) 30 else if (wide) 6 else 4, overflow = TextOverflow.Ellipsis,
+                                modifier = if (wide) Modifier else Modifier.clickable { more = !more })
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(if (wide) 16.dp else 10.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             val first = playable.firstOrNull()
                             if (first != null) item {
@@ -299,7 +305,7 @@ private fun DetailContent(
                 item(key = "eps") { Section(stringResource(R.string.episodes) + " (" + seasons[season].orEmpty().size + ")") }
                 items(seasons[season].orEmpty(), key = { "ep_" + it.data }) { ep ->
                     val p = progressByData[Library.dataKey(item.apiName, ep.data)]
-                    EpisodeItem(ep, p?.fraction ?: 0f, p?.watched == true, current = resume?.dataUrl == ep.data) {
+                    EpisodeItem(ep, p?.fraction ?: 0f, p?.watched == true, current = resume?.dataUrl == ep.data, wide = wide) {
                         playable.firstOrNull { it.data == ep.data }?.let { play(it) }
                     }
                 }
@@ -330,34 +336,47 @@ private fun similarFromUniverses(item: XItem, tiles: List<Tile>): List<XItem> {
         .take(20).map { it.item }.toList()
 }
 
+/**
+ * Ligne d'épisode (demande du propriétaire) : liste simple avec petite miniature, sans carte
+ * ni fond ; numéro, titre, durée et deux lignes de résumé ; filet fin entre les épisodes.
+ */
 @Composable
-private fun EpisodeItem(ep: Episode, fraction: Float, watched: Boolean, current: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .focusCard(shape, onClick = onClick)
-            .background(XColors.Surface, shape).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
-            if (ep.posterUrl != null) AsyncImage(ep.posterUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Text(ep.episode?.toString() ?: "•", color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (watched) Badge("✓", XColors.Focus, Modifier.align(Alignment.TopEnd).padding(4.dp), XColors.OnAccent)
-            if (fraction > 0f) ProgressLine(fraction, Modifier.align(Alignment.BottomStart))
-        }
-        Column(Modifier.padding(start = 14.dp).weight(1f)) {
-            val number = ep.episode?.let { stringResource(R.string.episode_n, it) }
-            Text(
-                listOfNotNull(number, ep.name?.takeIf { it != number }).joinToString(" · "),
-                color = if (current) XColors.Accent else XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            ep.runTime?.takeIf { it > 0 }?.let {
-                Text(stringResource(R.string.minutes, it), color = XColors.TextDim, fontSize = 12.sp)
+private fun EpisodeItem(ep: Episode, fraction: Float, watched: Boolean, current: Boolean, wide: Boolean, onClick: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .focusCard(RoundedCornerShape(8.dp), onClick = onClick)
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.width(if (wide) 140.dp else 104.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(XColors.SurfaceHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (ep.posterUrl != null) AsyncImage(ep.posterUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Text(ep.episode?.toString() ?: "•", color = XColors.Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("▶", color = Color.White, fontSize = 12.sp, modifier = Modifier.align(Alignment.Center)
+                    .background(Color(0x99000000), CircleShape).padding(horizontal = 7.dp, vertical = 3.dp))
+                if (watched) Badge("✓", XColors.Focus, Modifier.align(Alignment.TopEnd).padding(3.dp), XColors.OnAccent)
+                if (fraction > 0f) ProgressLine(fraction, Modifier.align(Alignment.BottomStart))
             }
-            ep.description?.let {
-                Text(it, color = XColors.TextDim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                val number = ep.episode?.let { stringResource(R.string.episode_n, it) }
+                Text(
+                    listOfNotNull(number, ep.name?.takeIf { it != number }).joinToString(" · "),
+                    color = if (current) XColors.Accent else XColors.Text, fontSize = if (wide) 15.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                ep.runTime?.takeIf { it > 0 }?.let {
+                    Text(stringResource(R.string.minutes, it), color = XColors.TextDim, fontSize = 11.sp)
+                }
+                ep.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = XColors.TextDim, fontSize = if (wide) 13.sp else 12.sp, lineHeight = if (wide) 17.sp else 15.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
     }
 }
 

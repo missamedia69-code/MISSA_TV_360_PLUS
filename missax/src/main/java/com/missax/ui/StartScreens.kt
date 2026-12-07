@@ -1,5 +1,9 @@
 package com.missax.ui
 
+import androidx.compose.ui.text.style.TextAlign
+
+import androidx.compose.foundation.layout.systemBarsPadding
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -162,31 +166,48 @@ fun LanguageScreen(onDone: () -> Unit) {
         // Changement immédiat de toute l'appli (l'activité se recrée dans la nouvelle langue).
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
     }
+    // Mise en page soignée (demande du propriétaire) : drapeaux, cartes centrées, empilées sur
+    // téléphone (elles débordaient de l'écran), côte à côte sur tablette et TV.
+    val compact = isCompact()
     Column(
-        Modifier.fillMaxSize().background(XColors.Background).padding(32.dp),
+        Modifier.fillMaxSize().background(XColors.Background).systemBarsPadding().padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Logo(height = 56)
+        Logo(height = if (compact) 48 else 56)
+        Spacer(Modifier.height(if (compact) 28.dp else 32.dp))
         // Texte de cet écran dans les deux langues.
-        Text("Choisissez votre langue", color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Choose your language", color = XColors.TextDim, fontSize = 20.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            LanguageChoice("Français", "Toute l'appli en français", Modifier.focusRequester(frFocus)) { choose("fr") }
-            LanguageChoice("English", "The whole app in English", Modifier.focusRequester(enFocus)) { choose("en") }
+        Text("Choisissez votre langue", color = XColors.Text, fontSize = if (compact) 22.sp else 26.sp, fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center)
+        Text("Choose your language", color = XColors.TextDim, fontSize = if (compact) 15.sp else 18.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(if (compact) 28.dp else 36.dp))
+        val fr: @Composable (Modifier) -> Unit = { m -> LanguageChoice("🇫🇷", "Français", "Toute l'appli en français", m.focusRequester(frFocus)) { choose("fr") } }
+        val en: @Composable (Modifier) -> Unit = { m -> LanguageChoice("🇬🇧", "English", "The whole app in English", m.focusRequester(enFocus)) { choose("en") } }
+        if (compact) {
+            Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                fr(Modifier.fillMaxWidth()); en(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { fr(Modifier.width(280.dp)); en(Modifier.width(280.dp)) }
         }
     }
 }
 
+/** Carte de langue : drapeau, nom, phrase dans la langue ; contour au focus seulement. */
 @Composable
-private fun LanguageChoice(name: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier.width(260.dp).focusCard(shape, onClick = onClick).background(XColors.Surface, shape).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun LanguageChoice(flag: String, name: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.focusCard(shape, onClick = onClick).background(XColors.Surface, shape).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(detail, color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(flag, fontSize = 30.sp)
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(name, color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = XColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+        }
+        Text("›", color = XColors.TextDim, fontSize = 22.sp)
     }
 }
 

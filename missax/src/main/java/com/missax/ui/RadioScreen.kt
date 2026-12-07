@@ -1,6 +1,7 @@
 package com.missax.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,12 +97,15 @@ fun RadioScreen() {
     }
     val fav: (XItem) -> Unit = { Library.toggleFavorite(it, "radio") }
 
+    // Tuiles plus petites (demande du propriétaire) : 3 à 4 par ligne sur téléphone.
+    val compact = isCompact()
+    val pad = screenPadding()
     LazyVerticalGrid(
-        GridCells.Adaptive(132.dp),
+        GridCells.Adaptive(if (compact) 96.dp else 120.dp),
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp, top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = pad, end = pad, bottom = 24.dp, top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp),
     ) {
         full {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -167,7 +171,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.full(content: @C
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 private fun androidx.compose.foundation.lazy.grid.LazyGridScope.section(title: Int) = full {
-    Text(stringResource(title), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+    Text(stringResource(title), color = XColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
 }
 
 private fun androidx.compose.foundation.lazy.grid.LazyGridScope.results(
@@ -186,26 +190,36 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.stations(
     StationTile(s, Library.keyOf(s) in favKeys, { fav(s) }) { onClick(s) }
 }
 
-/** Tuile logo + nom ; appui long = favori. */
+/**
+ * Tuile logo + nom ; appui long = favori. La station en cours d'écoute a un liseré d'accent et
+ * la mention « En écoute » (le mini-lecteur en bas reprend son nom et ses commandes).
+ */
 @Composable
 private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val q by Audio.state.collectAsState()
+    val ps by com.missax.core.player.XPlayer.state.collectAsState()
+    val playing = ps.audio != null && q.current?.let { it.url == item.url && it.apiName == item.apiName } == true
+    val shape = RoundedCornerShape(10.dp)
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
-                .focusCard(RoundedCornerShape(12.dp), onLongClick = onLongClick, onClick = onClick)
-                .background(XColors.Surface, RoundedCornerShape(12.dp)),
+                .focusCard(shape, onLongClick = onLongClick, onClick = onClick)
+                .background(XColors.Surface, shape)
+                .then(if (playing) Modifier.border(2.dp, XColors.Accent, shape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Black)
             item.poster?.let {
-                AsyncImage(it, null, Modifier.fillMaxSize().padding(14.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
+                AsyncImage(it, null, Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
             }
-            if (favorite) Text("♥", color = XColors.Accent, fontSize = 16.sp, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+            if (favorite) Text("♥", color = XColors.Accent, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
+            if (playing) Badge(stringResource(R.string.radio_now_playing), XColors.Accent, Modifier.align(Alignment.BottomCenter).padding(5.dp),
+                textColor = XColors.OnAccent)
         }
-        Text(item.name, color = XColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 5.dp))
         item.subtitle?.let {
-            Text(it, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(it.substringBefore(" •"), color = XColors.TextDim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
