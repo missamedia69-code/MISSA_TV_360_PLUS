@@ -97,7 +97,7 @@ fun RadioScreen() {
     }
     val fav: (XItem) -> Unit = { Library.toggleFavorite(it, "radio") }
 
-    // Tuiles plus petites (demande du propriétaire) : 4 à 5 par ligne sur téléphone.
+    // Tuiles plus petites (demande du propriétaire) : 5 à 6 par ligne sur téléphone.
     val compact = isCompact()
     val pad = screenPadding()
     val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
@@ -108,10 +108,10 @@ fun RadioScreen() {
     Column(Modifier.fillMaxSize()) {
     if (fixed) StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {}
     LazyVerticalGrid(
-        GridCells.Adaptive(if (compact) 78.dp else 100.dp),
+        GridCells.Adaptive(if (compact) 62.dp else 84.dp),
         Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = pad, end = pad, bottom = 24.dp, top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp),
     ) {
         if (!fixed) full { StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {} }
@@ -218,9 +218,9 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
                 .then(if (playing) Modifier.border(2.dp, XColors.Accent, shape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 16.sp, fontWeight = FontWeight.Black)
             item.poster?.let {
-                AsyncImage(it, null, Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
+                AsyncImage(it, null, Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Fit)
             }
             if (favorite) Text("♥", color = XColors.Accent, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
             // Tuile petite : la station écoutée garde son liseré et une note ♪ dans le coin.
@@ -228,8 +228,8 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(XColors.Accent, RoundedCornerShape(50))
                     .padding(horizontal = 6.dp, vertical = 1.dp))
         }
-        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 10.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
         item.subtitle?.let {
             Text(it.substringBefore(" •"), color = XColors.TextDim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

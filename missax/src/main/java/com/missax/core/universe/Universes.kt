@@ -259,10 +259,41 @@ object Universes {
         else -> MissaCategory.HOME_SELECTION.id
     }
 
+    /**
+     * Fraîcheur d'un titre pour l'Accueil (demande du propriétaire : des contenus récents, « de
+     * l'heure ») : année de sortie (cette année > l'an dernier > ...) et rubrique « nouveautés /
+     * tendances » de l'extension. Plus c'est grand, plus c'est récent.
+     */
+    private fun freshness(t: Tile, thisYear: Int): Int {
+        val year = t.sources.mapNotNull { it.year }.maxOrNull() ?: t.item.year
+        val byYear = when {
+            year == null -> 0
+            year >= thisYear -> 4
+            year == thisYear - 1 -> 3
+            year == thisYear - 2 -> 1
+            else -> -3
+        }
+        return byYear + if (MissaCategory.HOME_TRENDING.id in t.categories) 2 else 0
+    }
+
     private fun rowsOf(u: String, tiles: List<Tile>, yt: List<YouTubeCatalog.Row>): List<URow> {
         val ytById = yt.associateBy { it.category.id }
         val byCat = LinkedHashMap<String, MutableList<Tile>>()
         tiles.forEach { t -> t.categories.forEach { byCat.getOrPut(it) { ArrayList() } += t } }
+        if (u == "home") {
+            // Accueil : les plus récents d'abord dans chaque rangée (tri stable : à fraîcheur
+            // égale, l'ordre des extensions est gardé) ; les titres anciens (plus de 3 ans) sont
+            // retirés tant qu'il en reste assez.
+            val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            for ((id, list) in byCat.entries.toList()) {
+                val sorted = list.sortedByDescending { freshness(it, thisYear) }
+                val recent = sorted.filter { t ->
+                    val y = t.sources.mapNotNull { it.year }.maxOrNull() ?: t.item.year
+                    y == null || y >= thisYear - 3
+                }
+                byCat[id] = (if (recent.size >= 8) recent else sorted).toMutableList()
+            }
+        }
         val rows = byCat.mapNotNull { (id, list) ->
             if (list.size < 3) return@mapNotNull null
             val missa = MissaCategory.fromId(id)
