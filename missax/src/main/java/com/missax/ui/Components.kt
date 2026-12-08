@@ -137,11 +137,14 @@ fun PosterCard(
                 // chargement (sans cadre ni bordure).
                 .background(XColors.Surface),
         ) {
-            if (item.poster != null) {
+            // Affiche introuvable (même via le relais) : le titre à la place d'une case vide.
+            var failed by remember(item.poster) { mutableStateOf(false) }
+            if (item.poster != null && !failed) {
                 AsyncImage(
                     model = posterRequest(item.poster, item.posterHeaders),
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
+                    onError = { failed = true },
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

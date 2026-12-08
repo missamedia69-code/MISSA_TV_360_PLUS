@@ -67,7 +67,10 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
                     if (req.header("User-Agent") != null) req
                     else req.newBuilder().header("User-Agent", USER_AGENT).build()
                 )
-            }.build()
+            }
+            // Serveur d'images injoignable depuis ce réseau : relais (affiches vides sinon).
+            .addInterceptor(com.missax.core.net.ImageRelay)
+            .build()
         // Cache d'images en mémoire borné : avec largeHeap, Coil le laisserait grossir jusqu'à
         // ~100 Mo (objectif PSS < 250 Mo après tous les univers, section 15).
         val cacheMb = if (com.missax.core.Prefs.lightDevice) 24L else 48L

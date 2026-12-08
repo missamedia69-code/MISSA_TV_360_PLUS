@@ -1,0 +1,5 @@
+• Affiches : si le serveur d'une affiche ne répond pas depuis votre réseau, l'image passe par un relais. Fini les cases vides : au pire, le titre s'affiche à la place.
+• Téléphone et tablette : la roue crantée en haut ouvre directement les Paramètres ; le Profil reste dans la barre du bas.
+• Android TV : l'icône de l'application ne disparaît plus de l'écran d'accueil (elle revient d'elle-même si elle avait disparu).
+• Nouveau sur TV : « Ajuster l'écran ». L'appli détecte la taille de votre écran ; réglez le cadre une fois pour ne plus rien voir coupé sur les bords (Paramètres › Ajuster l'écran).
+• Musique : les clips s'enchaînent sans s'arrêter, avec le titre sous la vidéo et le plein écran.

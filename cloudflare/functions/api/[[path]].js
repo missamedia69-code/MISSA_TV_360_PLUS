@@ -1326,7 +1326,7 @@ async function adminTicketUpdate(request, env) {
 
 // L'application envoie, au démarrage qui suit, la trace d'un plantage (ou la raison d'un arrêt
 // forcé par Android : manque de mémoire, blocage). Aucun identifiant d'appareil n'est envoyé.
-const CRASH_KINDS = ["java", "memoire", "natif", "bloquee", "arriere_plan", "autre"];
+const CRASH_KINDS = ["java", "memoire", "natif", "bloquee", "arriere_plan", "images", "autre"];
 const CRASH_KEEP = 1000;
 
 /**

@@ -286,7 +286,7 @@ private fun TopBar(modifier: Modifier) {
 }
 
 /**
- * En-tête téléphone (section 8) : logo, recherche et profil ; dessous, les univers en onglets
+ * En-tête téléphone (section 8) : logo, recherche, messages et paramètres ; dessous, les univers en onglets
  * texte qui défilent, les univers secondaires derrière « Plus… ».
  */
 @Composable
@@ -296,7 +296,10 @@ private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
             Logo(Modifier.weight(1f), height = 28) // section 23.1 : 28 dp sur téléphone
             if (!Profiles.kidsMode) IconAction(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
             MailAction()
-            IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
+            // En haut : accès direct aux Paramètres (demande du propriétaire) ; le Profil reste
+            // dans la barre du bas. Profil Enfant : pas de Paramètres en accès direct.
+            if (Profiles.kidsMode) IconAction(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) { Nav.go(Page.PROFILE) }
+            else IconAction(R.drawable.ic_settings, stringResource(R.string.nav_settings), Nav.page == Page.SETTINGS) { Nav.go(Page.SETTINGS) }
         }
         if (Profiles.kidsMode) return@Column
         // Roue des univers (demande du propriétaire) : tous les univers avec leur icône, qui
@@ -386,7 +389,7 @@ private fun BottomBar(modifier: Modifier) {
         BottomItem(XUniverse.HOME.icon, stringResource(R.string.universe_home_title), Nav.page == Page.UNIVERSE && Nav.universe == XUniverse.HOME) { Nav.go(XUniverse.HOME) }
         BottomItem(R.drawable.ic_search, stringResource(R.string.nav_search), Nav.page == Page.SEARCH) { Nav.go(Page.SEARCH) }
         BottomItem(R.drawable.ic_download, stringResource(R.string.nav_downloads), Nav.page == Page.DOWNLOADS) { Nav.go(Page.DOWNLOADS) }
-        BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE || Nav.page == Page.SETTINGS) {
+        BottomItem(R.drawable.ic_person, stringResource(R.string.nav_profile), Nav.page == Page.PROFILE) {
             Nav.go(Page.PROFILE)
         }
     }

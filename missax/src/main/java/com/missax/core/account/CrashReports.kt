@@ -100,6 +100,22 @@ object CrashReports {
         }
     }
 
+    /**
+     * Serveur d'images injoignable depuis cet appareil (voir ImageRelay) : signalé une fois par
+     * serveur et par jour, envoyé au prochain démarrage (page Admin › Plantages, « Images »).
+     */
+    fun noteImageHost(host: String, why: String) {
+        if (!::appContext.isInitialized) return
+        runCatching {
+            val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val key = "img_" + host
+            val day = System.currentTimeMillis() / 86_400_000L
+            if (prefs.getLong(key, -1) == day) return
+            prefs.edit().putLong(key, day).apply()
+            save(appContext, "images", screen, "Serveur d'images injoignable : $host ($why). Images via le relais.", System.currentTimeMillis())
+        }
+    }
+
     private fun save(ctx: Context, kind: String, screen: String?, trace: String, at: Long) {
         runCatching {
             val folder = dir(ctx).apply { mkdirs() }
