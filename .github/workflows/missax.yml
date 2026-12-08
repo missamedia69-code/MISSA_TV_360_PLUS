@@ -152,9 +152,12 @@ jobs:
           version, tag, code, file, apk = sys.argv[1:6]
           with open(apk, "rb") as f:
               digest = hashlib.sha256(f.read()).hexdigest()
+          # Nouveautés affichées dans la fenêtre de mise à jour : missax/notes/<version>.txt
+          notes_file = f"missax/notes/{version}.txt"
+          notes = open(notes_file, encoding="utf-8").read().strip() if os.path.exists(notes_file) else ""
           json.dump({
               "version": version, "tag": tag, "versionCode": int(code), "file": file,
-              "bytes": os.path.getsize(apk), "sha256": digest, "notes": "",
+              "bytes": os.path.getsize(apk), "sha256": digest, "notes": notes,
               "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
           }, open("version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
           PY

@@ -34,4 +34,10 @@
     <string name="set_margin_normal">Normal (recommended)</string>
     <string name="set_margin_large">Large</string>
     <string name="stage_continuous">Autoplay</string>
+    <string name="fit_title">Fit the screen</string>
+    <string name="fit_text">Some TVs cut off the edges of the picture. Make the yellow frame smaller or bigger until you can see all 4 corner arrows, then confirm.</string>
+    <string name="fit_screen">Detected screen: %1$d × %2$d dp · margin %3$d %%</string>
+    <string name="fit_smaller">Bigger frame</string>
+    <string name="fit_bigger">Smaller frame</string>
+    <string name="fit_ok">Confirm</string>
 </resources>

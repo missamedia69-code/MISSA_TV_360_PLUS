@@ -30,6 +30,7 @@ class XActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.missax.core.brand.Brand.ensureLauncher(applicationContext)
         CommonActivity.setActivityInstance(this)
         // Fond toujours sombre : icônes claires dans les barres système, quel que soit le thème du téléphone.
         enableEdgeToEdge(
@@ -71,8 +72,6 @@ class XActivity : AppCompatActivity() {
         XPlayer.saveProgress()
         // Vidéo : pause en quittant l'appli (sauf image dans l'image). L'audio continue.
         if (XPlayer.state.value.audio == null && !XWindow.pip && !isChangingConfigurations) XPlayer.pause()
-        // Icône de Noël : bascule seulement en arrière-plan, et seulement si la période a changé.
-        if (!isChangingConfigurations) com.missax.core.brand.Brand.syncLauncher(applicationContext)
     }
 
     /** Touche Accueil pendant une vidéo : image dans l'image. */

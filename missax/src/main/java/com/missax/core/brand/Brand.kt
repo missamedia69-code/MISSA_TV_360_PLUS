@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import com.missax.R
-import com.missax.core.Prefs
 import java.util.Calendar
 
 /**
@@ -24,32 +23,29 @@ object Brand {
     /** Logo complet « MISSA X TV » (À propos, écran de blocage, Mon abonnement). */
     @DrawableRes val fullLogo: Int = R.drawable.logo_missax_complet
 
-    /** Réglage « Icône de Noël en décembre » (activé par défaut). */
-    var xmasIcon: Boolean
-        get() = Prefs.getBoolean(XMAS_ICON, true)
-        set(value) { Prefs.putBoolean(XMAS_ICON, value) }
-
     /**
-     * Icône et bannière du lanceur : deux `activity-alias`, un seul activé. Appelé quand
-     * l'appli passe en arrière-plan ; ne touche au système que si la période a changé
-     * (au plus deux bascules par an : 1er décembre et 1er janvier).
+     * Lanceur : l'appli ne bascule plus jamais d'icône (demande du propriétaire, 1.0.2). Sur
+     * Android TV, désactiver l'entrée du lanceur effaçait la vignette de l'écran d'accueil (l'appli
+     * semblait désinstallée) et certaines box fermaient l'appli. Au lancement, l'état d'origine
+     * est rétabli une fois (icône normale active, icône de Noël désactivée), sans rien toucher
+     * s'il est déjà bon.
      */
-    fun syncLauncher(context: Context) {
-        val pm = context.packageManager
-        val normal = ComponentName(context, "com.missax.LanceurNormal")
-        val noel = ComponentName(context, "com.missax.LanceurNoel")
-        val wantNoel = xmasIcon && isDecember()
-        fun enabled(c: ComponentName, default: Boolean) = when (pm.getComponentEnabledSetting(c)) {
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
-            else -> default
-        }
-        if (enabled(noel, false) == wantNoel && enabled(normal, true) == !wantNoel) return
+    fun ensureLauncher(context: Context) {
         runCatching {
-            // Activer d'abord le nouveau : il y a toujours une icône dans le lanceur.
-            val (on, off) = if (wantNoel) noel to normal else normal to noel
-            pm.setComponentEnabledSetting(on, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-            pm.setComponentEnabledSetting(off, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            val pm = context.packageManager
+            val normal = ComponentName(context, "com.missax.LanceurNormal")
+            val noel = ComponentName(context, "com.missax.LanceurNoel")
+            fun enabled(c: ComponentName, default: Boolean) = when (pm.getComponentEnabledSetting(c)) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
+                else -> default
+            }
+            if (!enabled(normal, true)) {
+                pm.setComponentEnabledSetting(normal, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+            }
+            if (enabled(noel, false)) {
+                pm.setComponentEnabledSetting(noel, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+            }
         }
     }
 }

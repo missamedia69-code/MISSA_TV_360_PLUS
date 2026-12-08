@@ -65,6 +65,9 @@ object Updater {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     suspend fun fetch(): Info? = withContext(Dispatchers.IO) {
+        // Version de test (com.missax.tv.test) : l'appli publiée est une autre appli, elle ne
+        // peut pas la remplacer. Rien n'est proposé.
+        if (BuildConfig.APPLICATION_ID != PACKAGE) return@withContext null
         runCatching {
             val res = app.get(Licence.API_BASE + "version?app=missax", timeout = 15L)
             if (!res.isSuccessful) return@runCatching null

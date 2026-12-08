@@ -1,5 +1,8 @@
 package com.missax.ui
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
 import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -64,6 +67,9 @@ fun XRoot() {
     var onboarded by remember { mutableStateOf(Prefs.getBoolean("onboarded")) }
     // Section 20 : chargement → langue → coordonnées → accueil en 3 étapes → profil → accueil.
     var booted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var fitDone by remember {
+        mutableStateOf(!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || Prefs.getBoolean(ScreenFit.DONE))
+    }
     var langChosen by remember { mutableStateOf(Prefs.getBoolean("lang_chosen") || Prefs.getBoolean("onboarded")) }
     var askContact by remember { mutableStateOf(com.missax.core.account.Contact.shouldAsk()) }
     XTheme {
@@ -78,12 +84,21 @@ fun XRoot() {
             BootScreen { booted = true }
             return@XTheme
         }
+        // TV : « Ajuster l'écran » une fois, au premier lancement juste après l'écran de démarrage : tout le reste s'affiche ensuite dans le cadre réglé.
+        if (!fitDone) {
+            ScreenFitScreen { Prefs.putBoolean(ScreenFit.DONE, true); ScreenFit.open = false; fitDone = true }
+            return@XTheme
+        }
         if (!langChosen) {
             LanguageScreen { langChosen = true }
             return@XTheme
         }
         if (askContact) {
             ContactScreen(onDone = { askContact = false }, onLater = { com.missax.core.account.Contact.later(); askContact = false })
+            return@XTheme
+        }
+        if (ScreenFit.open) {
+            ScreenFitScreen { ScreenFit.open = false }
             return@XTheme
         }
         if (!onboarded) {
@@ -447,17 +462,64 @@ private fun MailAction() {
     if (open) InboxDialog { open = false }
 }
 
-/** Marges de sécurité sur TV (réglage « Marges de l'écran ») ; rien sur téléphone et tablette. */
+/**
+ * Marges de sécurité sur TV : un pourcentage de la taille réelle de l'écran (détectée par
+ * Android, en dp), réglé dans « Ajuster l'écran ». Rien sur téléphone et tablette.
+ */
 @Composable
 fun Modifier.tvSafeArea(): Modifier {
     val context = LocalContext.current
     val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     if (!tv) return this
-    val (h, v) = when (Prefs.screenMargin) {
-        "none" -> 0 to 0
-        "small" -> 24 to 14
-        "large" -> 72 to 40
-        else -> 48 to 27
+    val conf = LocalConfiguration.current
+    val pct = Prefs.screenMarginPct
+    return this.padding(horizontal = (conf.screenWidthDp * pct / 100f).dp, vertical = (conf.screenHeightDp * pct / 100f).dp)
+}
+
+/** Écran « Ajuster l'écran » ouvert (premier lancement sur TV, ou depuis les Paramètres). */
+object ScreenFit {
+    var open by mutableStateOf(false)
+    const val DONE = "screen_fit_done"
+}
+
+/**
+ * Ajuster l'écran (demande du propriétaire) : un cadre jaune avec une flèche dans chaque coin.
+ * L'utilisateur agrandit ou réduit la marge jusqu'à voir les 4 coins en entier, puis valide.
+ * La taille de l'écran est détectée par Android ; la part coupée par la télé ne l'est pas, d'où
+ * ce réglage visuel.
+ */
+@Composable
+fun ScreenFitScreen(onDone: () -> Unit) {
+    val conf = LocalConfiguration.current
+    var pct by remember { mutableStateOf(Prefs.screenMarginPct) }
+    val h = (conf.screenWidthDp * pct / 100f).dp
+    val v = (conf.screenHeightDp * pct / 100f).dp
+    val accent = XColors.Accent
+    androidx.activity.compose.BackHandler { Prefs.screenMarginPct = pct; onDone() }
+    Box(Modifier.fillMaxSize().background(XColors.Background)) {
+        Box(Modifier.fillMaxSize().padding(horizontal = h, vertical = v).border(4.dp, accent)) {
+            listOf(Alignment.TopStart to "↖", Alignment.TopEnd to "↗", Alignment.BottomStart to "↙", Alignment.BottomEnd to "↘").forEach { (a, t) ->
+                Text(t, color = accent, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(a).padding(10.dp))
+            }
+            Column(
+                Modifier.align(Alignment.Center).widthIn(max = 620.dp).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.fit_title), color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fit_text), color = XColors.TextDim, fontSize = 16.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+                Text(stringResource(R.string.fit_screen, conf.screenWidthDp, conf.screenHeightDp, pct), color = XColors.TextDim, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 10.dp))
+                val first = remember { FocusRequester() }
+                Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    XButton(stringResource(R.string.fit_smaller), primary = false) { if (pct > 0) pct-- }
+                    XButton(stringResource(R.string.fit_bigger), primary = false) { if (pct < 10) pct++ }
+                    XButton(stringResource(R.string.fit_ok), modifier = Modifier.focusRequester(first)) {
+                        Prefs.screenMarginPct = pct; onDone()
+                    }
+                }
+                LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            }
+        }
     }
-    return this.padding(horizontal = h.dp, vertical = v.dp)
 }

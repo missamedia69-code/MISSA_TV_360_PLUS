@@ -28,15 +28,16 @@ object Prefs {
         get() = _amoled
         set(on) { _amoled = on; sp.edit().putBoolean("amoled", on).apply() }
 
-    private var _margin by mutableStateOf("normal")
+    private var _margin by mutableStateOf(5)
 
     /**
-     * Marges de sécurité de la TV (demande du propriétaire) : beaucoup de télés coupent les bords
-     * de l'image. « none », « small », « normal » (5 %, recommandation Android TV) ou « large ».
+     * Marges de sécurité de la TV, en pourcentage de la taille réelle de l'écran (0 à 10 ; 5 % =
+     * recommandation Android TV). Beaucoup de télés coupent les bords de l'image : l'écran
+     * « Ajuster l'écran » (premier lancement sur TV, puis Paramètres) règle cette valeur.
      */
-    var screenMargin: String
+    var screenMarginPct: Int
         get() = _margin
-        set(v) { _margin = v; sp.edit().putString("screen_margin", v).apply() }
+        set(v) { _margin = v.coerceIn(0, 10); sp.edit().putInt("screen_margin_pct", _margin).apply() }
 
     /** Appareil léger détecté automatiquement (ou forcé dans les réglages). */
     var lightDevice = false
@@ -51,7 +52,8 @@ object Prefs {
         sp = context.getSharedPreferences("missax_prefs", Context.MODE_PRIVATE)
         _dataSaver = sp.getBoolean("data_saver", false)
         _amoled = sp.getBoolean("amoled", false)
-        _margin = sp.getString("screen_margin", "normal") ?: "normal"
+        _margin = if (sp.contains("screen_margin_pct")) sp.getInt("screen_margin_pct", 5)
+        else when (sp.getString("screen_margin", null)) { "none" -> 0; "small" -> 2; "large" -> 8; else -> 5 }
         val am = context.getSystemService(ActivityManager::class.java)
         val mem = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
         val auto = am?.isLowRamDevice == true || (mem.totalMem in 1..1_300L * 1024 * 1024)

@@ -35,4 +35,10 @@
     <string name="set_margin_normal">Normale (recommandée)</string>
     <string name="set_margin_large">Grande</string>
     <string name="stage_continuous">Enchaîner</string>
+    <string name="fit_title">Ajuster l\'écran</string>
+    <string name="fit_text">Certaines télés coupent les bords de l\'image. Réduisez ou agrandissez le cadre jaune jusqu\'à voir les 4 flèches des coins en entier, puis validez.</string>
+    <string name="fit_screen">Écran détecté : %1$d × %2$d dp · marge %3$d %%</string>
+    <string name="fit_smaller">Cadre plus grand</string>
+    <string name="fit_bigger">Cadre plus petit</string>
+    <string name="fit_ok">Valider</string>
 </resources>

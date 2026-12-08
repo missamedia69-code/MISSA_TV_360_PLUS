@@ -1,0 +1,5 @@
+• Android TV : l'icône de l'application ne disparaît plus de l'écran d'accueil (elle revient d'elle-même si elle avait disparu).
+• Nouveau sur TV : « Ajuster l'écran ». L'appli détecte la taille de votre écran ; réglez le cadre une fois pour ne plus rien voir coupé sur les bords (Paramètres › Ajuster l'écran).
+• Musique : les clips s'enchaînent sans s'arrêter, avec le titre sous la vidéo et le plein écran.
+• TV Direct : le bouton Retour efface la recherche au lieu de quitter l'application.
+• Affichage TV : menus déroulants de taille égale, aperçu plus grand.
