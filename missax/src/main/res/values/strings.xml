@@ -28,4 +28,11 @@
     <string name="search_in_hint">Rechercher dans %1$s…</string>
     <string name="search_already_in">Dans %1$s</string>
     <string name="search_choose_universe">Où voulez-vous chercher ?</string>
+    <string name="set_margin">Marges de l\'écran</string>
+    <string name="set_margin_desc">si les bords de l\'appli sont coupés par la télé, choisissez une marge plus grande</string>
+    <string name="set_margin_none">Aucune</string>
+    <string name="set_margin_small">Petite</string>
+    <string name="set_margin_normal">Normale (recommandée)</string>
+    <string name="set_margin_large">Grande</string>
+    <string name="stage_continuous">Enchaîner</string>
 </resources>

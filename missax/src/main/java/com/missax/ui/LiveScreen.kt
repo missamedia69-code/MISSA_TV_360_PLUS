@@ -186,7 +186,11 @@ private enum class LiveTab(val label: Int) {
 private val FIRST_COUNTRIES = listOf("CM", "CI", "SN", "CD", "CG", "GA", "BJ", "TG", "BF", "ML", "NE", "GN", "TD", "CF",
     "MG", "RW", "BI", "DJ", "KM", "MR", "MA", "DZ", "TN", "HT", "FR", "BE", "CH", "CA")
 
-fun countryLabel(code: String) = Locale("", code).getDisplayCountry(Locale.getDefault()).ifBlank { code }
+/** Nom du pays, gardé en mémoire (≈ 200 codes pour 11 600 chaînes : la recherche démarre vite). */
+private val countryNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+fun countryLabel(code: String): String = countryNames.getOrPut(code + "|" + Locale.getDefault().language) {
+    Locale("", code).getDisplayCountry(Locale.getDefault()).ifBlank { code }
+}
 
 /** Au-delà, les groupes s'ouvrent fermés (sauf le premier) : 11 600 chaînes à la télécommande. */
 private const val OPEN_LIMIT = 300
@@ -299,6 +303,12 @@ fun LiveScreen() {
         if (XPlayer.state.value.sources.isEmpty()) LiveZap.tune(ch, preview = true, muted = false)
     }
 
+    // Retour (demande du propriétaire) : efface d'abord la recherche et les filtres, au lieu de
+    // quitter TV Direct pour l'Accueil.
+    androidx.activity.compose.BackHandler(enabled = query.isNotEmpty() || country != null || group != null || tab != LiveTab.ALL) {
+        query = ""; typed = ""; country = null; group = null; tab = LiveTab.ALL
+    }
+
     if (state.channels.isEmpty()) {
         Message(stringResource(R.string.loading))
         return
@@ -404,9 +414,13 @@ private fun PreviewPane(
 ) {
     val context = LocalContext.current
     val guide by Epg.guide.collectAsState()
-    Column(modifier) {
+    // Aperçu aussi grand que possible (demande du propriétaire : plus d'espace vide à droite) :
+    // toute la largeur, sans dépasser la hauteur disponible (place gardée pour les infos dessous).
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    val videoW = minOf(maxWidth, (maxHeight - 150.dp) * (16f / 9f)).coerceAtLeast(200.dp)
+    Column(Modifier.width(videoW)) {
         Box(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().aspectRatio(16f / 9f).background(XColors.Surface, RoundedCornerShape(14.dp)),
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(XColors.Surface, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
@@ -435,7 +449,7 @@ private fun PreviewPane(
             now?.let {
                 Text(stringResource(R.string.epg_now, clock(it.start), clock(it.end), it.title), color = XColors.Text, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                ProgressLine(it.fraction(), Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 4.dp))
+                ProgressLine(it.fraction(), Modifier.fillMaxWidth().padding(top = 4.dp))
             }
             next?.let {
                 Text(stringResource(R.string.epg_next, clock(it.start), it.title), color = XColors.TextDim, fontSize = 13.sp,
@@ -457,6 +471,7 @@ private fun PreviewPane(
         if (last != null && last.url != ch?.url) {
             ActionLink(stringResource(R.string.tv_resume_last, last.name), icon = "▶", dim = true) { onResume(last) }
         }
+    }
     }
 }
 

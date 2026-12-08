@@ -27,4 +27,11 @@
     <string name="search_in_hint">Search in %1$s…</string>
     <string name="search_already_in">In %1$s</string>
     <string name="search_choose_universe">Where do you want to search?</string>
+    <string name="set_margin">Screen margins</string>
+    <string name="set_margin_desc">if your TV cuts off the edges of the app, choose a larger margin</string>
+    <string name="set_margin_none">None</string>
+    <string name="set_margin_small">Small</string>
+    <string name="set_margin_normal">Normal (recommended)</string>
+    <string name="set_margin_large">Large</string>
+    <string name="stage_continuous">Autoplay</string>
 </resources>

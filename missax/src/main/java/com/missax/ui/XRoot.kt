@@ -97,7 +97,10 @@ fun XRoot() {
         }
         // Bloqué : l'accueil n'est pas composé du tout (rien de focalisable derrière l'écran de blocage).
         val blocked = com.missax.core.account.Licence.verdict.value.blocked
-        if (!blocked) Box(Modifier.fillMaxSize().background(XColors.Background)) {
+        if (!blocked) Box(Modifier.fillMaxSize().background(XColors.Background).then(
+            // Marges de sécurité TV : tout sauf le lecteur plein écran reste dans la zone visible.
+            if (Nav.current is Screen.Player) Modifier else Modifier.tvSafeArea(),
+        )) {
             when (val screen = Nav.current) {
                 Screen.Main -> MainScreen()
                 is Screen.Detail -> DetailScreen(screen.item, screen.sources)
@@ -442,4 +445,19 @@ private fun MailAction() {
         }
     }
     if (open) InboxDialog { open = false }
+}
+
+/** Marges de sécurité sur TV (réglage « Marges de l'écran ») ; rien sur téléphone et tablette. */
+@Composable
+fun Modifier.tvSafeArea(): Modifier {
+    val context = LocalContext.current
+    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    if (!tv) return this
+    val (h, v) = when (Prefs.screenMargin) {
+        "none" -> 0 to 0
+        "small" -> 24 to 14
+        "large" -> 72 to 40
+        else -> 48 to 27
+    }
+    return this.padding(horizontal = h.dp, vertical = v.dp)
 }

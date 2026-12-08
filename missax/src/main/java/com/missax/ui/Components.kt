@@ -436,15 +436,21 @@ fun InputField(
     var editing by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    // Sortie de la saisie : le focus revient sur le champ (jamais perdu ailleurs sur la TV).
+    val boxFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var refocus by remember { mutableStateOf(false) }
     if (!editing) {
-        Box(modifier.focusCard(shape) { editing = true }.background(XColors.SurfaceHigh, shape).padding(horizontal = 14.dp, vertical = 11.dp)) {
+        Box(modifier.focusRequester(boxFocus).focusCard(shape) { editing = true }.background(XColors.SurfaceHigh, shape).padding(horizontal = 14.dp, vertical = 11.dp)) {
             Text(value.ifEmpty { hint }, color = if (value.isEmpty()) XColors.TextDim else XColors.Text, fontSize = 15.sp, maxLines = 1)
         }
+        LaunchedEffect(refocus) { if (refocus) { runCatching { boxFocus.requestFocus() }; refocus = false } }
         return
     }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     var had by remember { mutableStateOf(false) }
-    val done = { keyboard?.hide(); editing = false; onSubmit() }
+    val done = { keyboard?.hide(); editing = false; refocus = true; onSubmit() }
+    // Retour pendant la saisie (télécommande) : ferme seulement le clavier, sans quitter l'écran.
+    androidx.activity.compose.BackHandler { keyboard?.hide(); editing = false; refocus = true }
     androidx.compose.foundation.text.BasicTextField(
         value, onChange, singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(color = XColors.Text, fontSize = 15.sp),
@@ -504,6 +510,16 @@ fun IconAction(res: Int, description: String, selected: Boolean = false, modifie
  */
 @Composable
 fun ControlGrid(cells: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier, columns: Int = 3) {
+    // TV et grands écrans (demande du propriétaire) : toutes les listes ont la même taille,
+    // quel que soit l'écran (Films, Séries, Accueil…), rangées à gauche au lieu de s'étirer.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tv = remember { isTv(context) }
+    if (tv || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            cells.forEach { cell -> cell(Modifier.width(240.dp)) }
+        }
+        return
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cells.chunked(columns).forEach { line ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

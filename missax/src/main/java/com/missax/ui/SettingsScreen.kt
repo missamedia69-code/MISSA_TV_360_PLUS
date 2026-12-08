@@ -94,7 +94,7 @@ private fun SettingRow(title: String, value: String? = null, onClick: () -> Unit
     }
 }
 
-private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES, CONTACT }
+private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES, CONTACT, MARGIN }
 
 /** Paramètres : un seul écran, par sections (cahier des charges, section 13). */
 @Composable
@@ -124,6 +124,9 @@ fun SettingsPage() {
             SettingRow(stringResource(R.string.set_language), when {
                 tags.startsWith("fr") -> "Français"; tags.startsWith("en") -> "English"; else -> stringResource(R.string.set_language_system)
             }) { open = Open.LANGUAGE }
+        }
+        if (isTv(context)) item {
+            SettingRow(stringResource(R.string.set_margin), stringResource(marginLabel(Prefs.screenMargin))) { open = Open.MARGIN }
         }
         item { Toggle(stringResource(R.string.settings_amoled), Prefs.amoled) { Prefs.amoled = it } }
         item { SettingRow(stringResource(R.string.set_accent), stringResource(AccentColor.current.label)) { open = Open.ACCENT } }
@@ -200,6 +203,10 @@ fun SettingsPage() {
             listOf(Option("", stringResource(R.string.set_language_system)), Option("fr", "Français"), Option("en", "English")),
             AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2), close,
         ) { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
+        Open.MARGIN -> ChoiceDialog(
+            stringResource(R.string.set_margin) + " — " + stringResource(R.string.set_margin_desc),
+            listOf("none", "small", "normal", "large").map { Option(it, stringResource(marginLabel(it))) }, Prefs.screenMargin, close,
+        ) { Prefs.screenMargin = it }
         Open.LIGHT -> ChoiceDialog(
             stringResource(R.string.set_light) + " — " + stringResource(R.string.set_light_desc),
             listOf(Option("auto", auto), Option("on", on), Option("off", off)), Prefs.lightMode, close,
@@ -300,3 +307,10 @@ fun exportExtensionsConfig(context: Context, json: String): String? = runCatchin
         File(dir.apply { mkdirs() }, name).apply { writeText(json) }.absolutePath
     }
 }.getOrNull()
+
+private fun marginLabel(v: String) = when (v) {
+    "none" -> R.string.set_margin_none
+    "small" -> R.string.set_margin_small
+    "large" -> R.string.set_margin_large
+    else -> R.string.set_margin_normal
+}

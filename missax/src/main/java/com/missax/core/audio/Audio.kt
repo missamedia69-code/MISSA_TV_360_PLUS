@@ -105,11 +105,25 @@ object Audio {
         val s = _state.value
         if (s.queue.isEmpty()) return
         if (s.index + 1 >= s.queue.size) {
-            if (auto) return
-            _state.value = s.copy(index = 0)
+            // Musique en lecture continue (demande du propriétaire) : à la fin de la rangée, on
+            // enchaîne avec les autres titres de l'univers Musique, puis on reprend au début.
+            if (s.kind == AudioInfo.Kind.MUSIC && continuous) {
+                val known = s.queue.mapTo(HashSet()) { it.url }
+                val more = com.missax.core.universe.Universes.state.value[com.missax.core.universe.XUniverse.MUSIC.id]
+                    ?.tiles.orEmpty().map { it.item }
+                    .filter { it.isYouTube && it.type == com.lagradost.cloudstream3.TvType.Music && it.url !in known }
+                    .take(50)
+                _state.value = if (more.isNotEmpty()) s.copy(queue = s.queue + more, index = s.index + 1) else s.copy(index = 0)
+            } else if (auto) return
+            else _state.value = s.copy(index = 0)
         } else _state.value = s.copy(index = s.index + 1)
         start()
     }
+
+    /** Musique : enchaîner les titres sans s'arrêter (activé par défaut). */
+    var continuous: Boolean
+        get() = com.missax.core.Prefs.getBoolean("music_continuous", true)
+        set(v) { com.missax.core.Prefs.putBoolean("music_continuous", v) }
 
     fun previous() {
         val s = _state.value

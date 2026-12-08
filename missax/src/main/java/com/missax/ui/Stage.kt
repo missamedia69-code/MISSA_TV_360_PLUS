@@ -232,10 +232,17 @@ private fun AudioStage(wide: Boolean) {
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x55000000), XColors.Surface))))
             }
             if (showVideo) {
-                Box(Modifier.stageSize(wide).background(Color.Black)) {
-                    StageVideo(controls = false, modifier = Modifier.fillMaxSize())
-                    Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                        StageButton("✕", stringResource(R.string.close)) { Stage.musicVideo = false; Audio.stop() }
+                Column(Modifier.fillMaxWidth()) {
+                    Box(Modifier.stageSize(wide).background(Color.Black)) {
+                        StageVideo(controls = false, modifier = Modifier.fillMaxSize())
+                    }
+                    // Titre et artiste sous la vidéo (demande du propriétaire).
+                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)) {
+                        Text(state.title.ifBlank { item?.name.orEmpty() }, color = XColors.Text, fontSize = if (wide) 18.sp else 15.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (wide) 22.sp else 19.sp)
+                        (audio.artist ?: item?.subtitle)?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = XColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             } else {
@@ -271,10 +278,6 @@ private fun AudioStage(wide: Boolean) {
                             fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Column {
-                        StageButton("✕", stringResource(R.string.close)) { Stage.musicVideo = false; Audio.stop() }
-                        StageButton("⤢", stringResource(R.string.stage_open)) { Nav.open(Screen.NowPlaying) }
-                    }
                 }
             }
         }
@@ -291,13 +294,28 @@ private fun AudioStage(wide: Boolean) {
                 if (pb.duration > 0 && !music) RoundIcon("↻", size = 36) { XPlayer.seekBy(30_000) }
                 if (q.queue.size > 1) RoundIcon("⏭", size = 36) { Audio.next() }
             }
-            if (music && item != null) {
-                // Audio ↔ vidéo : l'image est déjà là (même lecture), sinon on la charge à la même seconde.
-                GridTab(if (showVideo) "♪  " + stringResource(R.string.stage_audio_short) else "▶  " + stringResource(R.string.stage_video_short),
-                    selected = showVideo, modifier = Modifier.width(104.dp)) {
-                    if (hasVideo) Stage.musicVideo = !Stage.musicVideo
-                    else { val at = XPlayer.position(); Audio.stop(); Stage.play(context, item, at) }
+            // Tous les boutons du lecteur dans cette rangée (demande du propriétaire) : rien au
+            // bord de l'image, que certaines télés coupent.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (music) {
+                    var continuous by remember { mutableStateOf(Audio.continuous) }
+                    GridTab(if (wide) "∞  " + stringResource(R.string.stage_continuous) else "∞", selected = continuous,
+                        modifier = Modifier.width(if (wide) 118.dp else 44.dp)) {
+                        continuous = !continuous; Audio.continuous = continuous
+                    }
                 }
+                if (music && item != null) {
+                    // Audio ↔ vidéo : l'image est déjà là (même lecture), sinon on la charge à la même seconde.
+                    GridTab(if (showVideo) "♪  " + stringResource(R.string.stage_audio_short) else "▶  " + stringResource(R.string.stage_video_short),
+                        selected = showVideo, modifier = Modifier.width(if (wide) 104.dp else 92.dp)) {
+                        if (hasVideo) Stage.musicVideo = !Stage.musicVideo
+                        else { val at = XPlayer.position(); Audio.stop(); Stage.play(context, item, at) }
+                    }
+                }
+                // Vidéo du titre : plein écran ; sinon l'écran « En cours de lecture ».
+                if (showVideo) StageButton("⛶", stringResource(R.string.tv_fullscreen)) { Stage.expand() }
+                else StageButton("⤢", stringResource(R.string.stage_open)) { Nav.open(Screen.NowPlaying) }
+                StageButton("✕", stringResource(R.string.close)) { Stage.musicVideo = false; Audio.stop() }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
