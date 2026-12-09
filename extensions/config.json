@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exclusif": true,
+  "exclusif": false,
   "extensions": [
     {
       "depot": "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
@@ -10,7 +10,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
@@ -20,7 +21,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -29,7 +31,8 @@
       "nom": "Asia2tv 2",
       "univers": [
         "shorts"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -39,7 +42,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -49,7 +53,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -59,7 +64,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -69,7 +75,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -78,7 +85,8 @@
       "nom": "TVgarden(Famelack)",
       "univers": [
         "live_tv"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
@@ -87,7 +95,8 @@
       "nom": "Yacintv",
       "univers": [
         "live_tv"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/DieGon7771/ItaliaInStreaming/builds/repo.json",
@@ -96,7 +105,8 @@
       "nom": "TV",
       "univers": [
         "live_tv"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/TeKuma25/IndoStream/builds/repo.json",
@@ -105,7 +115,8 @@
       "nom": "IndoTV",
       "univers": [
         "live_tv"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
@@ -115,7 +126,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
@@ -124,7 +136,8 @@
       "nom": "Supercartoons",
       "univers": [
         "kids"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
@@ -133,7 +146,8 @@
       "nom": "WatchWrestling",
       "univers": [
         "sports"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
@@ -143,7 +157,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
@@ -153,7 +168,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/redblacker8/storm-ext/refs/heads/builds/repo.json",
@@ -163,7 +179,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/redblacker8/storm-ext/refs/heads/builds/repo.json",
@@ -172,7 +189,8 @@
       "nom": "PpvProvider",
       "univers": [
         "sports"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/redblacker8/storm-ext/refs/heads/builds/repo.json",
@@ -181,7 +199,8 @@
       "nom": "SportsBiteProvider",
       "univers": [
         "sports"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -190,7 +209,8 @@
       "nom": "DamiTVProvider",
       "univers": [
         "live_tv"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -199,7 +219,8 @@
       "nom": "EliteStreams",
       "univers": [
         "sports"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -210,7 +231,8 @@
         "films",
         "series",
         "sports"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -219,7 +241,8 @@
       "nom": "LIVETVProvider",
       "univers": [
         "live_tv"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -229,7 +252,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -239,7 +263,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -249,7 +274,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -259,7 +285,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -269,7 +296,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -279,7 +307,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
@@ -289,7 +318,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/yorik100/Cloudstream/refs/heads/builds/repo.json",
@@ -299,7 +329,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/yorik100/Cloudstream/refs/heads/builds/repo.json",
@@ -309,7 +340,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Faisal0786/Desi/main/repo.json",
@@ -319,7 +351,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://raw.githubusercontent.com/Faisal0786/Desi/main/repo.json",
@@ -328,14 +361,16 @@
       "nom": "WatchDrama",
       "univers": [
         "shorts"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://cs.eclipsia.dpdns.org/repo.json",
       "nomDepot": "Eclipsia",
       "extension": "Eclipsia",
       "nom": "Eclipsia",
-      "univers": []
+      "univers": [],
+      "prioritaire": true
     },
     {
       "depot": "https://cs.eclipsia.dpdns.org/repo.json",
@@ -345,7 +380,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://cs.eclipsia.dpdns.org/repo.json",
@@ -355,7 +391,8 @@
       "univers": [
         "films",
         "series"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://cs.eclipsia.dpdns.org/repo.json",
@@ -364,7 +401,8 @@
       "nom": "LiveSports",
       "univers": [
         "sports"
-      ]
+      ],
+      "prioritaire": true
     },
     {
       "depot": "https://cs.eclipsia.dpdns.org/repo.json",
@@ -374,6 +412,901 @@
       "univers": [
         "films",
         "series"
+      ],
+      "prioritaire": true
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/yorik100/Cloudstream/refs/heads/builds/repo.json",
+      "nomDepot": "French providers repository",
+      "extension": "AfterDark",
+      "nom": "AfterDark",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "ARTE",
+      "nom": "ARTE",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Coflix",
+      "nom": "Coflix",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "FranceTV",
+      "nom": "FranceTV",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "FS27",
+      "nom": "FrenchStream",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "M6Plus",
+      "nom": "M6Plus",
+      "univers": [
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "Novo19",
+      "nom": "Novo19",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "RMCPlus",
+      "nom": "RMCPlus",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "T18",
+      "nom": "T18",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "TF1Plus",
+      "nom": "TF1Plus",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://github.com/aslafy-z/cloudstream-plugins/releases/download/catalog-stable/repo.json",
+      "nomDepot": "aslafy-z CloudStream plugins - Stable",
+      "extension": "TV5MONDEPlus",
+      "nom": "TV5MONDEPlus",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/yorik100/Cloudstream/refs/heads/builds/repo.json",
+      "nomDepot": "French providers repository",
+      "extension": "Xalaflix",
+      "nom": "Xalaflix",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+      "nomDepot": "AMSC French",
+      "extension": "FrenchAnime",
+      "nom": "✔️ French Anime",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+      "nomDepot": "AMSC French",
+      "extension": "FsMirrorLol",
+      "nom": "✔️ FsMirrorLol - Frenchstream",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+      "nomDepot": "AMSC French",
+      "extension": "WiflixProvider",
+      "nom": "✔️ Wiflix - Flemmix",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+      "nomDepot": "AMSC French",
+      "extension": "1Jour1Film",
+      "nom": "❌ 1Jour1Film",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/kotlinsyd/plaviohd/builds/repo.json",
+      "nomDepot": "PlavioHD",
+      "extension": "4KHDHub",
+      "nom": "4KHDHub",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "AllOtt",
+      "nom": "AllOtt",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
+      "nomDepot": "raghav repo",
+      "extension": "AniChan",
+      "nom": "AniChan",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Anichi",
+      "nom": "Anichi",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
+      "nomDepot": "raghav repo",
+      "extension": "Anidap",
+      "nom": "Anidap",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
+      "nomDepot": "raghav repo",
+      "extension": "AniHosts",
+      "nom": "AniHosts",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Anikage",
+      "nom": "Anikage",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/kotlinsyd/plaviohd/builds/repo.json",
+      "nomDepot": "PlavioHD",
+      "extension": "AniKage",
+      "nom": "AniKage",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "AniKoto",
+      "nom": "AniKoto",
+      "univers": [
+        "films",
+        "series"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
+      "nomDepot": "raghav repo",
+      "extension": "AniKotoAnime",
+      "nom": "AniKotoAnime",
+      "univers": [
+        "films"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Animenosub",
+      "nom": "Animenosub",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Animexin",
+      "nom": "Animexin",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "AriaOfSorrow",
+      "nom": "AriaOfSorrow",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/doGior/doGiorsHadEnough/refs/heads/builds/repo.json",
+      "nomDepot": "doGior's Had Enough",
+      "extension": "Arte",
+      "nom": "Arte",
+      "univers": [
+        "documentaries"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Faisal0786/Desi/main/repo.json",
+      "nomDepot": "Desi Extensions",
+      "extension": "AryaVidya",
+      "nom": "AryaVidya",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "AvatarAirbender",
+      "nom": "AvatarAirbender",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "BasketballReplays",
+      "nom": "BasketballReplays",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "BBLive",
+      "nom": "BB Live",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "Castlevania",
+      "nom": "Castlevania",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "ClownIPTVProvider",
+      "nom": "ClownIPTVProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "Contra",
+      "nom": "Contra",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "DaddyLiveProvider",
+      "nom": "DaddyLiveProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "DesertStrike",
+      "nom": "DesertStrike",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "DocumentaryArea",
+      "nom": "DocumentaryArea",
+      "univers": [
+        "documentaries"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "Doom",
+      "nom": "Doom",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "EasyPlayProvider",
+      "nom": "EasyPlayProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "FlappyBird",
+      "nom": "FlappyBird",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "Footballia",
+      "nom": "Footballia",
+      "univers": [
+        "sports"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "FootReplays",
+      "nom": "FootReplays",
+      "univers": [
+        "sports"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "FullRaces",
+      "nom": "FullRaces",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "Game2048",
+      "nom": "Game2048",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "GoldenAudiobook",
+      "nom": "GoldenAudiobook",
+      "univers": [
+        "podcasts"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "GoldenAudiobooks",
+      "nom": "GoldenAudiobooks",
+      "univers": [
+        "podcasts"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "JackieChan",
+      "nom": "JackieChan",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Jellyfin",
+      "nom": "Jellyfin",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "LibriVoxAudiobook",
+      "nom": "LibriVoxAudiobook",
+      "univers": [
+        "podcasts"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "LittleMermaid",
+      "nom": "LittleMermaid",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "Live4U",
+      "nom": "Live4U",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "M3UPlaylistPlayerProvider",
+      "nom": "M3UPlaylistPlayerProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "MedalOfHonor",
+      "nom": "MedalOfHonor",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "MetalSlugAdvance",
+      "nom": "MetalSlugAdvance",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "MinishCap",
+      "nom": "MinishCap",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Mamun015/mamun015-cloudstream-bdix/master/repo.json",
+      "nomDepot": "🇧🇩 Mamun015 BDIX Repository",
+      "extension": "Movienestbd",
+      "nom": "Movienestbd",
+      "univers": [
+        "documentaries",
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/doGior/doGiorsHadEnough/refs/heads/builds/repo.json",
+      "nomDepot": "doGior's Had Enough",
+      "extension": "Nebula",
+      "nom": "Nebula",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/KSHITIJ8473/raghav/builds/repo.json",
+      "nomDepot": "raghav repo",
+      "extension": "Nepu",
+      "nom": "Nepu",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "NTVProvider",
+      "nom": "NTVProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "OFC",
+      "nom": "OFC Movies",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "OnePiece",
+      "nom": "OnePiece",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "Pokemon",
+      "nom": "Pokemon",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "PPVProvider",
+      "nom": "PPVProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "PrinceOfPersia",
+      "nom": "PrinceOfPersia",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "QuickIPTV",
+      "nom": "QuickIPTV",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "SeriousSam",
+      "nom": "SeriousSam",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "SimpMusic",
+      "nom": "SimpMusic",
+      "univers": [
+        "music"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/techtanic/SkillShare-Repo/builds/repo.json",
+      "nomDepot": "SkillShare-Repo",
+      "extension": "SkillShareProvider",
+      "nom": "SkillShareProvider",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "nomDepot": "AllForU",
+      "extension": "Stream4Liv",
+      "nom": "Stream4Liv",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "Streamed",
+      "nom": "Streamed",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "StreamPlay",
+      "nom": "StreamPlay",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "SuperMario",
+      "nom": "SuperMario",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "SuperStream",
+      "nom": "SuperStream",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "TekkenAdvance",
+      "nom": "TekkenAdvance",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "TombRaider",
+      "nom": "TombRaider",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "nomDepot": "cs-karma",
+      "extension": "TVGarden",
+      "nom": "TVGarden",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "Ultima",
+      "nom": "Ultima",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "XDMovies",
+      "nom": "XDMovies",
+      "univers": [
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/errorcode26/Ayu-CloudStream-Games/builds/repo.json",
+      "nomDepot": "Ayu CloudStream Games",
+      "extension": "Zelda",
+      "nom": "Zelda",
+      "univers": []
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "PublicSportsIPTV",
+      "nom": "PublicSportsIPTV",
+      "univers": [
+        "sports"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/doGior/doGiorsHadEnough/refs/heads/builds/repo.json",
+      "nomDepot": "doGior's Had Enough",
+      "extension": "SimklProvider",
+      "nom": "SimklProvider",
+      "univers": [
+        "documentaries",
+        "kids"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/DieGon7771/ItaliaInStreaming/builds/repo.json",
+      "nomDepot": "DieGon Repository",
+      "extension": "Huhu",
+      "nom": "Huhu",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/doGior/doGiorsHadEnough/refs/heads/builds/repo.json",
+      "nomDepot": "doGior's Had Enough",
+      "extension": "IPTV",
+      "nom": "IPTV",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Bnyro/GermanProviders/refs/heads/master/repo.json",
+      "nomDepot": "German providers repository",
+      "extension": "IptvOrg",
+      "nom": "IptvOrg",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://gitlab.com/tearrs/cloudstream-vietnamese/-/raw/main/repo.json",
+      "nomDepot": "Vietnamese Extension",
+      "extension": "IPTVProvider",
+      "nom": "IPTVProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json",
+      "nomDepot": "Cloudstream providers repository",
+      "extension": "TwitchProvider",
+      "nom": "TwitchProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/doGior/doGiorsHadEnough/refs/heads/builds/repo.json",
+      "nomDepot": "doGior's Had Enough",
+      "extension": "Vavoo",
+      "nom": "Vavoo",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://gitlab.com/tearrs/cloudstream-vietnamese/-/raw/main/repo.json",
+      "nomDepot": "Vietnamese Extension",
+      "extension": "XtreamIPTVProvider",
+      "nom": "XtreamIPTVProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json",
+      "nomDepot": "Cloudstream providers repository",
+      "extension": "YoutubeProvider",
+      "nom": "YoutubeProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/mouradchaouche/cloudstream-frenchrepo/main/repo.json",
+      "nomDepot": "AMSC French",
+      "extension": "Witv",
+      "nom": "✔️ WITV IPTV",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Faisal0786/Desi/main/repo.json",
+      "nomDepot": "Desi Extensions",
+      "extension": "18+",
+      "nom": "18+",
+      "univers": [
+        "none"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/redblacker8/storm-ext/refs/heads/builds/repo.json",
+      "nomDepot": "Storm-ext Fork by redblacker8",
+      "extension": "AngulismoTvProvider",
+      "nom": "AngulismoTvProvider",
+      "univers": [
+        "live_tv"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/CakesTwix/cloudstream-extensions-uk/master/repo.json",
+      "nomDepot": "CakesTwix Providers Repository Codeberg",
+      "extension": "HentaiUkrProvider",
+      "nom": "HentaiUkrProvider",
+      "univers": [
+        "none"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "nomDepot": "Phisher Repo",
+      "extension": "MassTamilanProvider",
+      "nom": "MassTamilanProvider",
+      "univers": [
+        "music"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/TeKuma25/IndoStream/builds/repo.json",
+      "nomDepot": "Indostream Repo",
+      "extension": "Minioppai",
+      "nom": "Minioppai",
+      "univers": [
+        "none"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/master/repo.json",
+      "nomDepot": "Redowan's BDIX repository",
+      "extension": "Mp4Moviez",
+      "nom": "Mp4Moviez",
+      "univers": [
+        "none"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/TeKuma25/IndoStream/builds/repo.json",
+      "nomDepot": "Indostream Repo",
+      "extension": "Nekopoi",
+      "nom": "Nekopoi",
+      "univers": [
+        "none"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "nomDepot": "CNC Repo(All Language)",
+      "extension": "SportzxProvider",
+      "nom": "SportzxProvider",
+      "univers": [
+        "sports"
+      ]
+    },
+    {
+      "depot": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json",
+      "nomDepot": "3rabi عربي",
+      "extension": "Youtube",
+      "nom": "YouTube",
+      "univers": [
+        "music"
       ]
     }
   ]
