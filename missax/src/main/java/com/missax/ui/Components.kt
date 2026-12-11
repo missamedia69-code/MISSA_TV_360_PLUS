@@ -220,7 +220,8 @@ fun RowSection(
             contentPadding = PaddingValues(horizontal = screenPadding(), vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            items(tiles, key = { it.key }) { tile -> TileCard(tile, horizontal) { onTile(tile) } }
+            // Doublons (deux extensions « Arte » avec la même adresse) : la clé en double faisait planter l'appli.
+            items(tiles.distinctBy { it.key }, key = { it.key }) { tile -> TileCard(tile, horizontal) { onTile(tile) } }
         }
     }
 }
@@ -239,7 +240,7 @@ fun ItemRow(title: String, items: List<XItem>, onItem: (XItem) -> Unit) {
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(items, key = { it.apiName + it.url }) { item -> PosterCard(item, false) { onItem(item) } }
+            items(items.distinctBy { it.apiName + it.url }, key = { it.apiName + it.url }) { item -> PosterCard(item, false) { onItem(item) } }
         }
     }
 }

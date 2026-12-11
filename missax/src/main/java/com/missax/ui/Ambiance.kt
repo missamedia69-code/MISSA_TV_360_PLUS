@@ -177,7 +177,7 @@ fun TopTen(title: String, tiles: List<com.missax.core.universe.Tile>, onTile: (c
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = screenPadding(), vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            itemsIndexed(tiles, key = { _, t -> t.key }) { i, t ->
+            itemsIndexed(tiles.distinctBy { it.key }, key = { _, t -> t.key }) { i, t ->
                 Row(verticalAlignment = Alignment.Top) {
                     val accent = XColors.Accent
                     val stroke = with(androidx.compose.ui.platform.LocalDensity.current) { 2.5.dp.toPx() }

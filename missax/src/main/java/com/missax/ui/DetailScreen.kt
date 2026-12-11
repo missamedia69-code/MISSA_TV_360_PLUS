@@ -348,7 +348,7 @@ private fun DetailContent(
                 }
                 DetailTab.SIMILAR -> if (wide) item(key = "similar") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp)) {
-                        items(similar, key = { it.apiName + it.url }) { rec -> PosterCard(rec, false) { Play.open(context, rec) } }
+                        items(similar.distinctBy { it.apiName + it.url }, key = { it.apiName + it.url }) { rec -> PosterCard(rec, false) { Play.open(context, rec) } }
                     }
                 } else items(similar.chunked(columns)) { line ->
                     Row(Modifier.padding(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
