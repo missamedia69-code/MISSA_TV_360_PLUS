@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -112,7 +116,10 @@ fun XRoot() {
         }
         // Bloqué : l'accueil n'est pas composé du tout (rien de focalisable derrière l'écran de blocage).
         val blocked = com.missax.core.account.Licence.verdict.value.blocked
-        if (!blocked) Box(Modifier.fillMaxSize().background(XColors.Background).then(
+        if (!blocked) Box(Modifier.fillMaxSize().background(XColors.Background)) {
+            // Fond de la page (couleurs ou image du titre mis en avant), jusqu'aux bords de l'écran.
+            if (Nav.current == Screen.Main || Nav.current is Screen.Detail) AmbientBackground(activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+            Box(Modifier.fillMaxSize().then(
             // Marges de sécurité TV : tout sauf le lecteur plein écran reste dans la zone visible.
             if (Nav.current is Screen.Player) Modifier else Modifier.tvSafeArea(),
         )) {
@@ -126,8 +133,9 @@ fun XRoot() {
                 Screen.Extensions -> ExtensionsScreen()
             }
         }
+        }
         if (!blocked) Nav.pinRequest?.let { PinRequestDialog(it) }
-        if (!blocked && Nav.askQuit) QuitDialog(onQuit = { activity.finish() }, onStay = { Nav.askQuit = false })
+        if (!blocked && Nav.askQuit) QuitDialog(onQuit = { Nav.askQuit = false; activity.finish() }, onStay = { Nav.askQuit = false })
         // Licence, annonces, mises à jour (écran de blocage par-dessus tout).
         LicenceGate()
         val ctx = LocalContext.current
@@ -180,7 +188,7 @@ private fun PageContent() {
             XUniverse.RADIO -> RadioScreen()
             XUniverse.SPORTS -> SportsScreen()
             XUniverse.GAMES -> GamesScreen()
-            else -> key(u) { UniverseScreen(u) } // une position de défilement par univers
+            else -> key(u) { androidx.compose.runtime.CompositionLocalProvider(LocalUniverse provides u) { UniverseScreen(u) } } // une position de défilement par univers
         }
         Page.SEARCH -> SearchScreen()
         Page.DOWNLOADS -> DownloadsScreen()
@@ -262,17 +270,16 @@ else listOf(Page.SEARCH, Page.DOWNLOADS, Page.SETTINGS, Page.PROFILE)
 private fun TopBar(modifier: Modifier) {
     // En entrant dans la barre, le focus revient sur l'univers (ou la page) affiché.
     val selected = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(modifier.fillMaxWidth().height(72.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(Modifier.padding(end = 16.dp), height = 36) // section 23.1 : 36 dp sur TV, jamais focalisable
+    Row(modifier.fillMaxWidth().height(58.dp).padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo(Modifier.padding(end = 12.dp), height = 34) // 34 dp sur TV, jamais focalisable
         Row(Modifier.weight(1f).focusRestorer(selected), verticalAlignment = Alignment.CenterVertically) {
             val list = if (Profiles.kidsMode) listOf(XUniverse.KIDS) else XUniverse.entries.toList()
             val wheel = androidx.compose.foundation.lazy.rememberLazyListState()
             CenterOnCurrent(wheel, list)
             LazyRow(
                 state = wheel,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fadedEdges(wheel),
                 contentPadding = PaddingValues(end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 items(list, key = { it.id }) { u ->
@@ -313,12 +320,28 @@ private fun PhoneHeader(modifier: Modifier, onMore: () -> Unit) {
         val list = XUniverse.entries.toList()
         val wheel = androidx.compose.foundation.lazy.rememberLazyListState()
         CenterOnCurrent(wheel, list)
-        LazyRow(state = wheel, contentPadding = PaddingValues(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(state = wheel, modifier = Modifier.fadedEdges(wheel), contentPadding = PaddingValues(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             items(list, key = { it.id }) { u -> UniverseTab(u, u == current, tv = false) { Nav.go(u) } }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(XColors.Divider))
     }
 }
+
+/**
+ * Bords estompés d'une roue, seulement du côté où il reste des onglets : on voit qu'il y en a
+ * d'autres. Vraie transparence : le fond est coloré ou montre une image.
+ */
+private fun Modifier.fadedEdges(state: androidx.compose.foundation.lazy.LazyListState): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val w = 44.dp.toPx()
+        val mode = androidx.compose.ui.graphics.BlendMode.DstOut
+        if (state.canScrollForward) drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = size.width - w, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = mode)
+        if (state.canScrollBackward) drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = 0f, endX = w),
+            size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = mode)
+    }
 
 /** Ramène l'univers affiché vers le milieu de la roue quand il change. */
 @Composable
@@ -340,7 +363,7 @@ private fun CenterOnCurrent(state: androidx.compose.foundation.lazy.LazyListStat
 private fun UniverseTab(u: XUniverse, selected: Boolean, tv: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val accent = XColors.Accent
     Column(
-        modifier.width(if (tv) 84.dp else 68.dp)
+        modifier.widthIn(min = if (tv) 66.dp else 68.dp) // jamais de nom coupé
             .focusCard(RoundedCornerShape(10.dp), onClick = onClick)
             .drawBehind {
                 if (selected) {
@@ -349,16 +372,16 @@ private fun UniverseTab(u: XUniverse, selected: Boolean, tv: Boolean, modifier: 
                         size = androidx.compose.ui.geometry.Size(w, 3.dp.toPx()))
                 }
             }
-            .padding(top = 6.dp, bottom = 8.dp),
+            .padding(top = if (tv) 4.dp else 6.dp, bottom = if (tv) 6.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        UniverseIcon(u, selected, size = if (tv) 26 else 24)
+        UniverseIcon(u, selected, size = 24)
         Text(
             stringResource(u.shortTitle), fontSize = if (tv) 12.sp else 11.sp, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             color = if (selected) XColors.Text else XColors.TextDim,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
+            modifier = Modifier.padding(top = if (tv) 2.dp else 4.dp, start = 4.dp, end = 4.dp),
         )
     }
 }
@@ -383,8 +406,10 @@ private fun pageIconRes(p: Page) = when (p) {
 @Composable
 private fun BottomBar(modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().background(XColors.Surface).padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        // Barre flottante arrondie : la page choisie en pastille avec son nom, les autres en icônes.
+        modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 8.dp).height(58.dp)
+            .background(XColors.Surface, CircleShape).border(1.dp, XColors.Divider, CircleShape).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (Profiles.kidsMode) {
             BottomItem(XUniverse.KIDS.icon, stringResource(XUniverse.KIDS.shortTitle), Nav.page == Page.UNIVERSE) { Nav.go(XUniverse.KIDS) }
@@ -402,12 +427,14 @@ private fun BottomBar(modifier: Modifier) {
 
 @Composable
 private fun BottomItem(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        Modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        Modifier.height(42.dp).focusCard(RoundedCornerShape(50), onClick = onClick)
+            .then(if (selected) Modifier.background(XColors.Accent) else Modifier)
+            .semantics { contentDescription = label }.padding(horizontal = if (selected) 16.dp else 18.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        XIcon(icon, if (selected) XColors.Accent else XColors.TextDim, size = 22)
-        Text(label, fontSize = 11.sp, color = if (selected) XColors.Accent else XColors.TextDim, maxLines = 1)
+        XIcon(icon, if (selected) XColors.OnAccent else XColors.TextDim, size = 22)
+        if (selected) Text(label, fontSize = 13.sp, color = XColors.OnAccent, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

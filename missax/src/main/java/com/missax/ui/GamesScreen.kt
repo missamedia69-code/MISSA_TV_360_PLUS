@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -58,7 +59,8 @@ import kotlinx.coroutines.launch
 /**
  * Univers Jeux (5.12) : affiches des jeux Neo Geo du catalogue ; un jeu se télécharge une
  * fois (moteur, BIOS, jeu, vérifiés par SHA-256) puis se lance hors connexion.
- */
+*/
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun GamesScreen() {
     val context = LocalContext.current
@@ -72,14 +74,36 @@ fun GamesScreen() {
     // Tuiles plus petites (demande du propriétaire) : 3 par ligne sur téléphone, 6 à 8 sur TV.
     val compact = isCompact()
     val pad = screenPadding()
+    val tv = remember { isTv(context) }
+    // TV : le jeu choisi remplit le fond et se présente en haut, comme les films.
+    var focused by remember { mutableStateOf<Games.Game?>(null) }
+    val shown = focused ?: games.firstOrNull()
+    if (tv) {
+        LaunchedEffect(shown?.id) {
+            kotlinx.coroutines.delay(250)
+            Ambient.item = shown?.let { com.missax.core.catalog.XItem(it.title, it.id, "Neo Geo", it.coverUrl, null) }
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Ambient.item = null } }
+    }
+    Column(Modifier.fillMaxSize()) {
+    if (tv && shown != null) GameHero(shown, games.size, remember(shown.id, tick) { Games.isGameFilePresent(context, shown) })
+    // TV : la ligne choisie se cale en haut de la grille, jamais coupée.
+    val normal = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+    val spec = remember(tv, edge) {
+        if (!tv) normal else object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - edge
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
     LazyVerticalGrid(
         GridCells.Adaptive(if (compact) 100.dp else 132.dp),
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = pad, end = pad, top = 12.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 16.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { EmulatorBanner(games, compact) }
+        if (!tv || games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmulatorBanner(games, compact) }
         if (games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 stringResource(if (catalogue == null) R.string.games_unavailable else R.string.games_empty),
@@ -88,8 +112,12 @@ fun GamesScreen() {
         }
         items(games, key = { it.id }) { g ->
             val installed = remember(g.id, tick) { Games.isGameFilePresent(context, g) }
-            GameCard(g, installed, if (g == games.first()) Modifier.focusRequester(first) else Modifier) { open = g }
+            GameCard(g, installed, (if (g == games.first()) Modifier.focusRequester(first) else Modifier).onFocusChanged { if (it.hasFocus) focused = g }) { open = g }
         }
+        // TV : la présentation de l'émulateur, après les jeux.
+        if (tv && games.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmulatorBanner(games, compact) }
+    }
+    }
     }
     LaunchedEffect(games.isNotEmpty()) { if (games.isNotEmpty()) runCatching { first.requestFocus() } }
 
@@ -98,9 +126,26 @@ fun GamesScreen() {
     if (g != null && c != null) GameSheet(c, g, onClose = { open = null; tick++ })
 }
 
+/** Le jeu choisi, en haut de l'écran (TV). */
+@Composable
+private fun GameHero(g: Games.Game, count: Int, installed: Boolean) {
+    Column(Modifier.fillMaxWidth(0.62f).height(150.dp).padding(start = screenPadding()), verticalArrangement = Arrangement.Center) {
+        Text(stringResource(R.string.games_emulator_kicker) + "  ·  " + stringResource(R.string.games_count, count), color = XColors.Accent, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+        Text(g.title, color = XColors.Text, fontSize = if (g.title.length > 26) 22.sp else 30.sp, lineHeight = if (g.title.length > 26) 26.sp else 36.sp,
+            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (installed) InfoChip("✓ " + stringResource(R.string.games_play), accent = true)
+            g.genre.takeIf { it.isNotBlank() }?.let { InfoChip(it) }
+            g.players.takeIf { it.isNotBlank() }?.let { InfoChip("$it j.") }
+        }
+        if (g.description.isNotBlank()) Text(g.description, color = Color(0xFFCBD5E1), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 private fun GameCard(game: Games.Game, installed: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(modifier) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).focusCard(shape, onClick = onClick).background(XColors.SurfaceHigh)) {
             game.coverUrl?.let { AsyncImage(it, game.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }

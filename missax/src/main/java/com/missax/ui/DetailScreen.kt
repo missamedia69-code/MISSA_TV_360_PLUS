@@ -6,6 +6,12 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -138,6 +144,7 @@ fun DetailScreen(item: XItem, sources: List<XItem>) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DetailContent(
     api: MainAPI,
@@ -199,167 +206,208 @@ private fun DetailContent(
             ?: similarFromUniverses(item, universes.values.flatMap { it.tiles })
     }
 
-    Box(Modifier.fillMaxSize()) {
-        val backdrop = data.backgroundPosterUrl ?: data.posterUrl ?: item.poster
-        if (backdrop != null) {
-            Backdrop(posterRequest(backdrop, data.posterHeaders ?: item.posterHeaders), wide)
+    val first = playable.firstOrNull()
+    val headers = data.posterHeaders ?: item.posterHeaders
+    // Image large si elle existe et se charge, sinon l'affiche.
+    val landscape = data.backgroundPosterUrl?.takeIf { it.isNotBlank() && it !in Ambient.broken }
+    val image = landscape ?: data.posterUrl ?: item.poster
+    var more by remember { mutableStateOf(false) }
+    val status = (data as? TvSeriesLoadResponse)?.showStatus ?: (data as? AnimeLoadResponse)?.showStatus
+    val chips = listOfNotNull(
+        data.year?.toString(),
+        data.duration?.takeIf { it in 1..600 }?.let { stringResource(R.string.minutes, it) },
+        when (status) {
+            ShowStatus.Ongoing -> stringResource(R.string.status_ongoing)
+            ShowStatus.Completed -> stringResource(R.string.status_completed)
+            else -> null
+        },
+    ) + data.tags.orEmpty().filter { it.length <= 18 }.take(if (wide) 3 else 2)
+    val score = data.score?.toDouble(10)?.takeIf { it > 0 }
+    // « Reprendre · S1 E4 » : ce que lance le grand bouton, et ce qu'il reste à voir.
+    val playLabel = if (resume != null) listOfNotNull(
+        stringResource(R.string.resume),
+        listOfNotNull(resume.season?.let { "S$it" }, resume.episode?.let { "E$it" }).joinToString(" ").ifBlank { null },
+    ).joinToString(" · ") else stringResource(R.string.watch)
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
+    fun start() { if (resume != null) Play.resume(context, resume) else first?.let { play(it) } }
+    fun restart() { first?.let { f -> play(playable.firstOrNull { it.data == resume?.dataUrl } ?: f, fromStart = true) } }
+
+    val cast = data.actors.orEmpty()
+    val tabs = listOfNotNull(
+        DetailTab.EPISODES.takeIf { episodes.isNotEmpty() },
+        DetailTab.SIMILAR.takeIf { similar.isNotEmpty() },
+        DetailTab.CAST.takeIf { cast.isNotEmpty() },
+    )
+    var picked by remember(data) { mutableStateOf<DetailTab?>(null) }
+    val tab = picked?.takeIf { it in tabs } ?: tabs.firstOrNull()
+    val side = if (wide) 24.dp else 16.dp
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tv = remember { isTv(context) }
+        val columns = gridColumns(maxWidth, false)
+        // Grand écran : l'image occupe la droite et se fond dans la page.
+        if (wide && image != null) androidx.compose.runtime.DisposableEffect(image) {
+            Ambient.page = Triple(image, headers, landscape != null)
+            onDispose { Ambient.page = null }
         }
-        LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(if (wide) 24.dp else 16.dp)) {
-            item(key = "head") {
-                Row {
-                    if (wide) {
-                        AsyncImage(
-                            posterRequest(data.posterUrl ?: item.poster ?: "", data.posterHeaders ?: item.posterHeaders),
-                            data.name, contentScale = ContentScale.Crop,
-                            modifier = Modifier.width(190.dp).aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(10.dp)).background(XColors.Surface),
-                        )
-                        Spacer(Modifier.width(28.dp))
+        // Défilement au plus court : le titre reste visible quand « Regarder » prend le focus.
+        val shortest = remember { object : androidx.compose.foundation.gestures.BringIntoViewSpec {} }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides shortest) {
+        LazyColumn(Modifier.fillMaxSize().then(if (wide) Modifier.safeDrawingPadding() else Modifier.navigationBarsPadding()),
+            contentPadding = PaddingValues(top = if (wide) 24.dp else 0.dp, bottom = 32.dp)) {
+            if (wide) item(key = "head") {
+                Column(Modifier.fillMaxWidth(0.6f).padding(horizontal = side)) {
+                    Text(data.name, color = XColors.Text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.padding(top = 10.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        score?.let { InfoChip("★ " + "%.1f".format(it), accent = true) }
+                        chips.forEach { InfoChip(it) }
                     }
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(data.name, color = XColors.Text, fontSize = if (wide) 30.sp else 22.sp, fontWeight = FontWeight.Bold)
-                        val status = (data as? TvSeriesLoadResponse)?.showStatus ?: (data as? AnimeLoadResponse)?.showStatus
-                        val meta = listOfNotNull(
-                            data.year?.toString(),
-                            data.duration?.let { stringResource(R.string.minutes, it) },
-                            data.score?.toDouble(10)?.takeIf { it > 0 }?.let { "★ " + "%.1f".format(it) },
-                            when (status) {
-                                ShowStatus.Ongoing -> stringResource(R.string.status_ongoing)
-                                ShowStatus.Completed -> stringResource(R.string.status_completed)
-                                else -> null
-                            },
-                            data.tags?.take(4)?.joinToString(" · ")?.ifBlank { null },
-                        ).joinToString("   ")
-                        Text(meta, color = XColors.TextDim, fontSize = if (wide) 14.sp else 12.sp, modifier = Modifier.padding(vertical = if (wide) 8.dp else 6.dp))
-                        data.plot?.let {
-                            // Sur téléphone : 4 lignes, le reste au toucher (le texte ne pousse plus les épisodes hors de l'écran).
-                            var more by remember { mutableStateOf(false) }
-                            Text(it, color = XColors.Text, fontSize = if (wide) 15.sp else 13.sp, lineHeight = if (wide) 21.sp else 18.sp,
-                                maxLines = if (more) 30 else if (wide) 6 else 4, overflow = TextOverflow.Ellipsis,
-                                modifier = if (wide) Modifier else Modifier.clickable { more = !more })
+                    data.plot?.let(::plainText)?.let {
+                        Text(it, color = Color(0xFFCBD5E1), fontSize = 15.sp, lineHeight = 21.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (first != null) Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        XButton("▶  $playLabel", modifier = Modifier.focusRequester(playFocus)) { start() }
+                        if (resume != null) ResumeProgress(resume, Modifier.padding(start = 18.dp).width(220.dp))
+                    }
+                }
+                LazyRow(Modifier.padding(top = 8.dp), contentPadding = PaddingValues(horizontal = side - 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (resume != null && first != null) item { ActionLink(stringResource(R.string.from_start), icon = "↺") { restart() } }
+                    item { ActionLink(stringResource(R.string.favorite), icon = if (favorite) "♥" else "♡") { Library.toggleFavorite(item, Play.universe) } }
+                    if (sourceCount > 1) item { SelectLink(stringResource(R.string.filter_source), item.apiName, onClick = onChooseSource) }
+                    item { ActionLink(stringResource(R.string.trailer), icon = "▷") { trailer() } }
+                    if (!tv) item { ActionLink(stringResource(R.string.share), icon = "↗", dim = true) { share() } }
+                    item { ActionLink(stringResource(R.string.search_elsewhere), icon = "⌕", dim = true) { Nav.search(data.name) } }
+                }
+            } else item(key = "head") {
+                // Téléphone : grande image en haut, jusque sous la barre d'état, fondue dans la page.
+                Box(Modifier.fillMaxWidth().height(if (landscape != null) 300.dp else 380.dp)) {
+                    if (image != null) AsyncImage(
+                        posterRequest(largePoster(image), headers), null, contentScale = ContentScale.Crop, onError = { Ambient.broken = Ambient.broken + image },
+                        alignment = androidx.compose.ui.BiasAlignment(0f, if (landscape != null) 0f else -0.7f), modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        0f to XColors.Background.copy(alpha = 0.55f), 0.25f to Color.Transparent, 0.55f to Color.Transparent, 1f to XColors.Background)))
+                    Box(Modifier.statusBarsPadding().padding(start = 12.dp, top = 6.dp).size(44.dp)
+                        .focusCard(CircleShape) { Nav.back() }.background(Color(0x80000000)), contentAlignment = Alignment.Center) {
+                        XIcon(R.drawable.ic_arrow_back, Color.White, size = 22, description = stringResource(R.string.back))
+                    }
+                    Text(data.name, color = XColors.Text, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 4.dp))
+                }
+                Column(Modifier.fillMaxWidth().padding(horizontal = side), horizontalAlignment = Alignment.CenterHorizontally) {
+                    FlowRow(Modifier.padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        score?.let { InfoChip("★ " + "%.1f".format(it), accent = true) }
+                        chips.forEach { InfoChip(it) }
+                    }
+                    if (first != null) PillButton("▶   $playLabel", Modifier.fillMaxWidth().focusRequester(playFocus)) { start() }
+                    if (resume != null) ResumeProgress(resume, Modifier.fillMaxWidth().padding(top = 10.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        LabeledAction(if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline, stringResource(R.string.favorites), favorite) {
+                            Library.toggleFavorite(item, Play.universe)
                         }
-                        Spacer(Modifier.height(if (wide) 16.dp else 10.dp))
-                        if (!wide) {
-                            // Téléphone (demande du propriétaire) : « Regarder » sur toute la
-                            // largeur, puis les autres actions en grille de 3 : rien ne défile.
-                            val first = playable.firstOrNull()
-                            if (first != null) {
-                                val playFocus = remember { FocusRequester() }
-                                LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
-                                if (resume != null) {
-                                    val where = listOfNotNull(
-                                        listOfNotNull(resume.season?.let { "S$it" }, resume.episode?.let { "E$it" }).joinToString("").ifBlank { null },
-                                        resume.positionMs.takeIf { it > 0 }?.let { formatTime(it) },
-                                    ).joinToString(" · ")
-                                    XButton(
-                                        "▶  " + stringResource(R.string.resume) + if (where.isNotBlank()) "  ($where)" else "",
-                                        modifier = Modifier.fillMaxWidth().focusRequester(playFocus),
-                                    ) { Play.resume(context, resume) }
-                                } else {
-                                    XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.fillMaxWidth().focusRequester(playFocus)) { play(first) }
-                                }
-                            }
-                            val cells = buildList<@Composable (Modifier) -> Unit> {
-                                if (resume != null && first != null) add { m ->
-                                    GridAction("↺", stringResource(R.string.from_start), m) {
-                                        play(playable.firstOrNull { it.data == resume.dataUrl } ?: first, fromStart = true)
-                                    }
-                                }
-                                add { m -> GridAction(if (favorite) "♥" else "♡", stringResource(R.string.favorite), m) { Library.toggleFavorite(item, Play.universe) } }
-                                if (sourceCount > 1) add { m -> GridSelect(stringResource(R.string.filter_source), item.apiName, m, onClick = onChooseSource) }
-                                add { m -> GridAction("▷", stringResource(R.string.trailer), m) { trailer() } }
-                                add { m -> GridAction("↗", stringResource(R.string.share), m, dim = true) { share() } }
-                                add { m -> GridAction("⌕", stringResource(R.string.search_elsewhere), m, dim = true) { Nav.search(data.name) } }
-                            }
-                            ControlGrid(cells, Modifier.padding(top = 8.dp))
-                        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val first = playable.firstOrNull()
-                            if (first != null) item {
-                                // La télécommande arrive directement sur « Regarder » / « Reprendre ».
-                                val playFocus = remember { FocusRequester() }
-                                LaunchedEffect(playFocus) { runCatching { playFocus.requestFocus() } }
-                                if (resume != null) {
-                                    val where = listOfNotNull(
-                                        listOfNotNull(resume.season?.let { "S$it" }, resume.episode?.let { "E$it" }).joinToString("").ifBlank { null },
-                                        resume.positionMs.takeIf { it > 0 }?.let { formatTime(it) },
-                                    ).joinToString(" · ")
-                                    XButton(
-                                        "▶  " + stringResource(R.string.resume) + if (where.isNotBlank()) "  ($where)" else "",
-                                        modifier = Modifier.focusRequester(playFocus),
-                                    ) { Play.resume(context, resume) }
-                                } else {
-                                    XButton("▶  " + stringResource(R.string.watch), modifier = Modifier.focusRequester(playFocus)) { play(first) }
-                                }
-                            }
-                            if (resume != null && first != null) item {
-                                ActionLink(stringResource(R.string.from_start), icon = "↺") {
-                                    play(playable.firstOrNull { it.data == resume.dataUrl } ?: first, fromStart = true)
-                                }
-                            }
-                            item {
-                                ActionLink(stringResource(R.string.favorite), icon = if (favorite) "♥" else "♡") {
-                                    Library.toggleFavorite(item, Play.universe)
-                                }
-                            }
-                            if (sourceCount > 1) item {
-                                SelectLink(stringResource(R.string.filter_source), item.apiName, onClick = onChooseSource)
-                            }
-                            item { ActionLink(stringResource(R.string.trailer), icon = "▷") { trailer() } }
-                            item { ActionLink(stringResource(R.string.share), icon = "↗", dim = true) { share() } }
-                            item { ActionLink(stringResource(R.string.search_elsewhere), icon = "⌕", dim = true) { Nav.search(data.name) } }
-                        }
+                        LabeledAction(R.drawable.ic_trailer, stringResource(R.string.trailer)) { trailer() }
+                        if (sourceCount > 1) LabeledAction(R.drawable.ic_source, stringResource(R.string.filter_source)) { onChooseSource() }
+                        LabeledAction(R.drawable.ic_more_vert, stringResource(R.string.more_actions)) { more = true }
+                    }
+                }
+                data.plot?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { plot ->
+                    var full by remember { mutableStateOf(false) }
+                    var cut by remember { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp).clickable { full = !full }) {
+                        Text(plot, color = Color(0xFFCBD5E1), fontSize = 14.sp, lineHeight = 20.sp, maxLines = if (full) 40 else 3,
+                            overflow = TextOverflow.Ellipsis, onTextLayout = { if (!full) cut = it.hasVisualOverflow })
+                        if (cut) Text(stringResource(if (full) R.string.read_less else R.string.read_more), color = XColors.Accent, fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
-            data.actors?.takeIf { it.isNotEmpty() }?.let { actors ->
-                item(key = "cast") {
-                    Section(stringResource(R.string.cast))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(actors.take(30)) { a ->
-                            Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(72.dp).clip(CircleShape).background(XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
-                                    if (a.actor.image != null) AsyncImage(a.actor.image, a.actor.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    else Text(a.actor.name.take(1), color = XColors.TextDim, fontSize = 24.sp)
-                                }
-                                Text(a.actor.name, color = XColors.Text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 4.dp))
-                                (a.roleString ?: a.voiceActor?.name)?.let {
-                                    Text(it, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+            if (tabs.isNotEmpty()) item(key = "tabs") {
+                LazyRow(Modifier.padding(top = 10.dp, bottom = 4.dp), contentPadding = PaddingValues(horizontal = side - 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 8.dp)) {
+                    items(tabs) { t -> Pill(stringResource(t.label), t == tab) { picked = t } }
+                }
+            }
+            when (tab) {
+                DetailTab.EPISODES -> {
+                    if (seasons.size > 1) item(key = "seasons") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = side), modifier = Modifier.padding(vertical = 6.dp)) {
+                            items(seasons.keys.toList()) { n -> ChoiceChip(stringResource(R.string.season, n), n == season) { season = n } }
+                        }
+                    }
+                    items(seasons[season].orEmpty(), key = { "ep_" + it.data }) { ep ->
+                        val p = progressByData[Library.dataKey(item.apiName, ep.data)]
+                        Box(Modifier.padding(horizontal = side - 4.dp)) {
+                            EpisodeItem(ep, p?.fraction ?: 0f, p?.watched == true, current = resume?.dataUrl == ep.data, wide = wide) {
+                                playable.firstOrNull { it.data == ep.data }?.let { play(it) }
                             }
                         }
                     }
                 }
-            }
-            if (episodes.isNotEmpty()) {
-                if (seasons.size > 1) item(key = "seasons") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 24.dp)) {
-                        items(seasons.keys.toList()) { n -> Pill(stringResource(R.string.season, n), n == season) { season = n } }
+                DetailTab.SIMILAR -> if (wide) item(key = "similar") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp)) {
+                        items(similar, key = { it.apiName + it.url }) { rec -> PosterCard(rec, false) { Play.open(context, rec) } }
+                    }
+                } else items(similar.chunked(columns)) { line ->
+                    Row(Modifier.padding(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        line.forEach { rec -> PosterCard(rec, false) { Play.open(context, rec) } }
                     }
                 }
-                item(key = "eps") { Section(stringResource(R.string.episodes) + " (" + seasons[season].orEmpty().size + ")") }
-                items(seasons[season].orEmpty(), key = { "ep_" + it.data }) { ep ->
-                    val p = progressByData[Library.dataKey(item.apiName, ep.data)]
-                    EpisodeItem(ep, p?.fraction ?: 0f, p?.watched == true, current = resume?.dataUrl == ep.data, wide = wide) {
-                        playable.firstOrNull { it.data == ep.data }?.let { play(it) }
-                    }
-                }
+                DetailTab.CAST -> item(key = "cast") { CastRow(cast, side) }
+                null -> Unit
             }
-            if (similar.isNotEmpty()) item(key = "similar") {
-                Section(stringResource(R.string.similar))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                    items(similar, key = { it.apiName + it.url }) { rec -> PosterCard(rec, false) { Play.open(context, rec) } }
-                }
-            }
+        }
+        }
+    }
+    if (more) TvDialog(onDismissRequest = { more = false }) {
+        Column(Modifier.fillMaxWidth().background(XColors.Surface, RoundedCornerShape(16.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(data.name, color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+            if (resume != null && first != null) ChoiceRow(stringResource(R.string.from_start), false) { more = false; restart() }
+            ChoiceRow(stringResource(R.string.search_elsewhere), false) { more = false; Nav.search(data.name) }
+            ChoiceRow(stringResource(R.string.share), false) { more = false; share() }
         }
     }
 }
 
+private enum class DetailTab(val label: Int) { EPISODES(R.string.episodes), SIMILAR(R.string.similar), CAST(R.string.cast) }
+
+/** Avancement de ce qu'on reprend : barre et temps restant. */
 @Composable
-private fun Section(text: String) = Text(
-    text, color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-    modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+private fun ResumeProgress(resume: com.missax.core.db.HistoryEntry, modifier: Modifier) {
+    if (resume.durationMs <= 0) return
+    Column(modifier) {
+        ProgressLine(resume.fraction, Modifier.clip(CircleShape))
+        Text(stringResource(R.string.time_remaining, formatTime((resume.durationMs - resume.positionMs).coerceAtLeast(0))),
+            color = XColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+    }
+}
+
+/** Petite pastille de choix (saison). */
+@Composable
+fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit) = Text(
+    text, color = if (selected) XColors.OnAccent else XColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+    modifier = Modifier.focusCard(CircleShape, onClick = onClick).background(if (selected) XColors.Accent else Color(0x1FFFFFFF))
+        .padding(horizontal = 16.dp, vertical = 8.dp),
 )
+
+@Composable
+private fun CastRow(actors: List<com.lagradost.cloudstream3.ActorData>, side: androidx.compose.ui.unit.Dp) =
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = side, vertical = 10.dp)) {
+        items(actors.take(30)) { a ->
+            Column(Modifier.width(84.dp).focusCard(RoundedCornerShape(10.dp)) { Nav.search(a.actor.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(72.dp).clip(CircleShape).background(XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
+                    if (a.actor.image != null) AsyncImage(a.actor.image, a.actor.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Text(a.actor.name.take(1), color = XColors.TextDim, fontSize = 24.sp)
+                }
+                Text(a.actor.name, color = XColors.Text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                (a.roleString ?: a.voiceActor?.name)?.let {
+                    Text(it, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 
 private fun similarFromUniverses(item: XItem, tiles: List<Tile>): List<XItem> {
     val mine = tiles.firstOrNull { t -> t.sources.any { it.url == item.url && it.apiName == item.apiName } } ?: return emptyList()
@@ -398,7 +446,8 @@ private fun EpisodeItem(ep: Episode, fraction: Float, watched: Boolean, current:
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 val number = ep.episode?.let { stringResource(R.string.episode_n, it) }
                 Text(
-                    listOfNotNull(number, ep.name?.takeIf { it != number }).joinToString(" · "),
+                    // « Episode 7 » de la source, déjà dit par le numéro : non répété.
+                    listOfNotNull(number, ep.name?.takeIf { n -> number == null || !n.trim().matches(Regex("(?i)([ée]pisode|ep[.]?)[ ]*0*${ep.episode}")) }).joinToString(" · "),
                     color = if (current) XColors.Accent else XColors.Text, fontSize = if (wide) 15.sp else 13.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

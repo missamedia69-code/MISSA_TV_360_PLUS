@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -88,6 +89,8 @@ fun RadioScreen() {
             else -> emptyList()
         }
     }
+    val ps by com.missax.core.player.XPlayer.state.collectAsState()
+    val listening = Stage.listensIn(com.missax.core.universe.XUniverse.RADIO, ps.audio?.kind)
     val favRadios = favorites.filter { it.universe == "radio" }.mapNotNull { it.xItem }
     val fromExtensions = universes["radio"]?.tiles.orEmpty().map { it.item }
 
@@ -106,21 +109,23 @@ fun RadioScreen() {
     // les stations défilent dessous ; sur TV elle défile avec la grille.
     val fixed = !tv && Stage.roomy(context)
     Column(Modifier.fillMaxSize()) {
+    val hero: @Composable () -> Unit = { selection.firstOrNull()?.let { s -> RadioHero(s, Library.keyOf(s) in favKeys, tv, { fav(s) }) { play(s, selection) } } }
     if (fixed) StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {}
     LazyVerticalGrid(
-        GridCells.Adaptive(if (compact) 62.dp else 84.dp),
+        GridCells.Adaptive(if (compact) 76.dp else 96.dp),
         Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = pad, end = pad, bottom = 24.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp),
     ) {
-        if (!fixed) full { StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) {} }
+        if (!fixed) full { StageBanner(com.missax.core.universe.XUniverse.RADIO, wide) { if (tab == RadioTab.FEATURED) hero() } }
+        else if (tab == RadioTab.FEATURED && !listening) full { hero() }
         full {
-            // Les 5 onglets et « Ajouter », par 3 sur deux lignes : rien de caché à droite.
-            val cells = RadioTab.entries.map<RadioTab, @Composable (Modifier) -> Unit> { t ->
-                { m -> GridTab(stringResource(t.label), t == tab, m) { tab = t } }
-            } + listOf<@Composable (Modifier) -> Unit>({ m -> GridTab("+ " + stringResource(R.string.radio_add), false, m) { adding = true } })
-            ControlGrid(cells, Modifier.padding(top = 8.dp))
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RadioTab.entries.forEach { t -> ChoiceChip(stringResource(t.label), t == tab) { tab = t } }
+                ChoiceChip("+ " + stringResource(R.string.radio_add), false) { adding = true }
+            }
         }
         when (tab) {
             RadioTab.FEATURED -> {
@@ -200,6 +205,36 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.stations(
     StationTile(s, Library.keyOf(s) in favKeys, { fav(s) }) { onClick(s) }
 }
 
+/** Station mise en avant : grand logo, nom, thème et « Écouter ». */
+@Composable
+private fun RadioHero(s: XItem, favorite: Boolean, tv: Boolean, onFavorite: () -> Unit, onPlay: () -> Unit) {
+    val compact = isCompact()
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xFF0F766E), Color(0xFF3730A3), Color(0xFF1E1B4B))), shape).padding(if (compact) 14.dp else 18.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 22.dp),
+    ) {
+        Box(Modifier.size(if (compact) 104.dp else 128.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x33000000)), contentAlignment = Alignment.Center) {
+            Text(s.name.take(2).uppercase(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+            s.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Equalizer(size = 14.dp)
+                Text(stringResource(R.string.badge_live), color = XColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
+            Text(s.name, color = Color.White, fontSize = if (compact) 21.sp else 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            s.subtitle?.let { Text(it, color = Color(0xFFCBD5E1), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton("▶   " + stringResource(R.string.listen)) { onPlay() }
+                RoundAction(if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline, stringResource(R.string.favorite), favorite, onFavorite)
+            }
+        }
+    }
+}
+
 /**
  * Tuile logo + nom ; appui long = favori. La station en cours d'écoute a un liseré d'accent et
  * la mention « En écoute » (le mini-lecteur en bas reprend son nom et ses commandes).
@@ -209,7 +244,7 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
     val q by Audio.state.collectAsState()
     val ps by com.missax.core.player.XPlayer.state.collectAsState()
     val playing = ps.audio != null && q.current?.let { it.url == item.url && it.apiName == item.apiName } == true
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(18.dp)
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
@@ -220,18 +255,16 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
         ) {
             Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 16.sp, fontWeight = FontWeight.Black)
             item.poster?.let {
-                AsyncImage(it, null, Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Fit)
+                AsyncImage(it, null, Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(13.dp)), contentScale = ContentScale.Fit)
             }
             if (favorite) Text("♥", color = XColors.Accent, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
-            // Tuile petite : la station écoutée garde son liseré et une note ♪ dans le coin.
-            if (playing) Text("♪", color = XColors.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(XColors.Accent, RoundedCornerShape(50))
-                    .padding(horizontal = 6.dp, vertical = 1.dp))
+            // La station écoutée : liseré et petites barres qui bougent.
+            if (playing) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(5.dp)) { Equalizer(size = 14.dp) }
         }
-        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 10.sp, fontWeight = FontWeight.Medium,
+        Text(item.name, color = if (playing) XColors.Accent else XColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
         item.subtitle?.let {
-            Text(it.substringBefore(" •"), color = XColors.TextDim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(it.substringBefore(" •"), color = XColors.TextDim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }

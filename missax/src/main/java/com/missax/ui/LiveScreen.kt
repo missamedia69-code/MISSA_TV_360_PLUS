@@ -326,7 +326,7 @@ fun LiveScreen() {
             SelectLink(stringResource(R.string.tv_category), group ?: stringResource(R.string.all_channels)) { groupOpen = true }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LiveTab.entries.forEach { t -> TextTab(stringResource(t.label), t == tab) { tab = t } }
+            LiveTab.entries.forEach { t -> Box(Modifier.padding(end = 6.dp)) { ChoiceChip(stringResource(t.label), t == tab) { tab = t } } }
             Spacer(Modifier.weight(1f))
             Text(stringResource(R.string.channel_count, channels.size), color = XColors.TextDim, fontSize = 12.sp, maxLines = 1)
         }
@@ -423,7 +423,7 @@ private fun PreviewPane(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(XColors.Surface, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            AndroidView(
+            if (ch != null) AndroidView(
                 factory = {
                     PlayerView(it).apply {
                         useController = false
@@ -435,7 +435,13 @@ private fun PreviewPane(
                 onRelease = { it.player = null },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (ch == null) Text(stringResource(R.string.tv_preview_hint), color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(12.dp))
+            if (ch == null) Column(
+                Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF3B0D18))), RoundedCornerShape(14.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                XIcon(R.drawable.ic_univers_live_tv, Color(0x99FFFFFF), size = 56)
+                Text(stringResource(R.string.tv_preview_hint), color = XColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(12.dp))
+            }
         }
         if (ch != null) {
             Text(ch.name, color = XColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -570,28 +576,29 @@ private fun ChannelRow(
     onFavorite: () -> Unit, onDoubleClick: (() -> Unit)?, onClick: () -> Unit,
 ) {
     val accent = XColors.Accent
+    val guide by Epg.guide.collectAsState()
+    val now = remember(ch, guide) { Epg.nowNext(ch).first }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier.weight(1f)
                 .focusCard(RoundedCornerShape(8.dp), onLongClick = onFavorite, onDoubleClick = onDoubleClick, onClick = onClick)
+                .background(if (current) accent.copy(alpha = 0.14f) else Color.Transparent)
                 .drawBehind { if (current) drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
                 .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(56.dp, 32.dp), contentAlignment = Alignment.Center) {
-                // Logo absent ou lien mort (fréquent dans la liste iptv-org) : initiales.
-                var failed by remember(ch.logo) { mutableStateOf(false) }
-                if (ch.logo != null && !failed) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit,
-                    onError = { failed = true }, modifier = Modifier.fillMaxSize())
-                else Text(ch.name.take(3).uppercase(), color = XColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
+            ChannelLogo(ch, Modifier.size(62.dp, 38.dp))
             Column(Modifier.weight(1f)) {
                 Text(ch.name, color = XColors.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
                 val detail = listOfNotNull(ch.country?.substringBefore(';')?.let(::countryLabel), ch.group.ifBlank { null }).joinToString(" · ")
                 if (unreliable) Text(stringResource(R.string.tv_unreliable), color = XColors.Error, fontSize = 11.sp, maxLines = 1)
-                else if (detail.isNotEmpty()) Text(detail, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else if (now != null) {
+                    // Ce qui passe en ce moment, quand le guide connaît la chaîne.
+                    Text(now.title, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.padding(top = 3.dp).width(90.dp)) { ProgressLine(now.fraction(), Modifier.heightIn(max = 3.dp)) }
+                } else if (detail.isNotEmpty()) Text(detail, color = XColors.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(ch.number.toString(), color = XColors.TextDim, fontSize = 11.sp)
         }

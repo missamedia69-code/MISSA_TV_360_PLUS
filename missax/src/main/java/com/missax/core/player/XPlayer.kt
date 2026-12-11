@@ -436,6 +436,8 @@ object XPlayer {
     fun seekBy(ms: Long) {
         val p = exo ?: return
         if (p.isCurrentMediaItemLive) return
-        p.seekTo((p.currentPosition + ms).coerceIn(0, maxOf(p.duration, 0).takeIf { it > 0 } ?: C.TIME_END_OF_SOURCE))
+        // Durée encore inconnue : pas de limite haute (l'ancienne borne faisait planter l'appli).
+        val target = (p.currentPosition + ms).coerceAtLeast(0)
+        p.seekTo(if (p.duration > 0) target.coerceAtMost(p.duration) else target)
     }
 }

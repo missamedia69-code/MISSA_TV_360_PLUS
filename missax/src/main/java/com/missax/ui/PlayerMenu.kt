@@ -126,12 +126,13 @@ private data class Choice(val label: String, val selected: Boolean, val action: 
 /** Menu du lecteur : Sources, Qualité, Pistes audio, Sous-titres, Vitesse, Format. */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
+fun PlayerMenu(live: Boolean, view: PlayerView?, start: Int = 0, onClose: () -> Unit) {
     val context = LocalContext.current
     val player = remember { XPlayer.player(context) }
     val state by XPlayer.state.collectAsState()
     val tabs = if (live) listOf(Tab.SOURCES, Tab.QUALITY, Tab.AUDIO, Tab.FORMAT) else Tab.entries
-    var tab by remember { mutableStateOf(tabs.first()) }
+    var tab by remember { mutableStateOf(tabs.getOrElse(start) { tabs.first() }) }
+    val startTab = remember { tab }
     var refresh by remember { mutableIntStateOf(0) } // relit les pistes après un choix
 
     fun trackChoices(type: Int, label: (Format, Int) -> String, auto: String?): List<Choice> {
@@ -247,14 +248,14 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, onClose: () -> Unit) {
             Row(panel) {
                 // Onglets verticaux : onglet actif = liseré d'accent de 2 dp, sans fond.
                 Column(Modifier.width(190.dp).padding(end = 12.dp)) {
-                    tabs.forEach { t -> SideTab(stringResource(t.label), t == tab, if (t == tabs.first()) Modifier.focusRequester(first) else Modifier) { tab = t } }
+                    tabs.forEach { t -> SideTab(stringResource(t.label), t == tab, if (t == startTab) Modifier.focusRequester(first) else Modifier) { tab = t } }
                 }
                 content(Modifier.weight(1f))
             }
         } else {
             Column(panel) {
                 LazyRow {
-                    items(tabs) { t -> TextTab(stringResource(t.label), t == tab, if (t == tabs.first()) Modifier.focusRequester(first) else Modifier) { tab = t } }
+                    items(tabs) { t -> TextTab(stringResource(t.label), t == tab, if (t == startTab) Modifier.focusRequester(first) else Modifier) { tab = t } }
                 }
                 content(Modifier.padding(top = 8.dp))
             }

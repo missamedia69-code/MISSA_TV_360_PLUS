@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -64,6 +65,7 @@ import com.missax.core.Prefs
 import com.missax.core.catalog.XItem
 import com.missax.core.universe.Tile
 import com.missax.core.universe.URow
+import com.missax.core.universe.XUniverse
 
 /**
  * Élément cliquable de la télécommande. Au repos : ni bordure ni fond. Avec le focus : léger
@@ -123,16 +125,35 @@ fun PosterCard(
     width: androidx.compose.ui.unit.Dp? = null,
     progress: Float = 0f,
     onLongClick: (() -> Unit)? = null,
+    tile: Tile? = null,
     onClick: () -> Unit,
 ) {
+    // TV : la vignette choisie se présente dans la bannière, et une affiche s'élargit.
+    val onTileFocus = LocalTileFocus.current
+    var picked by remember { mutableStateOf(false) }
+    val intoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     // 12 % plus petites qu'avant (consigne « pastilles »), ratio conservé.
-    val w = width ?: if (horizontal) POSTER_WIDE else POSTER
-    Column(Modifier.width(w)) {
+    // Podcasts : pochettes carrées entières ; Enfants : coins très ronds.
+    val universe = LocalUniverse.current
+    val square = !horizontal && universe == XUniverse.PODCASTS
+    val corner = if (universe == XUniverse.KIDS) 22.dp else 10.dp
+    val w = width ?: if (horizontal) POSTER_WIDE else if (square) POSTER * 1.15f else POSTER
+    val expands = onTileFocus != null && !horizontal && !square && width == null
+    val shownWidth = if (expands && picked) w * 2.2f else w
+    val cardWidth = if (!expands || Prefs.lightDevice) shownWidth
+    else androidx.compose.animation.core.animateDpAsState(shownWidth, tween(180), label = "carte").value
+    if (expands && picked) LaunchedEffect(Unit) { kotlinx.coroutines.delay(if (Prefs.lightDevice) 30 else 200); runCatching { intoView.bringIntoView() } }
+    Column(
+        Modifier.width(cardWidth).bringIntoViewRequester(intoView).onFocusChanged {
+            picked = it.hasFocus
+            if (picked) onTileFocus?.invoke(tile ?: Tile(item, listOf(item), emptyList()))
+        },
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(if (horizontal) 16f / 9f else 2f / 3f)
-                .focusCard(onLongClick = onLongClick, onClick = onClick)
+                .then(if (expands) Modifier.height(w * 1.5f) else Modifier.aspectRatio(if (horizontal) 16f / 9f else if (square) 1f else 2f / 3f))
+                .focusCard(RoundedCornerShape(corner), onLongClick = onLongClick, onClick = onClick)
                 // Fond discret sous l'image : la place de l'affiche reste visible pendant le
                 // chargement (sans cadre ni bordure).
                 .background(XColors.Surface),
@@ -146,6 +167,7 @@ fun PosterCard(
                     model = posterRequest(item.poster, item.posterHeaders),
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
+                    alignment = if (expands && picked) androidx.compose.ui.BiasAlignment(0f, -0.6f) else Alignment.Center,
                     onSuccess = { shown = true },
                     onError = { failed = true },
                     modifier = Modifier.fillMaxSize(),
@@ -164,7 +186,7 @@ fun PosterCard(
         }
         Text(
             item.name, color = XColors.Text, fontSize = 13.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp),
         )
         val duration = item.minutes?.takeIf { !item.live }?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" }
         (item.subtitle ?: duration)?.let {
@@ -176,7 +198,7 @@ fun PosterCard(
 
 @Composable
 fun TileCard(tile: Tile, horizontal: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) =
-    PosterCard(tile.item, horizontal, tile.sources.size, onLongClick = onLongClick, onClick = onClick)
+    PosterCard(tile.item, horizontal, tile.sources.size, onLongClick = onLongClick, tile = tile, onClick = onClick)
 
 /** Une rangée d'univers, avec « Voir tout » quand elle est longue. */
 @Composable
@@ -187,15 +209,15 @@ fun RowSection(
     onSeeAll: (() -> Unit)?,
     onTile: (Tile) -> Unit,
 ) {
-    Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.padding(top = 2.dp, bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = screenPadding(), end = screenPadding() - 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (onSeeAll != null) {
                 ActionLink(stringResource(R.string.see_all) + "  ›", onClick = onSeeAll)
             }
         }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = screenPadding(), vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(tiles, key = { it.key }) { tile -> TileCard(tile, horizontal) { onTile(tile) } }
@@ -309,15 +331,16 @@ fun ActionLink(text: String, modifier: Modifier = Modifier, icon: String? = null
     }
 }
 
-/** Liste discrète « Source : Toutes ▾ » : libellé gris, valeur blanche, sans cadre. */
+/** Liste discrète « Source : Toutes ▾ » : libellé gris, valeur blanche (accent si un filtre est appliqué), sans cadre. */
 @Composable
-fun SelectLink(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun SelectLink(label: String, value: String, modifier: Modifier = Modifier, active: Boolean = false, short: Boolean = false, onClick: () -> Unit) {
     Row(
-        modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier.focusCard(RoundedCornerShape(8.dp), onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("$label : ", color = XColors.TextDim, fontSize = 14.sp, maxLines = 1)
-        Text(value, color = XColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        // [short] (téléphone) : le nom au repos, la valeur seule quand le filtre est appliqué.
+        if (!short) Text("$label : ", color = XColors.TextDim, fontSize = 13.sp, maxLines = 1)
+        Text(if (short && !active) label else value, color = if (active) XColors.Accent else XColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Text("  ▾", color = XColors.TextDim, fontSize = 12.sp)
     }
 }

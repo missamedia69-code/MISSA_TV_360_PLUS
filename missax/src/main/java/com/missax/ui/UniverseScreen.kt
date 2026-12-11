@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
@@ -37,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -56,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import com.missax.R
 import com.missax.core.Prefs
 import com.missax.core.catalog.Catalog
@@ -116,6 +122,7 @@ fun gridColumns(width: Dp, horizontal: Boolean = false): Int {
 }
 
 /** Modèle commun d'un écran d'univers (cahier des charges, section 4). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun UniverseScreen(u: XUniverse) {
     val context = LocalContext.current
@@ -135,7 +142,9 @@ fun UniverseScreen(u: XUniverse) {
     val featured = remember(content) {
         // Accueil et univers des extensions : on met d'abord en avant leurs titres (fiches riches).
         val youtubeFed = u in YOUTUBE_FED
-        featuredOf(content.rows) { youtubeFed || !it.item.isYouTube }.ifEmpty { featuredOf(content.rows) { true } }
+        // Accueil : pas de logo de chaîne en grand, les chaînes gardent leur rangée.
+        val rowsForHero = if (u == XUniverse.HOME) content.rows.filter { it.id != com.missax.core.universe.MissaCategory.HOME_LIVE.id } else content.rows
+        featuredOf(rowsForHero) { youtubeFed || !it.item.isYouTube }.ifEmpty { featuredOf(content.rows) { true } }
     }
     // Bannières publicitaires (section 23.2) : au plus 2, sur la bannière de l'Accueil seulement.
     val promos by com.missax.core.account.Promos.state.collectAsState()
@@ -158,35 +167,78 @@ fun UniverseScreen(u: XUniverse) {
     // Bannière-lecteur (demande du propriétaire) : fixe en haut sur téléphone et tablette dans
     // Docs & Live, Enfants, Musique et Podcasts ; seules les rangées défilent dessous.
     val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
-    val fixed = !tv && u in STAGED && Stage.roomy(context)
     val ps by com.missax.core.player.XPlayer.state.collectAsState()
+    val staged = Stage.universe == u || Stage.listensIn(u, ps.audio?.kind)
+    // Téléphone : la grande affiche défile comme à l'Accueil ; le lecteur, lui, reste fixe en haut.
+    val fixed = !tv && u in STAGED && Stage.roomy(context) &&
+        (staged || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600)
     androidx.compose.runtime.DisposableEffect(u) {
         onDispose { if (Stage.universe == u && Nav.current !is Screen.Player) Stage.close() }
     }
 
+    // TV : la bannière reste en place et présente la vignette qui a le focus ; les rangées défilent dessous.
+    val immersive = tv && !staged
+    var preview by remember(u) { mutableStateOf<Tile?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val boxWidth = maxWidth
         val banner: @Composable () -> Unit = {
             StageBanner(u, wide) {
-                if (featured.isNotEmpty()) Carousel(featured, ads, u, wide)
-                else Box(Modifier.fillMaxWidth().height(heroHeight(wide)).background(XColors.Surface))
+                when {
+                    featured.isEmpty() -> Box(Modifier.fillMaxWidth().height(if (tv) tvHeroHeight() else heroHeight(wide)))
+                    // Téléphone : grande affiche et pile ; bannière basse là où elle reste fixe en haut.
+                    !wide && !fixed -> PileHero(featured, ads, u)
+                    else -> Carousel(featured, ads, u, wide, tv, preview) { preview = null }
+                }
             }
         }
         Column(Modifier.fillMaxSize()) {
-        if (fixed) banner()
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 32.dp)) {
+        if (fixed || immersive) banner()
+        androidx.compose.runtime.CompositionLocalProvider(LocalTileFocus provides if (immersive) { t -> preview = t } else null) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        // TV : la rangée choisie vient se caler juste sous la bannière, son titre visible (jamais un
+        // bout de la précédente). Dans la rangée, le défilement horizontal garde la règle normale.
+        val normalSpec = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+        val titleSpace = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.toPx() }
+        val rowSpec = remember(titleSpace) {
+            object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+                override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+                    if (size > titleSpace * 1.5f) offset - titleSpace else offset - titleSpace * 0.15f
+            }
+        }
+        val rowScope: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides normalSpec, inner)
+        }
+        // Contenus arrivés après l'ouverture : on reste en haut tant que rien n'a été choisi.
+        LaunchedEffect(content.rows.size, resume.isEmpty()) {
+            if (immersive && preview == null) list.scrollToItem(0)
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides if (immersive) rowSpec else normalSpec,
+        ) {
+        val topRated = remember(content, u) { if (u == XUniverse.FILMS || u == XUniverse.SERIES) topRatedOf(content.tiles) else emptyList() }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = if (immersive) 120.dp else 32.dp)) {
             // Place du carrousel toujours réservée : sinon la liste garde sa position sous lui.
-            val staged = Stage.universe == u || Stage.listensIn(u, ps.audio?.kind)
-            if (!fixed && (featured.isNotEmpty() || content.rows.isEmpty() || staged)) item(key = "carousel") { banner() }
-            if (resume.isNotEmpty()) item(key = "resume") {
-                ResumeRow(resume, audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO,
-                    onOptions = { options = it })
+            if (!fixed && !immersive && (featured.isNotEmpty() || content.rows.isEmpty() || staged)) item(key = "carousel") { banner() }
+            // Filtres : une ligne fine juste sous la bannière.
+            if (content.rows.isNotEmpty()) item(key = "filters") {
+                FilterBar(content, f, catalog.updatedAt, catalog.refreshing,
+                    onFilters = { chipsOpen = true }, onSources = { sourcesOpen = true }, onSort = { sortOpen = true })
+            }
+            if (u == XUniverse.KIDS && content.rows.size > 1) item(key = "bubbles") {
+                rowScope { CategoryBubbles(content.rows, f.chip, if (wide) 24.dp else 16.dp) { f.chip = it } }
+            }
+            // Une catégorie choisie : sa grille vient directement sous les filtres.
+            if (resume.isNotEmpty() && f.chip == null) item(key = "resume") {
+                rowScope {
+                    ResumeRow(resume, audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO,
+                        onOptions = { options = it })
+                }
             }
             // Accueil : les cartes « Explorer les univers » faisaient doublon avec la roue de
             // l'en-tête (demande du propriétaire) ; « Ma liste » prend leur place.
-            if (u == XUniverse.HOME && favorites.isNotEmpty()) item(key = "favorites") {
-                ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it, favorites) }
+            if (u == XUniverse.HOME && favorites.isNotEmpty() && f.chip == null) item(key = "favorites") {
+                rowScope { ItemRow(stringResource(R.string.favorites), favorites) { Play.open(context, it, favorites) } }
             }
 
             // États obligatoires quand il n'y a rien à montrer.
@@ -210,11 +262,6 @@ fun UniverseScreen(u: XUniverse) {
                 return@LazyColumn
             }
 
-            item(key = "filters") {
-                FilterBar(content, f, catalog.updatedAt, catalog.refreshing,
-                    onFilters = { chipsOpen = true }, onSources = { sourcesOpen = true }, onSort = { sortOpen = true })
-            }
-
             val chip = f.chip
             if (chip != null) {
                 // Une catégorie choisie : toute la catégorie en grille.
@@ -226,15 +273,27 @@ fun UniverseScreen(u: XUniverse) {
             } else {
                 if (rows.isEmpty()) item(key = "nofilter") { NoResult(f) }
                 val shown = if (f.expanded) rows else rows.take(FIRST_ROWS)
-                items(shown, key = { "row_" + it.id }) { row ->
-                    RowSection(row, onSeeAll = { Nav.open(Screen.Grid(u, row.id)) }) { Play.open(context, it, row.tiles) }
+                val line: @Composable (com.missax.core.universe.URow) -> Unit = { row ->
+                    rowScope { RowSection(row, onSeeAll = { Nav.open(Screen.Grid(u, row.id)) }) { Play.open(context, it, row.tiles) } }
                 }
+                items(shown.take(1), key = { "row_" + it.id }) { line(it) }
+                // « Top 10 » : les vraies notes données par les sources, pas un classement inventé.
+                if (topRated.size == 10 && !f.active) item(key = "top10") {
+                    rowScope { TopTen(stringResource(R.string.top10_rated), topRated) { Play.open(context, it, topRated) } }
+                }
+                items(shown.drop(1), key = { "row_" + it.id }) { line(it) }
             if (rows.size > FIRST_ROWS && !f.expanded) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         ActionLink(stringResource(R.string.more_categories, rows.size - FIRST_ROWS) + "  ›") { f.expanded = true }
                     }
                 }
             }
+            // Téléphone : la ligne des filtres n'a pas la place, la date de mise à jour est en bas.
+            if (!wide) item(key = "updated") {
+                UpdatedLabel(catalog.updatedAt, catalog.refreshing, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+        }
+        }
         }
         }
     }
@@ -274,7 +333,10 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            lines[i].forEach { tile -> TileCard(tile, horizontal) { onTile(tile) } }
+            // Grille : les cases gardent leur taille (pas d'élargissement au focus).
+            androidx.compose.runtime.CompositionLocalProvider(LocalTileFocus provides null) {
+                lines[i].forEach { tile -> TileCard(tile, horizontal) { onTile(tile) } }
+            }
         }
     }
 }
@@ -298,25 +360,76 @@ private fun featuredOf(rows: List<URow>, accept: (Tile) -> Boolean): List<Tile> 
     return out.values.toList()
 }
 
-/** Hauteur des héros et bannières, partout (consigne « pastilles », section 7) : 240 dp, 230 dp sur téléphone. */
-fun heroHeight(wide: Boolean) = if (wide) 240.dp else 230.dp
+/** Hauteur de la bannière : basse, pour qu'une rangée entière reste visible dessous sur TV. */
+fun heroHeight(wide: Boolean) = if (wide) 164.dp else 196.dp
 
+/** TV : bannière plus haute sur les grands écrans, sinon juste de quoi garder une rangée entière dessous. */
 @Composable
-private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos.Promo>, u: XUniverse, wide: Boolean) {
+fun tvHeroHeight() = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 640) 236.dp else 178.dp
+
+/**
+ * Fond de la bannière : la même image réduite à quelques points puis étirée. Elle donne les
+ * couleurs de l'affiche, sans calcul de flou (trop lourd pour une box), sous un voile sombre.
+ */
+@Composable
+fun HeroBackdrop(url: String?, headers: Map<String, String>?, veil: Boolean = true) {
+    val context = coil3.compose.LocalPlatformContext.current
+    if (url != null) {
+        val tiny = remember(url) {
+            coil3.request.ImageRequest.Builder(context).data(url)
+                .size(6, 4).precision(coil3.size.Precision.EXACT).scale(coil3.size.Scale.FILL)
+                // Clé à part : sinon elle remplacerait la vraie affiche dans le cache.
+                .memoryCacheKey("fond:$url")
+                .apply {
+                    if (!headers.isNullOrEmpty()) httpHeaders(
+                        NetworkHeaders.Builder().apply { headers.forEach { (k, v) -> set(k, v) } }.build())
+                }.build()
+        }
+        AsyncImage(tiny, null, contentScale = ContentScale.FillBounds, alpha = 0.55f, modifier = Modifier.fillMaxSize())
+    }
+    if (veil) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+        0f to XColors.Background, 0.35f to XColors.Background.copy(alpha = 0.85f), 1f to XColors.Background.copy(alpha = 0.25f))))
+}
+
+/** Image entière, dans ses proportions (affiche, pochette ou vignette), jamais étirée ni coupée. */
+@Composable
+private fun HeroPoster(tile: Tile, height: Dp, maxWidth: Dp, modifier: Modifier = Modifier, onBroken: (String) -> Unit) {
+    var ratio by remember(tile.key) { androidx.compose.runtime.mutableFloatStateOf(2f / 3f) }
+    val w = minOf(height * ratio, maxWidth)
+    AsyncImage(
+        model = posterRequest(tile.item.poster.orEmpty(), tile.item.posterHeaders), contentDescription = null,
+        contentScale = ContentScale.Crop,
+        onError = { onBroken(tile.item.poster.orEmpty()) },
+        onSuccess = {
+            val s = it.painter.intrinsicSize
+            if (s.width > 0f && s.height > 0f) ratio = (s.width / s.height).coerceIn(0.6f, 1.8f)
+        },
+        modifier = modifier.size(w, w / ratio).clip(RoundedCornerShape(8.dp)).background(XColors.Surface),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Carousel(
+    tiles: List<Tile>, ads: List<com.missax.core.account.Promos.Promo>, u: XUniverse, wide: Boolean,
+    tv: Boolean = false, preview: Tile? = null, onLeavePreview: () -> Unit = {},
+) {
     val context = LocalContext.current
     // Contenus et bannières : chaque bannière à sa place (1 à 8), sinon à la fin.
-    val slides = remember(tiles, ads) {
-        val l: MutableList<Any> = tiles.toMutableList()
+    // Titre dont l'affiche ne se charge pas : retiré de la bannière (pas de case vide).
+    val broken = Ambient.broken
+    val slides = remember(tiles, ads, broken) {
+        val l: MutableList<Any> = tiles.filter { it.item.poster !in broken }.ifEmpty { tiles }.toMutableList()
         ads.sortedBy { it.position }.forEach { l.add((it.position - 1).coerceAtMost(l.size), it) }
         l.toList()
     }
-    var index by remember(slides) { mutableIntStateOf(0) }
+    var index by remember(tiles, ads) { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
     var refocus by remember { mutableStateOf(false) }
     var subscribe by remember { mutableStateOf(false) }
     val primary = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(slides, focused, Prefs.dataSaver) {
-        if (Prefs.dataSaver || focused || slides.size < 2) return@LaunchedEffect
+    LaunchedEffect(slides, focused, preview, Prefs.dataSaver) {
+        if (Prefs.dataSaver || focused || preview != null || slides.size < 2) return@LaunchedEffect
         while (true) {
             delay(8_000)
             index = (index + 1) % slides.size
@@ -330,8 +443,13 @@ private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos
         refocus = false
     }
     val slide = slides[index % slides.size]
-    val ad = slide as? com.missax.core.account.Promos.Promo
-    val tile = slide as? Tile ?: tiles.first()
+    val ad = if (preview != null) null else slide as? com.missax.core.account.Promos.Promo
+    val tile = preview ?: slide as? Tile ?: tiles.first()
+    if (tv) {
+        // Court délai : en parcourant vite une rangée, on ne charge pas chaque image au passage.
+        LaunchedEffect(tile, ad) { if (preview != null) delay(300); Ambient.item = if (ad == null) tile.item else null }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Ambient.item = null } }
+    }
     var details by remember(tile) { mutableStateOf(Details.cached(tile.item)) }
     LaunchedEffect(tile) {
         // Box : pas de fiche complète ici. Le carrousel rechargeait une extension entière à chaque
@@ -342,81 +460,80 @@ private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos
     val live = tile.item.live || u == XUniverse.LIVE || u == XUniverse.SPORTS
     val audio = u == XUniverse.MUSIC || u == XUniverse.PODCASTS || u == XUniverse.RADIO
 
-    fun step(delta: Int) { refocus = focused; index = (index + delta + slides.size) % slides.size }
+    fun step(delta: Int) { refocus = focused; onLeavePreview(); index = (index + delta + slides.size) % slides.size }
     if (subscribe) SubscriptionDialog(startOnPlans = true) { subscribe = false }
 
     Box(
-        Modifier.fillMaxWidth().height(heroHeight(wide))
+        Modifier.fillMaxWidth().height(if (tv) tvHeroHeight() else heroHeight(wide))
             .onFocusChanged { focused = it.hasFocus },
     ) {
         if (ad != null) AdSlide(ad, wide, primary, ::step) { promoAction(context, ad) { subscribe = true } }
         else {
-        val image = d?.backgroundPosterUrl ?: tile.item.poster
-        if (image != null) {
-            AsyncImage(
-                model = posterRequest(image, tile.item.posterHeaders), contentDescription = null,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-            )
-        }
-        // Voile localisé derrière le texte (55–65 %), sans flou ; dégradé bas léger, juste pour
-        // fondre l'image dans la page : les couleurs de l'image restent visibles.
-        Box(Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.62f else 1f).background(
-            Brush.horizontalGradient(listOf(XColors.Background.copy(alpha = 0.62f), XColors.Background.copy(alpha = 0.45f), Color.Transparent))))
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.35f).background(
-            Brush.verticalGradient(listOf(Color.Transparent, XColors.Background.copy(alpha = 0.85f)))))
-        Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 14.dp, end = 24.dp)
-                .fillMaxWidth(if (wide) 0.55f else 1f),
-        ) {
-            Text(stringResource(R.string.featured).uppercase(), color = XColors.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp)
-            Text(
-                d?.name ?: tile.item.name, color = XColors.Text, fontSize = if (wide) 26.sp else 22.sp, lineHeight = if (wide) 30.sp else 26.sp,
-                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            val meta = listOfNotNull(
-                (d?.year ?: tile.item.year)?.toString(),
-                d?.tags?.take(3)?.joinToString(" · ")?.ifBlank { null },
-                tile.item.subtitle,
-                tile.item.apiName.takeIf { tile.sources.size <= 1 },
-            ).joinToString("   ")
-            Text(meta, color = XColors.TextDim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(vertical = 3.dp))
-            d?.plot?.let {
-                Text(it, color = XColors.Text, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(10.dp))
-            // Une seule action pleine (Regarder) ; « Plus d'infos » est un lien texte.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val watch = when {
-                    audio -> R.string.listen
-                    live -> R.string.watch_live
-                    else -> R.string.watch
-                }
-                XButton(
-                    "▶  " + stringResource(watch),
-                    modifier = Modifier.focusRequester(primary).onPreviewKeyEvent {
-                        if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { step(-1); true } else false
-                    },
-                ) { Play.watch(context, tile) }
-                ActionLink(
-                    stringResource(R.string.more_info),
-                    modifier = Modifier.onPreviewKeyEvent {
-                        if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) { step(1); true } else false
-                    },
-                ) { Nav.openTile(tile) }
-            }
-        }
-        }
+        if (!tv) HeroBackdrop(tile.item.poster, tile.item.posterHeaders)
         Row(
-            Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxSize().padding(start = if (wide) 24.dp else 16.dp, end = if (wide) 24.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            slides.indices.forEach { i ->
-                Box(
-                    Modifier.size(if (i == index) 9.dp else 7.dp)
-                        .background(if (i == index) XColors.Accent else Color(0x66FFFFFF), CircleShape),
+            Column(if (tv) Modifier.fillMaxWidth(0.5f) else Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(if (preview != null) tile.item.apiName.uppercase() else stringResource(R.string.featured).uppercase(), color = if (tv) XColors.Accent else XColors.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp, maxLines = 1)
+                val name = d?.name ?: tile.item.name
+                val long = name.length > 24
+                Text(
+                    name, color = XColors.Text, fontSize = if (tv) (if (long) 21.sp else 30.sp) else if (wide) 26.sp else 21.sp,
+                    lineHeight = if (tv) (if (long) 24.sp else 35.sp) else if (wide) 29.sp else 25.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                val meta = listOfNotNull(
+                    (d?.year ?: tile.item.year)?.toString(),
+                    d?.tags?.take(3)?.joinToString(" · ")?.ifBlank { null },
+                    tile.item.subtitle,
+                    tile.item.apiName.takeIf { tile.sources.size <= 1 },
+                ).joinToString("   ")
+                if (tv) {
+                    Row(Modifier.padding(top = 7.dp, bottom = 10.dp).height(25.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (tile.item.score > 0) InfoChip("★ " + String.format(java.util.Locale.getDefault(), "%.1f", tile.item.score), accent = true)
+                        infoOf(tile, d?.year, d?.tags).forEach { InfoChip(it) }
+                    }
+                    if (tvHeroHeight() >= 200.dp) d?.plot?.let(::plainText)?.let {
+                        Text(it, color = Color(0xFFCBD5E1), fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 10.dp))
+                    }
+                } else Text(meta, color = XColors.TextDim, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+                // Une seule action pleine (Regarder) ; « Plus d'infos » est un lien texte, qui passe
+                // dessous sur un téléphone étroit.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    val watch = when {
+                        audio -> R.string.listen
+                        live -> R.string.watch_live
+                        else -> R.string.watch
+                    }
+                    XButton(
+                        "▶  " + stringResource(watch),
+                        modifier = Modifier.focusRequester(primary).onPreviewKeyEvent {
+                            if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { step(-1); true } else false
+                        },
+                    ) { Play.watch(context, tile) }
+                    ActionLink(
+                        stringResource(R.string.more_info),
+                        modifier = Modifier.onPreviewKeyEvent {
+                            if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) { step(1); true } else false
+                        },
+                    ) { Nav.openTile(tile) }
+                }
             }
+            val h = heroHeight(wide) - if (wide) 20.dp else 24.dp
+            val onBroken: (String) -> Unit = { Ambient.broken = Ambient.broken + it }
+            if (!tv) HeroPoster(tile, h, if (wide) 240.dp else 124.dp, onBroken = onBroken)
+            // Grand écran : les deux titres suivants, en retrait (à la place des points).
+            if (wide && !tv) {
+                val next = (1 until slides.size).mapNotNull { slides[(index + it) % slides.size] as? Tile }.take(2)
+                next.forEachIndexed { i, t ->
+                    HeroPoster(t, h - 14.dp * (i + 1), 120.dp, Modifier.padding(start = 14.dp).alpha(if (i == 0) 0.6f else 0.38f), onBroken)
+                }
+            }
+        }
         }
     }
 }
@@ -437,9 +554,14 @@ private fun AdSlide(
         else when (it.key) { Key.DirectionLeft -> { step(-1); true }; Key.DirectionRight -> { step(1); true }; else -> false }
     }
     Box(Modifier.fillMaxSize()) {
+        // Bannière basse : l'image est montrée entière (son texte n'est jamais coupé), sur un fond
+        // à ses couleurs. Téléphone avec texte de l'appli par-dessus : l'image remplit la bannière.
+        val image = if (!wide && p.imageMobile != null) p.imageMobile else p.image
+        HeroBackdrop(image, null)
         AsyncImage(
-            model = if (!wide && p.imageMobile != null) p.imageMobile else p.image, contentDescription = p.title.ifBlank { null },
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+            model = image, contentDescription = p.title.ifBlank { null },
+            contentScale = if (wide || p.textInImage) ContentScale.Fit else ContentScale.Crop,
+            alignment = if (p.textInImage) Alignment.Center else Alignment.CenterEnd, modifier = Modifier.fillMaxSize(),
         )
         if (p.textInImage) {
             // Le texte est dans l'image : toute la bannière est le bouton (OK de la télécommande).
@@ -464,7 +586,7 @@ private fun AdSlide(
 }
 
 /** Action d'une bannière : rien, lien, univers, recherche, chaîne TV ou abonnement. */
-private fun promoAction(context: android.content.Context, p: com.missax.core.account.Promos.Promo, onSubscribe: () -> Unit) {
+internal fun promoAction(context: android.content.Context, p: com.missax.core.account.Promos.Promo, onSubscribe: () -> Unit) {
     com.missax.core.account.Promos.clicked(p)
     val v = p.actionValue.trim()
     when (p.action) {
@@ -504,38 +626,33 @@ fun UniverseCard(u: XUniverse, modifier: Modifier = Modifier, onClick: () -> Uni
 }
 
 /**
- * Barre de filtres (consigne « pastilles », section 2) : 3 contrôles au plus — le filtre
- * appliqué (seule pastille, supprimable), « Filtres » (catégories dans un panneau), puis les
- * listes discrètes Source et Tri.
+ * Filtres sur une ligne fine, sans cadres : catégories, source, tri. Téléphone : le nom seul
+ * au repos, la valeur choisie (en couleur d'accent) quand un filtre est appliqué.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterBar(
     content: UniverseContent, f: UFilter, updatedAt: Long, refreshing: Boolean,
     onFilters: () -> Unit, onSources: () -> Unit, onSort: () -> Unit,
 ) {
+    val compact = isCompact()
     val total = content.sources.size
     val kept = content.sources.keys.count { it !in f.excluded }
     val chipRow = content.rows.firstOrNull { it.id == f.chip }
-    // Grille de 3 contrôles de même largeur (demande du propriétaire) : plus rien de caché à droite.
-    val cells = buildList<@Composable (Modifier) -> Unit> {
-        if (content.rows.size >= 2) add { m ->
-            GridSelect(stringResource(R.string.categories),
-                chipRow?.let { stringResource(it.chipRes) } ?: stringResource(R.string.chip_all), m, active = chipRow != null, onClick = onFilters)
-        }
-        add { m ->
-            GridSelect(stringResource(R.string.filter_source),
-                if (f.excluded.isEmpty()) stringResource(R.string.filter_all_n, total) else "$kept / $total", m,
-                active = f.excluded.isNotEmpty(), onClick = onSources)
-        }
-        add { m -> GridSelect(stringResource(R.string.filter_sort), stringResource(sortLabel(f.sort)), m, active = f.sort != Sort.RECOMMENDED, onClick = onSort) }
-    }
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)) {
-        ControlGrid(cells)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (compact) 6.dp else 14.dp, end = if (compact) 6.dp else 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp)) {
+            if (content.rows.size >= 2) SelectLink(stringResource(R.string.categories),
+                chipRow?.let { stringResource(it.chipRes) } ?: stringResource(R.string.chip_all), active = chipRow != null, short = compact, onClick = onFilters)
+            SelectLink(stringResource(R.string.filter_source),
+                if (f.excluded.isEmpty()) stringResource(R.string.filter_all_n, total) else "$kept / $total",
+                active = f.excluded.isNotEmpty(), short = compact, onClick = onSources)
+            SelectLink(stringResource(R.string.filter_sort), stringResource(sortLabel(f.sort)), active = f.sort != Sort.RECOMMENDED, short = compact, onClick = onSort)
             if (f.active) ActionLink(stringResource(R.string.action_reset_filters), icon = "✕", dim = true) { f.reset() }
-            Spacer(Modifier.weight(1f))
-            UpdatedLabel(updatedAt, refreshing, Modifier.padding(end = 4.dp))
         }
+        if (!compact) UpdatedLabel(updatedAt, refreshing)
     }
 }
 
@@ -655,15 +772,16 @@ private fun CategoriesDialog(rows: List<URow>, f: UFilter, onClose: () -> Unit) 
 @Composable
 private fun ResumeRow(entries: List<HistoryEntry>, audio: Boolean, onOptions: (HistoryEntry) -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.padding(vertical = 8.dp)) {
+    val compact = isCompact()
+    Column(Modifier.padding(bottom = 4.dp)) {
         Text(
             stringResource(if (audio) R.string.universe_resume_listening_title else R.string.universe_resume_watching_title),
             color = XColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 24.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = screenPadding(), top = if (compact) 0.dp else 7.dp, bottom = if (compact) 0.dp else 5.dp),
         )
         val horizontal = entries.all { it.xItem?.isYouTube == true }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = screenPadding(), vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(entries, key = { it.showKey }) { e ->
@@ -673,7 +791,8 @@ private fun ResumeRow(entries: List<HistoryEntry>, audio: Boolean, onOptions: (H
                     // Durée de plus de 6 h : source mal décrite, on ne l’affiche pas.
                     if (e.durationMs in 1..6 * 3_600_000L) formatTime(e.durationMs - e.positionMs) else null,
                 ).joinToString(" · ")
-                PosterCard(
+                if (compact && !audio) ResumeCard(e, item, label, onLongClick = { onOptions(e) }) { Play.resume(context, e) }
+                else PosterCard(
                     item.copy(subtitle = label.ifBlank { null }), horizontal, progress = e.fraction,
                     onLongClick = { onOptions(e) },
                 ) { Play.resume(context, e) }

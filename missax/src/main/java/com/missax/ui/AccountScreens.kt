@@ -391,6 +391,8 @@ private fun BlockScreen(verdict: Licence.Verdict) {
     val plans = remember { Licence.plans(context) }
     var selected by remember { mutableStateOf(plans.firstOrNull { it.id == "m1" } ?: plans.firstOrNull()) }
     val pay = verdict == Licence.Verdict.BLOCKED_PAY
+    // Téléphone : formules par deux, code et boutons les uns sous les autres (rien de coupé).
+    val compact = isCompact()
     BackHandler { activity?.finishAffinity() }
     // Vérifie toutes les 5 s : l'écran disparaît tout seul dès que le paiement est confirmé.
     LaunchedEffect(Unit) {
@@ -450,13 +452,13 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                         runCatching { first.requestFocus() }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    plans.forEach { plan ->
+                val cards = plans.map<Licence.Plan, @Composable (Modifier) -> Unit> { plan ->
+                    { cell ->
                         val on = !linkMode && plan == selected
                         val best = plan.id == "year"
                         PillCard(
                             planLabel(plan), price(plan), on,
-                            if (plan == selected) Modifier.weight(1f).focusRequester(first).onFocusChanged { if (it.isFocused) firstFocused = true } else Modifier.weight(1f),
+                            if (plan == selected) cell.focusRequester(first).onFocusChanged { if (it.isFocused) firstFocused = true } else cell,
                             badge = if (best) stringResource(R.string.lic_plan_best) else null,
                         ) {
                             selected = plan
@@ -472,11 +474,22 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                             }
                         }
                     }
-                    // Pastille « Second appareil d'un abonné » : la saisie du code remplace le QR code.
+                }
+                // Pastille « Second appareil d'un abonné » : la saisie du code remplace le QR code.
+                val linkCard: @Composable (Modifier) -> Unit = { cell ->
                     PillCard(
                         stringResource(R.string.lic_link_pill), stringResource(R.string.lic_link_pill_sub), linkMode,
-                        Modifier.weight(1.3f), small = true,
+                        cell, small = true,
                     ) { linkMode = true; status = null }
+                }
+                if (compact) Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    cards.chunked(2).forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { line.forEach { it(Modifier.weight(1f)) } }
+                    }
+                    linkCard(Modifier.fillMaxWidth())
+                } else Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    cards.forEach { it(Modifier.weight(1f)) }
+                    linkCard(Modifier.weight(1.3f))
                 }
                 if (linkMode) {
                     Column(
@@ -485,7 +498,7 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                     ) {
                         Text(stringResource(R.string.lic_link), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.lic_link_help), color = XColors.TextDim, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        StackOrRow(compact, 14.dp) {
                             InputField(linkCode, { linkCode = it.uppercase().take(14); linkError = null }, "MISSA-XXXXXX", Modifier.width(280.dp))
                             BlockButton(stringResource(R.string.lic_link_go), "✓", primary = true) {
                                 if (linkCode.isBlank()) return@BlockButton
@@ -533,15 +546,15 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                 }
             }
             snap?.code?.takeIf { it.isNotBlank() }?.let { code ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StackOrRow(compact, if (compact) 4.dp else 12.dp) {
                     Text(stringResource(R.string.lic_your_code) + " :", color = XColors.TextDim, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text(code, color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Black,
+                    Text(code, color = XColors.Accent, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false,
                         modifier = Modifier.background(Color(0xFF0E1426), RoundedCornerShape(10.dp))
                             .border(1.dp, Color(0xFF2A3554), RoundedCornerShape(10.dp)).padding(horizontal = 28.dp, vertical = 4.dp))
                 }
             }
             status?.let { Text(it, color = XColors.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center) }
-            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            StackOrRow(compact, if (compact) 10.dp else 28.dp, Modifier.padding(top = 2.dp)) {
                 if (verdict != Licence.Verdict.BANNED) BlockButton(stringResource(R.string.lic_check), "✓", primary = !linkMode, wide = true) {
                     status = checking
                     scope.launch {
@@ -549,12 +562,21 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                         status = if (!ok) noNet else if (Licence.update(context).blocked) notYet else null
                     }
                 }
-                BlockButton(stringResource(R.string.help), "?") { help = true }
-                BlockButton(stringResource(R.string.lic_quit), null) { activity?.finishAffinity() }
+                Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 28.dp)) {
+                    BlockButton(stringResource(R.string.help), "?") { help = true }
+                    BlockButton(stringResource(R.string.lic_quit), null) { activity?.finishAffinity() }
+                }
             }
         }
     }
     if (help) SupportDialog { help = false }
+}
+
+/** Côte à côte sur TV et tablette, l'un sous l'autre sur téléphone. */
+@Composable
+private fun StackOrRow(stacked: Boolean, gap: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (stacked) Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) { content() }
+    else Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { content() }
 }
 
 /**

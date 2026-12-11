@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -131,9 +132,9 @@ fun SportsScreen() {
     val liveCount = matches.count { it.state == Sports.State.LIVE }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextTab(stringResource(R.string.sports_tab_matches, liveCount), tab == SportsTab.MATCHES, fontSize = 17) { select(SportsTab.MATCHES) }
-            TextTab(stringResource(R.string.sports_tab_streams), tab == SportsTab.STREAMS, fontSize = 17) { streamsSport = null; select(SportsTab.STREAMS) }
+        Row(Modifier.padding(horizontal = (screenPadding() - 10.dp).coerceAtLeast(6.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextTab(stringResource(R.string.sports_tab_matches, liveCount), tab == SportsTab.MATCHES, fontSize = if (isCompact()) 15 else 17) { select(SportsTab.MATCHES) }
+            TextTab(stringResource(R.string.sports_tab_streams), tab == SportsTab.STREAMS, fontSize = if (isCompact()) 15 else 17) { streamsSport = null; select(SportsTab.STREAMS) }
         }
         when (tab) {
             SportsTab.MATCHES -> Matches(
@@ -163,7 +164,6 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
     var day by rememberSaveable { mutableStateOf(0) }
     var sport by rememberSaveable { mutableStateOf<Sports.Sport?>(null) }
     var status by rememberSaveable { mutableStateOf(Status.ALL) }
-    var statusOpen by remember { mutableStateOf(false) }
     var dayOpen by remember { mutableStateOf(false) }
     var sportOpen by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Sports.Match?>(null) }
@@ -215,26 +215,28 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
     val featured = if (day == 0) matches.filter { it.state == Sports.State.LIVE && (sport == null || it.sport == sport) }
         .sortedWith(compareBy({ !SportsFavorites.isFavorite(it) }, { it.competitionRank })).take(8) else emptyList()
 
-    LazyColumn(contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val compact = isCompact()
+    val columns = if (compact) 1 else if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1100) 3 else 2
+    val side = screenPadding()
+    LazyColumn(contentPadding = PaddingValues(start = side, end = side, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            // Date et sport en listes déroulantes, à gauche et à droite (demande du
-            // propriétaire), puis le statut : une seule ligne, rien de caché.
+            // Le statut en pastilles, toujours visibles ; la date et le sport en listes à côté.
             val sportLabel = sportTabs.firstOrNull { it.first == sport }?.second ?: sportTabs.first().second
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ControlGrid(listOf(
-                    { m -> GridSelect(stringResource(R.string.sports_date), dayLabel(day), m, active = day != 0) { dayOpen = true } },
-                    { m -> GridSelect(stringResource(R.string.sports_sport), stringResource(sportLabel), m, active = sport != null) { sportOpen = true } },
-                    { m -> GridSelect(stringResource(R.string.sports_status), stringResource(status.label, counts.getValue(status)), m,
-                        active = status != Status.ALL) { statusOpen = true } },
-                ), Modifier.weight(1f).padding(top = 4.dp))
+            FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                listOf(Status.ALL, Status.LIVE, Status.UPCOMING, Status.FINISHED, Status.STREAMS).forEach { st ->
+                    ChoiceChip(stringResource(st.label, counts.getValue(st)), st == status) { status = st }
+                }
+                SelectLink(stringResource(R.string.sports_date), dayLabel(day), active = day != 0) { dayOpen = true }
+                SelectLink(stringResource(R.string.sports_sport), stringResource(sportLabel), active = sport != null) { sportOpen = true }
                 IconAction(R.drawable.ic_refresh, stringResource(R.string.sports_refresh), onClick = onRefresh)
             }
         }
         if (featured.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.sports_featured)) }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(featured, key = { "f" + it.id }) { m -> MatchCard(m, m.id in links, now, Modifier.width(380.dp)) { picked = m } }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                    items(featured, key = { "f" + it.id }) { m -> MatchCard(m, m.id in links, now, big = true, Modifier.width(if (compact) 300.dp else 340.dp)) { picked = m } }
                 }
             }
         }
@@ -242,7 +244,7 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
         else if (shown.isEmpty()) item { Message(stringResource(R.string.sports_none), Modifier.height(160.dp)) }
         if (mine.isNotEmpty()) {
             item { SectionTitle("★ " + stringResource(R.string.sports_mine)) }
-            items(mine, key = { "m" + it.id }) { m -> MatchCard(m, m.id in links, now) { picked = m } }
+            matchLines(mine, columns, "m", links, now) { picked = it }
         }
         groups.forEach { (competition, list) ->
             item(key = "c|$competition") {
@@ -251,7 +253,7 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
                     Text((if (competition in comps) "★ " else "") + competition, color = XColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            items(list, key = { it.id }) { m -> MatchCard(m, m.id in links, now) { picked = m } }
+            matchLines(list, columns, "", links, now) { picked = it }
         }
     }
 
@@ -266,10 +268,6 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             sportTabs.forEach { (s, l) -> ChoiceRow(stringResource(l), s == sport) { sport = s; sportOpen = false } }
         }
-    }
-    if (statusOpen) XDialog({ statusOpen = false }, width = 420.dp) {
-        DialogTitle(stringResource(R.string.sports_status))
-        Status.entries.forEach { s -> ChoiceRow(stringResource(s.label, counts.getValue(s)), s == status) { status = s; statusOpen = false } }
     }
     picked?.let { m ->
         WhereToWatch(matches.firstOrNull { it.id == m.id } ?: m, links[m.id].orEmpty(), onClose = { picked = null }) {
@@ -293,75 +291,93 @@ private fun dayLabel(d: Int): String = when (d) {
     }
 }
 
-/** Carte de match : équipes (logos, couleurs), score, minute avec point rouge clignotant. */
+/** Les matchs d'un groupe, en une à trois colonnes selon l'écran. */
+private fun androidx.compose.foundation.lazy.LazyListScope.matchLines(
+    list: List<Sports.Match>, columns: Int, prefix: String, links: Map<String, List<XItem>>, now: Long, onPick: (Sports.Match) -> Unit,
+) = items(list.chunked(columns), key = { prefix + it.first().id }) { line ->
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        line.forEach { m -> MatchCard(m, m.id in links, now, big = false, Modifier.weight(1f)) { onPick(m) } }
+        repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/**
+ * Carte de match façon tableau d'affichage : les deux logos face à face, le score (ou l'heure) en
+ * grand au milieu, fond aux couleurs des deux équipes. [big] : match en direct mis en avant.
+ */
 @Composable
-private fun MatchCard(m: Sports.Match, hasStream: Boolean, now: Long, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
+private fun MatchCard(m: Sports.Match, hasStream: Boolean, now: Long, big: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val live = m.state == Sports.State.LIVE
-    // Fond nuancé aux couleurs des deux équipes (comme dans l'ancienne appli) : couleur de
-    // l'équipe à domicile à gauche, de l'équipe à l'extérieur à droite, fondues dans la surface.
     val surface = XColors.Surface
-    val bg = remember(m.home?.color, m.away?.color, surface) {
+    val bg = remember(m.home?.color, m.away?.color, surface, big) {
         val home = m.home?.color?.let { Color(it) }
         val away = m.away?.color?.let { Color(it) }
-        if (home == null && away == null) Brush.horizontalGradient(listOf(surface, surface))
-        else Brush.horizontalGradient(listOf(
-            (home ?: surface).copy(alpha = 0.38f).compositeOver(surface), surface,
-            (away ?: surface).copy(alpha = 0.38f).compositeOver(surface),
-        ))
+        val a = if (big) 0.75f else 0.42f
+        if (home == null && away == null) Brush.horizontalGradient(listOf(surface, XColors.SurfaceHigh))
+        else Brush.horizontalGradient(0f to (home ?: surface).copy(alpha = a).compositeOver(surface), 0.5f to surface,
+            1f to (away ?: surface).copy(alpha = a).compositeOver(surface))
     }
-    Row(
-        modifier.focusCard(RoundedCornerShape(10.dp), onClick = onClick).background(bg, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val shape = RoundedCornerShape(if (big) 20.dp else 14.dp)
+    Column(
+        modifier.focusCard(shape, onClick = onClick).background(bg).padding(horizontal = if (big) 18.dp else 14.dp, vertical = if (big) 14.dp else 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.width(84.dp)) {
-            when {
-                live -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LiveDot()
-                        Text(stringResource(R.string.badge_live), color = XColors.Live, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 5.dp))
-                    }
-                    m.clock?.let { Text(it, color = XColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                }
-                m.state == Sports.State.FINISHED -> {
-                    Text(clock(m.startMs), color = XColors.TextDim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.sports_finished), color = XColors.TextDim, fontSize = 11.sp)
-                }
-                else -> {
-                    Text(clock(m.startMs), color = XColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    val min = ((m.startMs - now) / 60_000).toInt()
-                    if (min in 0..59) Text(stringResource(R.string.sports_in_min, min.coerceAtLeast(1)), color = XColors.TextDim, fontSize = 11.sp)
-                }
+        // Ligne du haut : direct et minute, ou l'état ; compétition ; diffusion et rappel.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (live) Row(Modifier.background(XColors.Live, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                LiveDot(Color.White)
+                Text(listOfNotNull(stringResource(R.string.badge_live), m.clock).joinToString("  "), color = Color.White, fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
+            } else {
+                val min = ((m.startMs - now) / 60_000).toInt()
+                val text = if (m.state == Sports.State.FINISHED) stringResource(R.string.sports_finished)
+                else if (min in 0..59) stringResource(R.string.sports_in_min, min.coerceAtLeast(1)) else ""
+                if (text.isNotEmpty()) Text(text, color = if (m.state == Sports.State.FINISHED) XColors.TextDim else XColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
+            Text(if (big) m.competition else "", color = Color(0xFFCBD5E1), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (hasStream) Text("📺", fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+            if (SportsReminders.isSet(m)) Text("🔔", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
-        if (m.isTeamMatch) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TeamLine(m.home!!)
-                TeamLine(m.away!!)
-            }
-        } else {
-            Text(m.title ?: m.competition, color = XColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (m.isTeamMatch) Row(Modifier.fillMaxWidth().padding(top = if (big) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TeamSide(m.home!!, big, Modifier.weight(1f))
+            val score = m.home.score != null && m.away?.score != null && m.state != Sports.State.UPCOMING
+            Text(
+                if (score) "${m.home.score} - ${m.away?.score}" else clock(m.startMs),
+                color = if (score) Color.White else XColors.Accent, fontSize = if (big) 32.sp else if (score) 24.sp else 20.sp,
+                fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            TeamSide(m.away!!, big, Modifier.weight(1f))
+        } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(clock(m.startMs), color = if (m.state == Sports.State.UPCOMING) XColors.Accent else XColors.TextDim, fontSize = 18.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(end = 12.dp))
+            Text(m.title ?: m.competition, color = XColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
         }
-        if (hasStream) Text("📺", fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
-        if (SportsReminders.isSet(m)) Text("🔔", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
 @Composable
-private fun LiveDot() {
-    val pulse = rememberInfiniteTransition(label = "live")
-    val a by pulse.animateFloat(1f, 0.2f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "dot")
-    Box(Modifier.size(8.dp).alpha(if (com.missax.core.Prefs.lightDevice) 1f else a).background(XColors.Live, CircleShape))
+private fun LiveDot(color: Color = XColors.Live) {
+    val still = com.missax.core.Prefs.lightDevice
+    val a = if (still) null else rememberInfiniteTransition(label = "live").animateFloat(1f, 0.2f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "dot")
+    Box(Modifier.size(7.dp).graphicsLayer { alpha = a?.value ?: 1f }.background(color, CircleShape))
 }
 
+/** Une équipe : logo (ou initiales sur sa couleur) et nom dessous. */
 @Composable
-private fun TeamLine(s: Sports.Side) {
+private fun TeamSide(s: Sports.Side, big: Boolean, modifier: Modifier) {
     val fav = s.name in SportsFavorites.teams()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(4.dp, 22.dp).background(s.color?.let { Color(it) } ?: XColors.SurfaceHigh))
-        Box(Modifier.padding(horizontal = 8.dp).size(24.dp)) { s.logo?.let { AsyncImage(it, null, Modifier.fillMaxSize()) } }
-        Text((if (fav) "★ " else "") + s.name, color = XColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        s.score?.let { Text(it, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black) }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(if (big) 56.dp else 38.dp), contentAlignment = Alignment.Center) {
+            var failed by remember(s.logo) { mutableStateOf(false) }
+            if (s.logo != null && !failed) AsyncImage(s.logo, null, Modifier.fillMaxSize(), onError = { failed = true })
+            else Box(Modifier.fillMaxSize().background(s.color?.let { Color(it) } ?: XColors.SurfaceHigh, CircleShape), contentAlignment = Alignment.Center) {
+                Text(s.shortName.take(3).uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text((if (fav) "★ " else "") + s.name, color = XColors.Text, fontSize = if (big) 14.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
     }
 }
 
@@ -564,14 +580,10 @@ private fun Streams(sportFilter: Sports.Sport?, onClearSport: () -> Unit) {
 @Composable
 private fun ChannelCard(ch: Channel, unreliable: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        modifier.width(150.dp).focusCard(onClick = onClick).background(XColors.Surface).padding(8.dp),
+        modifier.width(150.dp).focusCard(RoundedCornerShape(14.dp), onClick = onClick).background(XColors.Surface).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
-            var failed by remember(ch.logo) { mutableStateOf(false) }
-            if (ch.logo != null && !failed) AsyncImage(ch.logo, null, Modifier.size(110.dp, 56.dp), onError = { failed = true })
-            else Text(ch.name.take(3).uppercase(), color = XColors.TextDim, fontSize = 20.sp)
-        }
+        ChannelLogo(ch, Modifier.fillMaxWidth().height(64.dp), padding = 8.dp)
         Text(ch.name, color = XColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         if (unreliable) Text(stringResource(R.string.tv_unreliable), color = XColors.Error, fontSize = 11.sp, maxLines = 1)
     }

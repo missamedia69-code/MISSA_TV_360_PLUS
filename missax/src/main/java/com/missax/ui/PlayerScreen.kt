@@ -87,6 +87,11 @@ fun PlayerScreen(zap: List<Channel>?) {
     var controls by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var channelList by remember { mutableStateOf(false) }
+    var menuTab by remember { mutableIntStateOf(0) }
+    // TV, films et séries : notre propre barre (OK), à la place des commandes du lecteur intégré.
+    val tvVod = tv && !live
+    var tvBar by remember { mutableStateOf(false) }
+    var poke by remember { mutableIntStateOf(0) } // une touche relance le délai d'effacement
     var locked by remember { mutableStateOf(false) }
     var unlockHint by remember { mutableIntStateOf(0) }
     var flash by remember { mutableStateOf<String?>(null) }
@@ -98,6 +103,13 @@ fun PlayerScreen(zap: List<Channel>?) {
         delay(4_000)
         bannerVisible = false
     }
+    LaunchedEffect(tvBar, poke, menu) {
+        if (!tvBar || menu) return@LaunchedEffect
+        delay(6_000)
+        while (!XPlayer.player(context).playWhenReady) delay(500) // en pause, la barre reste
+        tvBar = false
+    }
+    androidx.activity.compose.BackHandler(enabled = tvBar && !menu) { tvBar = false }
     LaunchedEffect(flash) { if (flash != null) { delay(900); flash = null } }
     // En quittant le lecteur, l'appli retrouve la rotation automatique.
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -140,26 +152,54 @@ fun PlayerScreen(zap: List<Channel>?) {
     }
 
     DisposableEffect(live) {
+        var openedByOk = false
         XKeys.handler = handler@{ event ->
+            val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            // Le relâchement de l'appui qui a ouvert la barre ne doit pas mettre en pause.
+            if (ok && openedByOk && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
+                if (event.action == KeyEvent.ACTION_UP) openedByOk = false
+                return@handler true
+            }
             if (event.action != KeyEvent.ACTION_DOWN || menu || channelList) return@handler false
+            if (tvVod && tvBar) {
+                poke++
+                if (event.keyCode == KeyEvent.KEYCODE_MENU) { menuTab = 0; menu = true; return@handler true }
+                return@handler event.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && Links.playNext(context)
+            }
+            // Plus rien à lire : les touches vont aux boutons affichés.
+            if (tvVod && XPlayer.state.value.failed && event.keyCode != KeyEvent.KEYCODE_MENU) return@handler false
             val controllerShown = view?.isControllerFullyVisible == true
             when (event.keyCode) {
+                // OK : nom, avancement et boutons. Le lecteur n'a pas toujours le focus de la
+                // télécommande (la touche se perdait) : on affiche la barre et on le lui donne.
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    val v = view
+                    if (tvVod && countdown == null && !XPlayer.state.value.failed) { openedByOk = true; tvBar = true; true }
+                    else if (tvVod || v == null || controllerShown || locked || countdown != null || XPlayer.state.value.failed) false
+                    else {
+                        v.requestFocus()
+                        v.showController()
+                        v.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_play_pause)?.requestFocus()
+                        true
+                    }
+                }
                 KeyEvent.KEYCODE_CHANNEL_UP -> if (live) { LiveZap.step(+1); banner++; true } else false
                 KeyEvent.KEYCODE_CHANNEL_DOWN -> if (live) { LiveZap.step(-1); banner++; true } else false
                 KeyEvent.KEYCODE_DPAD_UP -> when {
                     controllerShown -> false
                     live -> { LiveZap.step(+1); banner++; true }
-                    else -> { menu = true; true }
+                    tvVod && (countdown != null || XPlayer.state.value.failed) -> false
+                    else -> { menuTab = 0; menu = true; true }
                 }
-                KeyEvent.KEYCODE_DPAD_DOWN -> if (live && !controllerShown) { LiveZap.step(-1); banner++; true } else false
+                KeyEvent.KEYCODE_DPAD_DOWN -> if (tvVod && countdown == null && !XPlayer.state.value.failed) { tvBar = true; true } else if (live && !controllerShown) { LiveZap.step(-1); banner++; true } else false
                 KeyEvent.KEYCODE_DPAD_LEFT -> when {
                     controllerShown -> false
                     live -> { channelList = true; true } // liste des chaînes + guide
-                    else -> { XPlayer.seekBy(-PlayerPrefs.seekMs); flash = "−${PlayerPrefs.seekMs / 1000} s"; true }
+                    else -> { XPlayer.seekBy(-PlayerPrefs.seekMs); flash = "−${PlayerPrefs.seekMs / 1000} s"; banner++; true }
                 }
                 KeyEvent.KEYCODE_GUIDE -> if (live) { channelList = true; true } else false
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(PlayerPrefs.seekMs); flash = "+${PlayerPrefs.seekMs / 1000} s"; true } else false
-                KeyEvent.KEYCODE_MENU -> { menu = true; true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!live && !controllerShown) { XPlayer.seekBy(PlayerPrefs.seekMs); flash = "+${PlayerPrefs.seekMs / 1000} s"; banner++; true } else false
+                KeyEvent.KEYCODE_MENU -> { menuTab = 0; menu = true; true }
                 KeyEvent.KEYCODE_MEDIA_NEXT -> if (!live) Links.playNext(context) else { LiveZap.step(+1); true }
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (live) {
                     typed = (typed + (event.keyCode - KeyEvent.KEYCODE_0)).takeLast(5); true
@@ -177,6 +217,7 @@ fun PlayerScreen(zap: List<Channel>?) {
                 PlayerView(ctx).apply {
                     player = XPlayer.player(ctx)
                     keepScreenOn = true
+                    if (tvVod) { isFocusable = false; descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS }
                     setShowSubtitleButton(true)
                     setShowPreviousButton(false)
                     setShowNextButton(false)
@@ -192,7 +233,7 @@ fun PlayerScreen(zap: List<Channel>?) {
                 }
             },
             update = {
-                it.useController = !locked && !XWindow.pip
+                it.useController = !tvVod && !locked && !XWindow.pip
                 // Le rouage du bas doublait « Options » de la barre du haut : retiré.
                 it.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_settings)?.visibility = android.view.View.GONE
             },
@@ -215,7 +256,12 @@ fun PlayerScreen(zap: List<Channel>?) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.all_failed), color = Color.White, fontSize = 18.sp)
-                if (state.meta != null) XButton(stringResource(R.string.reload_links)) { Links.reload(context) }
+                if (state.meta != null) {
+                    // Télécommande : le bouton est prêt, OK relance tout de suite.
+                    val retry = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
+                    XButton(stringResource(R.string.reload_links), modifier = Modifier.focusRequester(retry)) { Links.reload(context) }
+                }
             }
         }
         flash?.let {
@@ -253,28 +299,36 @@ fun PlayerScreen(zap: List<Channel>?) {
         // retour et titre à gauche, puis les actions en vraies icônes avec leur libellé
         // dessous (cibles de 56 dp). Téléphone en portrait : les actions passent sur une
         // seconde ligne, réparties sur toute la largeur.
-        val showTop = !locked && (controls || (!live && (bannerVisible || typed.isNotEmpty())))
+        val canDownload = !live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(state.meta, state.current)
+        val dl by com.missax.core.downloads.Downloads.items.collectAsState()
+        val dlId = state.meta?.let { com.missax.core.downloads.Downloads.idFor(it) }
+        val have = dlId != null && dl.any { it.id == dlId || it.id == "${dlId}_live" }
+        fun download() {
+            val m = state.meta; val src = state.current
+            if (have || m == null || src == null) return
+            // Direct : enregistré au fur et à mesure, terminé à la fin du direct.
+            val isLive = XPlayer.player(context).isCurrentMediaItemLive
+            com.missax.core.downloads.Downloads.add(context, m, src, live = isLive)
+            android.widget.Toast.makeText(
+                context,
+                if (isLive) context.getString(R.string.dl_live_started, m.title) else context.getString(R.string.dl_queued, m.title),
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        if (tvVod && countdown == null && !state.failed && (tvBar || bannerVisible)) {
+            androidx.compose.runtime.key(tvBar) {
+                TvPlayerBar(
+                    state.title, state.notice, buttons = tvBar,
+                    onNext = if (state.meta?.next != null) ({ Links.playNext(context); Unit }) else null,
+                    onDownload = if (canDownload && !have) ({ download() }) else null,
+                ) { t -> menuTab = t; menu = true }
+            }
+        }
+        val showTop = !tvVod && !locked && (controls || (!live && (bannerVisible || typed.isNotEmpty())))
         if (showTop) {
             val actions: @Composable () -> Unit = {
                 if (state.meta?.next != null) PlayerAction(R.drawable.ic_skip_next, stringResource(R.string.next_episode_short)) { Links.playNext(context) }
-                if (!live && !com.missax.core.Profiles.kidsMode && com.missax.core.downloads.Downloads.canDownload(state.meta, state.current)) {
-                    val dl by com.missax.core.downloads.Downloads.items.collectAsState()
-                    val id = state.meta?.let { com.missax.core.downloads.Downloads.idFor(it) }
-                    val have = dl.any { it.id == id || it.id == "${id}_live" }
-                    PlayerAction(if (have) R.drawable.ic_check else R.drawable.ic_download, stringResource(if (have) R.string.dl_added else R.string.dl_download)) {
-                        val m = state.meta; val src = state.current
-                        if (!have && m != null && src != null) {
-                            // Direct : enregistré au fur et à mesure, terminé à la fin du direct.
-                            val isLive = XPlayer.player(context).isCurrentMediaItemLive
-                            com.missax.core.downloads.Downloads.add(context, m, src, live = isLive)
-                            android.widget.Toast.makeText(
-                                context,
-                                if (isLive) context.getString(R.string.dl_live_started, m.title) else context.getString(R.string.dl_queued, m.title),
-                                android.widget.Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    }
-                }
+                if (canDownload) PlayerAction(if (have) R.drawable.ic_check else R.drawable.ic_download, stringResource(if (have) R.string.dl_added else R.string.dl_download)) { download() }
                 PlayerAction(R.drawable.ic_settings, stringResource(R.string.player_menu)) { menu = true }
                 if (!tv) PlayerAction(R.drawable.ic_rotate, stringResource(R.string.player_rotate)) {
                     // « Pivoter » (demande du propriétaire) : paysage ↔ portrait, sans dépendre de
@@ -337,7 +391,7 @@ fun PlayerScreen(zap: List<Channel>?) {
         }
     }
 
-    if (menu) PlayerMenu(live, view) { menu = false }
+    if (menu) PlayerMenu(live, view, menuTab) { menu = false }
 }
 
 /** Gestes : double tape ±10 s, luminosité (gauche), volume (droite), glisser pour avancer. */
