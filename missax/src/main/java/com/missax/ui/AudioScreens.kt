@@ -246,7 +246,7 @@ fun PodcastScreen(show: XItem) {
     val favorite by Library.favoriteKeys.collectAsState()
     val first = remember { FocusRequester() }
     val ps by XPlayer.state.collectAsState()
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val wide = Device.wide(androidx.compose.ui.platform.LocalContext.current)
     val playingHere = ps.audio?.kind == AudioInfo.Kind.PODCAST && Audio.state.collectAsState().value.show?.url == show.url
     val pad = if (wide) 24.dp else 16.dp
     // Mise en page téléphone revue (demande du propriétaire) : l'épisode écouté se lit dans la

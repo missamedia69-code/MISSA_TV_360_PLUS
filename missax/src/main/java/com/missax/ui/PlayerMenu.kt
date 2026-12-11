@@ -187,7 +187,7 @@ fun PlayerMenu(live: Boolean, view: PlayerView?, start: Int = 0, onClose: () -> 
     val hosts = remember(state.sources) {
         state.sources.withIndex().groupBy { (_, s) -> sourceName(s) + "|" + hostOf(s.url) }.values.toList()
     }
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val wide = Device.wide(androidx.compose.ui.platform.LocalContext.current)
 
     TvDialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }

@@ -48,4 +48,11 @@
     <string name="time_remaining">Reste %1$s</string>
     <string name="ends_at">Fin à %1$s</string>
     <string name="top10_rated">Top 10 · les mieux notés</string>
+    <string name="device_title">Quel appareil utilisez-vous ?</string>
+    <string name="device_detected">Appareil détecté : %1$s</string>
+    <string name="device_text">Gardez la proposition ou choisissez un autre type. La mise en page s\'adapte (télécommande sur TV). Modifiable ensuite dans Paramètres.</string>
+    <string name="device_phone">Téléphone</string>
+    <string name="device_tablet">Tablette Android</string>
+    <string name="device_tv">TV / Box Android</string>
+    <string name="device_setting">Type d\'appareil</string>
 </resources>

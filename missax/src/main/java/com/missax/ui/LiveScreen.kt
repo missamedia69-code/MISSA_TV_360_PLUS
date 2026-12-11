@@ -211,8 +211,8 @@ private sealed interface LiveLine {
 @Composable
 fun LiveScreen() {
     val context = LocalContext.current
-    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
-    val wide = tv || LocalConfiguration.current.screenWidthDp >= 600
+    val tv = remember { Device.isTv(context) }
+    val wide = tv || Device.wide(androidx.compose.ui.platform.LocalContext.current)
     val state by LiveTv.state.collectAsState()
     remember { Channels.ensure() }
     val favorites by Channels.favorites

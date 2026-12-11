@@ -77,8 +77,8 @@ fun PlayerScreen(zap: List<Channel>?) {
     val state by XPlayer.state.collectAsState()
     val live = zap != null
     val channel = if (live) LiveZap.current else null
-    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
-    val narrow = !tv && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val tv = remember { Device.isTv(context) }
+    val narrow = !tv && !Device.wide(androidx.compose.ui.platform.LocalContext.current)
 
     var banner by remember { mutableIntStateOf(0) } // incrémenté = bandeau ré-affiché
     var bannerVisible by remember { mutableStateOf(true) }

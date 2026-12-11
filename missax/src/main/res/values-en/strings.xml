@@ -47,4 +47,11 @@
     <string name="time_remaining">%1$s left</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="top10_rated">Top 10 · highest rated</string>
+    <string name="device_title">Which device are you using?</string>
+    <string name="device_detected">Detected device: %1$s</string>
+    <string name="device_text">Keep the suggestion or pick another type. The layout adapts (remote control on TV). You can change it later in Settings.</string>
+    <string name="device_phone">Phone</string>
+    <string name="device_tablet">Android tablet</string>
+    <string name="device_tv">TV / Android box</string>
+    <string name="device_setting">Device type</string>
 </resources>

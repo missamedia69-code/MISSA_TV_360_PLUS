@@ -103,8 +103,8 @@ fun RadioScreen() {
     // Tuiles plus petites (demande du propriétaire) : 5 à 6 par ligne sur téléphone.
     val compact = isCompact()
     val pad = screenPadding()
-    val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val tv = remember { Device.isTv(context) }
+    val wide = Device.wide(androidx.compose.ui.platform.LocalContext.current)
     // Bannière-lecteur fixe (demande du propriétaire) : la station écoutée reste en haut,
     // les stations défilent dessous ; sur TV elle défile avec la grille.
     val fixed = !tv && Stage.roomy(context)

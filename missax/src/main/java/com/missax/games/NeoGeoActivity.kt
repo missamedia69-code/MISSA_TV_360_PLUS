@@ -558,14 +558,9 @@ class NeoGeoActivity : AppCompatActivity() {
         return isTvDevice() || com.missax.core.Prefs.lightDevice || android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()
     }
 
-    /** Téléviseur, box TV ou appareil sans écran tactile. */
+    /** Téléviseur, box TV (type choisi ou détecté, voir Device) ou appareil sans écran tactile. */
     private fun isTvDevice(): Boolean =
-        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            // Box S96 & co : déclarent un écran tactile, mais sont en mode télévision.
-            packageManager.hasSystemFeature("android.hardware.type.television") ||
-            (getSystemService(UI_MODE_SERVICE) as? android.app.UiModeManager)?.currentModeType ==
-            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
-            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+        com.missax.ui.Device.isTv(this) || !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
 
     private fun showControls() {
         AlertDialog.Builder(this)

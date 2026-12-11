@@ -116,7 +116,7 @@ class XActivity : AppCompatActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT >= 26 && Nav.current is Screen.Player && XPlayer.isPlaying() &&
-            !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            !com.missax.ui.Device.isTv(this)
         ) {
             runCatching {
                 enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())

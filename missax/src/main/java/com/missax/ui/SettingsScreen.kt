@@ -94,7 +94,7 @@ private fun SettingRow(title: String, value: String? = null, onClick: () -> Unit
     }
 }
 
-private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES, CONTACT }
+private enum class Open { LANGUAGE, LIGHT, QUALITY, AUDIO, SUBS, SUB_STYLE, SEEK, PIN_CHECK, PIN_NEW, ADMIN, ACCENT, FOLDER, PARALLEL, SUBSCRIPTION, SUPPORT, LEGAL, LICENSES, CONTACT, DEVICE }
 
 /** Paramètres : un seul écran, par sections (cahier des charges, section 13). */
 @Composable
@@ -125,6 +125,7 @@ fun SettingsPage() {
                 tags.startsWith("fr") -> "Français"; tags.startsWith("en") -> "English"; else -> stringResource(R.string.set_language_system)
             }) { open = Open.LANGUAGE }
         }
+        item { SettingRow(stringResource(R.string.device_setting), deviceKindLabel(Device.kind(context))) { open = Open.DEVICE } }
         if (isTv(context)) item {
             SettingRow(stringResource(R.string.set_margin), "${Prefs.screenMarginPct} %") { ScreenFit.open = true }
         }
@@ -230,6 +231,17 @@ fun SettingsPage() {
         ) { PlayerPrefs.seekMs = it.toLong() }
         Open.PIN_NEW -> NewPinDialog(R.string.pin_parental_new, close) { Profiles.parentalPin = it; close() }
         Open.ACCENT -> AccentDialog(close)
+        Open.DEVICE -> ChoiceDialog(
+            stringResource(R.string.device_setting) + " — " + stringResource(R.string.device_detected, deviceKindLabel(Device.detected(context))),
+            Device.Kind.entries.map { Option(it.id, deviceKindLabel(it)) }, Device.kind(context).id, close,
+        ) { id ->
+            val k = Device.Kind.entries.first { it.id == id }
+            if (k != Device.kind(context)) {
+                Device.set(k)
+                // Toute l'interface relit le type au démarrage de l'écran.
+                (context as? android.app.Activity)?.recreate()
+            }
+        }
         Open.ADMIN -> AdminCodeDialog(close) { open = null; Nav.open(Screen.Extensions) }
         Open.FOLDER -> {
             val busy = stringResource(R.string.set_dl_folder_busy)

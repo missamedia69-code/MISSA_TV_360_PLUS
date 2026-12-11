@@ -71,8 +71,9 @@ fun XRoot() {
     var onboarded by remember { mutableStateOf(Prefs.getBoolean("onboarded")) }
     // Section 20 : chargement → langue → coordonnées → accueil en 3 étapes → profil → accueil.
     var booted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var kindAsked by remember { mutableStateOf(Prefs.getBoolean(Device.ASKED)) }
     var fitDone by remember {
-        mutableStateOf(!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || Prefs.getBoolean(ScreenFit.DONE))
+        mutableStateOf(!Device.isTv(activity) || Prefs.getBoolean(ScreenFit.DONE))
     }
     var langChosen by remember { mutableStateOf(Prefs.getBoolean("lang_chosen") || Prefs.getBoolean("onboarded")) }
     var askContact by remember { mutableStateOf(com.missax.core.account.Contact.shouldAsk()) }
@@ -86,6 +87,15 @@ fun XRoot() {
         }
         if (!booted) {
             BootScreen { booted = true }
+            return@XTheme
+        }
+        // Premier lancement : type d'appareil (détecté, modifiable), puis la taille de l'écran sur TV.
+        if (!kindAsked) {
+            DeviceKindScreen(Device.kind(activity), Device.detected(activity)) { kind ->
+                Device.set(kind); Prefs.putBoolean(Device.ASKED, true)
+                fitDone = kind != Device.Kind.TV || Prefs.getBoolean(ScreenFit.DONE)
+                kindAsked = true
+            }
             return@XTheme
         }
         // TV : « Ajuster l'écran » une fois, au premier lancement juste après l'écran de démarrage : tout le reste s'affiche ensuite dans le cadre réglé.
@@ -118,7 +128,7 @@ fun XRoot() {
         val blocked = com.missax.core.account.Licence.verdict.value.blocked
         if (!blocked) Box(Modifier.fillMaxSize().background(XColors.Background)) {
             // Fond de la page (couleurs ou image du titre mis en avant), jusqu'aux bords de l'écran.
-            if (Nav.current == Screen.Main || Nav.current is Screen.Detail) AmbientBackground(activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+            if (Nav.current == Screen.Main || Nav.current is Screen.Detail) AmbientBackground(Device.isTv(activity))
             Box(Modifier.fillMaxSize().then(
             // Marges de sécurité TV : tout sauf le lecteur plein écran reste dans la zone visible.
             if (Nav.current is Screen.Player) Modifier else Modifier.tvSafeArea(),
@@ -164,8 +174,8 @@ fun XRoot() {
 @Composable
 private fun MainScreen() {
     val context = LocalContext.current
-    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
-    val wide = tv || LocalConfiguration.current.screenWidthDp >= 600
+    val tv = remember { Device.isTv(context) }
+    val wide = tv || Device.wide(androidx.compose.ui.platform.LocalContext.current)
     var sheet by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -504,7 +514,7 @@ private fun MailAction() {
 @Composable
 fun Modifier.tvSafeArea(): Modifier {
     val context = LocalContext.current
-    val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val tv = remember { Device.isTv(context) }
     if (!tv) return this
     val conf = LocalConfiguration.current
     val pct = Prefs.screenMarginPct
@@ -512,6 +522,47 @@ fun Modifier.tvSafeArea(): Modifier {
 }
 
 /** Écran « Ajuster l'écran » ouvert (premier lancement sur TV, ou depuis les Paramètres). */
+/** Libellé d'un type d'appareil. */
+@Composable
+fun deviceKindLabel(kind: Device.Kind) = stringResource(when (kind) {
+    Device.Kind.PHONE -> R.string.device_phone
+    Device.Kind.TABLET -> R.string.device_tablet
+    Device.Kind.TV -> R.string.device_tv
+})
+
+/**
+ * Type d'appareil (demande du propriétaire) : l'appareil détecté est proposé, l'utilisateur peut en
+ * choisir un autre. Il décide de la mise en page (TV à la télécommande, tablette, téléphone).
+ */
+@Composable
+fun DeviceKindScreen(current: Device.Kind, detected: Device.Kind, onDone: (Device.Kind) -> Unit) {
+    var pick by remember { mutableStateOf(current) }
+    val first = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler { onDone(pick) }
+    Box(Modifier.fillMaxSize().background(XColors.Background), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 680.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.device_title), color = XColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(stringResource(R.string.device_detected, deviceKindLabel(detected)), color = XColors.Accent, fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+            Text(stringResource(R.string.device_text), color = XColors.TextDim, fontSize = 15.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(top = 22.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Device.Kind.entries.forEach { k ->
+                    val label = deviceKindLabel(k) + if (k == pick) "  ✓" else ""
+                    XButton(label, primary = k == pick, modifier = if (k == current) Modifier.focusRequester(first) else Modifier) { pick = k }
+                }
+            }
+            XButton(stringResource(R.string.fit_ok), modifier = Modifier.padding(top = 22.dp)) { onDone(pick) }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+}
+
 object ScreenFit {
     var open by mutableStateOf(false)
     const val DONE = "screen_fit_done"

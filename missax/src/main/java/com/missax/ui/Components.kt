@@ -509,7 +509,7 @@ fun InputField(
 fun isCompact(): Boolean {
     val context = androidx.compose.ui.platform.LocalContext.current
     val tv = remember { isTv(context) }
-    return !tv && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    return !tv && !Device.wide(androidx.compose.ui.platform.LocalContext.current)
 }
 
 /** Marge latérale des écrans : 16 dp sur téléphone, 24 dp ailleurs. */

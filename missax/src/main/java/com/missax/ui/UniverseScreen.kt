@@ -166,12 +166,12 @@ fun UniverseScreen(u: XUniverse) {
 
     // Bannière-lecteur (demande du propriétaire) : fixe en haut sur téléphone et tablette dans
     // Docs & Live, Enfants, Musique et Podcasts ; seules les rangées défilent dessous.
-    val tv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    val tv = remember { Device.isTv(context) }
     val ps by com.missax.core.player.XPlayer.state.collectAsState()
     val staged = Stage.universe == u || Stage.listensIn(u, ps.audio?.kind)
     // Téléphone : la grande affiche défile comme à l'Accueil ; le lecteur, lui, reste fixe en haut.
     val fixed = !tv && u in STAGED && Stage.roomy(context) &&
-        (staged || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600)
+        (staged || Device.wide(androidx.compose.ui.platform.LocalContext.current))
     androidx.compose.runtime.DisposableEffect(u) {
         onDispose { if (Stage.universe == u && Nav.current !is Screen.Player) Stage.close() }
     }

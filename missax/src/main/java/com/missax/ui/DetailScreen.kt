@@ -155,7 +155,7 @@ private fun DetailContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val wide = Device.wide(androidx.compose.ui.platform.LocalContext.current)
 
     val episodes: List<Episode> = remember(data) {
         when (data) {
@@ -468,7 +468,7 @@ private fun EpisodeItem(ep: Episode, fraction: Float, watched: Boolean, current:
 @Composable
 private fun YouTubeDetail(item: XItem) {
     val context = LocalContext.current
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val wide = Device.wide(androidx.compose.ui.platform.LocalContext.current)
     Box(Modifier.fillMaxSize()) {
         item.poster?.let {
             Backdrop(it, wide)

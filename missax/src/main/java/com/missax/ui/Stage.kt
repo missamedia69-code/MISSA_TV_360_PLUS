@@ -92,7 +92,7 @@ object Stage {
     /** Univers dont la bannière peut lire des vidéos. */
     private val VIDEO = setOf(XUniverse.DOCS, XUniverse.KIDS, XUniverse.MUSIC)
 
-    private fun tv(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    private fun tv(context: Context) = Device.isTv(context)
 
     /** La vidéo demandée doit-elle se lire dans la bannière de l'écran affiché ? */
     fun accepts(context: Context): Boolean =

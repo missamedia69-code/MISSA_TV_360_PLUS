@@ -80,7 +80,7 @@ import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 
-fun isTv(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+fun isTv(context: Context) = Device.isTv(context)
 
 fun shortDate(ms: Long): String = DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT).format(Date(ms))
 
@@ -783,7 +783,7 @@ fun SupportDialog(onClose: () -> Unit) {
         // caché à droite, aucun texte coupé.
         ControlGrid(cats.map<Int, @Composable (Modifier) -> Unit> { c -> { m -> GridTab(stringResource(c), c == cat, m) { cat = c } } },
             columns = 2)
-        val tv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+        val tv = remember { Device.isTv(context) }
         if (tv) {
             // TV : le QR code ouvre le même e-mail sur le téléphone.
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
