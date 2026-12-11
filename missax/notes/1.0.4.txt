@@ -1,0 +1,5 @@
+• Nouveau design : bannière qui suit le titre choisi, page de titre plus claire, Top 10 des mieux notés dans Films et Séries.
+• Chaque univers a son style : Sports en tableau d'affichage avec le score en direct, logos de chaînes bien visibles, Radio avec station à la une, bulles de couleur pour les Enfants.
+• Sur TV, la touche OK pendant une vidéo ouvre une barre simple : avancer, reculer, langues, sous-titres et sources.
+• Au premier lancement, choisissez votre appareil (téléphone, tablette ou TV / box) : l'appareil détecté est proposé, et modifiable dans Paramètres.
+• Jeux plus fluides sur les box, et l'appli ne se ferme plus quand un même titre arrive deux fois.
