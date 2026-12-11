@@ -110,13 +110,16 @@ fun BootScreen(onReady: () -> Unit) {
             onReady()
         } else {
             // Première installation : extensions à télécharger (au plus 2 min, puis on laisse passer).
-            while (!extDone && System.currentTimeMillis() - t0 < 120_000) delay(200)
+            // Box : dès que l'accueil a du contenu, la suite se télécharge derrière (2 min 30 d'attente
+            // mesurées sur une TV de 512 Mo, alors que l'accueil était prêt au bout de 30 s).
+            while (!extDone && !(ready && Prefs.lightDevice) && System.currentTimeMillis() - t0 < 120_000) delay(200)
             canContinue = true
         }
     }
     val (done, total) = progress
     val status = when {
         total > 0 && done < total -> stringResource(R.string.boot_ext, done, total)
+        canContinue -> stringResource(R.string.boot_ready)
         first && !extDone -> if (total > 0) stringResource(R.string.boot_ext, done, total) else stringResource(R.string.boot_ext_start)
         !homeReady && !canContinue -> stringResource(R.string.boot_catalog)
         else -> stringResource(R.string.boot_ready)
@@ -238,7 +241,7 @@ fun ContactForm(onDone: () -> Unit, onLater: (() -> Unit)?) {
     val tv = remember { isTv(context) }
     val scope = rememberCoroutineScope()
     var whatsapp by remember { mutableStateOf(true) }
-    var country by remember { mutableStateOf(Contact.countries.first()) }
+    var country by remember { mutableStateOf(Contact.defaultCountry(context)) }
     var countryOpen by remember { mutableStateOf(false) }
     var number by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }

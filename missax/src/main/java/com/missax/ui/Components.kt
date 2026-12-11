@@ -138,16 +138,20 @@ fun PosterCard(
                 .background(XColors.Surface),
         ) {
             // Affiche introuvable (même via le relais) : le titre à la place d'une case vide.
+            // Même chose pendant le chargement : la carte porte son titre au lieu d'être vide.
             var failed by remember(item.poster) { mutableStateOf(false) }
+            var shown by remember(item.poster) { mutableStateOf(false) }
             if (item.poster != null && !failed) {
                 AsyncImage(
                     model = posterRequest(item.poster, item.posterHeaders),
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
+                    onSuccess = { shown = true },
                     onError = { failed = true },
                     modifier = Modifier.fillMaxSize(),
                 )
-            } else {
+            }
+            if (!shown) {
                 Text(
                     item.name, color = XColors.TextDim, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.Center).padding(8.dp),

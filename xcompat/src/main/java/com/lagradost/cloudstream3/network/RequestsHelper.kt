@@ -34,6 +34,10 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     return OkHttpClient.Builder()
         .followRedirects(true)
         .followSslRedirects(true)
+        // Sans délais, une requête d'extension (liens, recherche) pouvait rester bloquée à vie.
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .apply { if (ignoreSSL) ignoreAllSSLErrors() }
         .cache(Cache(File(context.cacheDir, "http_cache"), 50L * 1024L * 1024L))
         .addCloudFlareDns()

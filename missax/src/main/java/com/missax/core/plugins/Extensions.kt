@@ -50,6 +50,240 @@ object Extensions {
         val generation: Int = 0,
     )
 
+    // ------------------------------------------------------------------ Appareil léger : lecture
+
+    /** Nom de source -> fichier .cs3, pour recharger une extension déchargée à la demande. */
+    private val fileByApi = HashMap<String, String>()
+
+    /** Box : extension d'une source rechargée à la demande (fiche, lecture). */
+    fun loadForApi(apiName: String): MainAPI? {
+        if (!batchMode) return null
+        val path = synchronized(fileByApi) { fileByApi[apiName] } ?: return null
+        val entry = config.firstOrNull { fileFor(it).absolutePath == path } ?: return null
+        kotlinx.coroutines.runBlocking {
+            mutex.withLock {
+                load(File(path), entry)
+                // Box : au plus 3 extensions gardées à la demande (fiche, lecture, épisode suivant).
+                synchronized(onDemand) {
+                    onDemand.remove(path); onDemand.add(path)
+                    while (onDemand.size > 3) unload(onDemand.removeAt(0))
+                }
+            }
+        }
+        return APIHolder.getApiFromNameNull(apiName)
+    }
+
+    // ------------------------------------------------------------------ Appareil léger : par lots
+
+    /** Box 2 Go : jamais toutes les extensions en mémoire ; récolte et recherche par lots. */
+    val batchMode: Boolean get() = com.missax.core.Prefs.lightDevice
+
+    private val onDemand = ArrayList<String>()
+    private val batchLock = kotlinx.coroutines.sync.Mutex()
+    private const val BATCH_BYTES = 4L * 1024 * 1024
+
+    /** Nombre d'extensions installées (fichiers présents et activées). */
+    fun installedCount(): Int = config.count { e -> fileFor(e).let { it.isFile && isEnabled(it.absolutePath) } }
+
+    /**
+     * Charge les extensions [size] par [size], passe leurs sources à [block], puis les décharge
+     * (sauf celles déjà chargées avant : lecture, fiche). Mémoire bornée à un lot.
+     */
+    suspend fun forEachBatch(
+        size: Int = 3, background: Boolean = false, prefer: Set<String> = emptySet(),
+        block: suspend (List<MainAPI>) -> Unit,
+    ): Boolean {
+        if (!background) foreground.incrementAndGet()
+        return try { batches(size, background, prefer, block) } finally { if (!background) foreground.decrementAndGet() }
+    }
+
+    /** Recherches en cours : la récolte (en arrière-plan) leur laisse la place. */
+    private val foreground = java.util.concurrent.atomic.AtomicInteger()
+
+    private suspend fun batches(size: Int, background: Boolean, prefer: Set<String>, block: suspend (List<MainAPI>) -> Unit): Boolean {
+        // Sources préférées (ex. celles qui ont déjà répondu à une recherche) en premier.
+        val first = synchronized(fileByApi) { prefer.mapNotNull { fileByApi[it] }.toSet() }
+        var files = config.map { it to fileFor(it) }.filter { (_, f) -> f.isFile && isEnabled(f.absolutePath) }
+            .sortedBy { (_, f) -> if (f.absolutePath in first) 0 else 1 }
+        // Récolte arrêtée la dernière fois (mémoire, lecture) : elle reprend à cette extension.
+        if (background) com.missax.core.Prefs.getString(RESUME_FROM)?.let { name ->
+            val i = files.indexOfFirst { it.second.name == name }
+            if (i > 0) files = files.drop(i) + files.take(i)
+        }
+        // Récolte et recherche se relaient lot par lot : jamais deux lots en mémoire à la fois.
+        // Lots bornés en nombre et en taille : 6 grosses extensions (jeux GBA, 4 à 8 Mo) font tuer l'appli.
+        val chunks = ArrayList<List<Pair<ExtensionEntry, File>>>()
+        var cur = ArrayList<Pair<ExtensionEntry, File>>(); var bytes = 0L
+        for (pf in files) {
+            val len = pf.second.length()
+            if (cur.isNotEmpty() && (cur.size >= size || bytes + len > BATCH_BYTES)) { chunks += cur; cur = ArrayList(); bytes = 0 }
+            cur += pf; bytes += len
+        }
+        if (cur.isNotEmpty()) chunks += cur
+        for (chunk in chunks) {
+            if (background) {
+                while (foreground.get() > 0) delay(500)
+                com.missax.core.Prefs.putString(RESUME_FROM, chunk.first().second.name)
+                if (!enoughMemory()) {
+                    Log.i(TAG, "Récolte arrêtée avant ${chunk.first().second.name} : mémoire basse")
+                    return false
+                }
+            }
+            batchLock.withLock {
+            checkGhosts()
+            val fresh = ArrayList<String>()
+            try {
+                mutex.withLock {
+                    for ((entry, file) in chunk) {
+                        val path = file.absolutePath
+                        if (!loaded.containsKey(path) && load(file, entry)) fresh += path
+                    }
+                }
+                val paths = chunk.map { it.second.absolutePath }.toSet()
+                val apis = APIHolder.allProviders.withLock { APIHolder.allProviders.filter { it.sourcePlugin in paths } }
+                rememberApis(apis)
+                block(apis)
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    mutex.withLock {
+                        fresh.forEach { path ->
+                            if (File(path).name in sticky || synchronized(onDemand) { path in onDemand }) return@forEach
+                            loaded[path]?.javaClass?.classLoader?.let { synchronized(ghosts) { ghosts[path] = java.lang.ref.WeakReference(it) to 0 } }
+                            unload(path)
+                        }
+                    }
+                    releaseCaches()
+                }
+            }
+        }
+        }
+        if (background) com.missax.core.Prefs.putString(RESUME_FROM, null)
+        System.gc()
+        return true
+    }
+
+    /** Faux si l'extension de cette source a été retirée de la configuration en ligne (ou désactivée). */
+    fun hasSource(apiName: String): Boolean {
+        val path = synchronized(fileByApi) { fileByApi[apiName] } ?: return false
+        return config.any { fileFor(it).absolutePath == path } && isEnabled(path) && File(path).isFile
+    }
+
+    private const val RESUME_FROM = "harvest_resume_from"
+    private const val MIN_FREE_MB = 60L
+
+    /**
+     * Assez de mémoire pour le lot suivant ? Mesuré le 11/12 sur une TV de 437 Mo : la récolte
+     * complète la faisait descendre à 20 Mo libres, toute la TV ramait. Les extensions gardées
+     * chargées sont d'abord rendues, et on laisse 10 s au système.
+     */
+    private suspend fun enoughMemory(): Boolean {
+        val am = appContext.getSystemService(android.app.ActivityManager::class.java) ?: return true
+        fun low() = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+            .let { it.lowMemory || it.availMem < MIN_FREE_MB * 1024 * 1024 }
+        if (!low()) return true
+        mutex.withLock { loaded.keys.toList().filter { synchronized(onDemand) { it !in onDemand } }.forEach { unload(it) } }
+        releaseCaches()
+        System.gc(); System.runFinalization()
+        repeat(5) { delay(2_000); if (!low()) return true }
+        return false
+    }
+
+    /**
+     * Extensions qui fuient (récepteurs, threads, clients HTTP enregistrés dans le système) : une
+     * fois déchargées, leur code reste en mémoire. Les recharger à chaque lot ferait fuir une
+     * copie de plus à chaque fois (box tuée au bout de quelques minutes). Elles sont repérées
+     * (chargeur de classes encore vivant 3 lots après le déchargement) puis gardées chargées.
+     */
+    private val sticky: MutableSet<String> = java.util.Collections.synchronizedSet(
+        com.missax.core.Prefs.getString(STICKY)?.split('\n')?.filter { it.isNotBlank() }?.toHashSet() ?: HashSet())
+    private const val MAX_STICKY = 15
+    /** Nouveau nom : l'ancienne liste accusait des extensions retenues en fait par l'appli. */
+    private const val STICKY = "ext_sticky_2"
+    private val ghosts = HashMap<String, Pair<java.lang.ref.WeakReference<ClassLoader>, Int>>()
+
+    private fun checkGhosts() {
+        if (synchronized(ghosts) { ghosts.isEmpty() }) return
+        System.gc(); System.runFinalization()
+        val leaked = ArrayList<String>()
+        synchronized(ghosts) {
+            val it = ghosts.entries.iterator()
+            while (it.hasNext()) {
+                val e = it.next()
+                val (ref, n) = e.value
+                when {
+                    ref.get() == null -> it.remove()
+                    n >= 3 -> { leaked += e.key; it.remove() }
+                    else -> e.setValue(ref to n + 1)
+                }
+            }
+        }
+        if (leaked.isNotEmpty()) {
+            // Plafond : au-delà, garder tout chargé coûterait plus que les fuites (mémoire au repos).
+            leaked.forEach { if (sticky.size < MAX_STICKY) sticky += File(it).name }
+            com.missax.core.Prefs.putString(STICKY, synchronized(sticky) { sticky.joinToString("\n") })
+            Log.i(TAG, "Extensions qui fuient, gardées chargées : ${leaked.joinToString { File(it).name }}")
+        }
+    }
+
+    /**
+     * Caches globaux qui retiennent les classes des extensions déchargées (vidage du tas : 130 types
+     * Jackson, 19 modules kotlin-reflect) : sans ça, une extension déchargée n'est jamais libérée.
+     */
+    @Suppress("DEPRECATION_ERROR", "DEPRECATION") // DataStore.mapper : seul moyen de vider son cache
+    private fun releaseCaches() {
+        releaseMapper(com.lagradost.cloudstream3.mapper)
+        releaseMapper(com.lagradost.cloudstream3.utils.DataStore.mapper) // celui de parseJson / getKey
+        for ((cls, fn) in listOf("kotlin.reflect.jvm.internal.CachesKt" to "clearCaches", // kotlin-reflect 2.x
+            "kotlin.reflect.jvm.internal.ModuleByClassLoaderKt" to "clearModuleByClassLoaderCache")) {
+            runCatching { Class.forName(cls).getMethod(fn).invoke(null) }
+                .onFailure { Log.w(TAG, "$fn : $it") }
+        }
+    }
+
+    private fun releaseMapper(m: com.fasterxml.jackson.databind.ObjectMapper) {
+        runCatching { m.typeFactory.clearCache() }
+        runCatching { m.serializerProviderInstance.let { (it as com.fasterxml.jackson.databind.ser.DefaultSerializerProvider).flushCachedSerializers() } }
+        runCatching { (m.serializerProvider as com.fasterxml.jackson.databind.ser.DefaultSerializerProvider).flushCachedSerializers() }
+        runCatching {
+            val f = com.fasterxml.jackson.databind.ObjectMapper::class.java.getDeclaredField("_rootDeserializers")
+            f.isAccessible = true; (f.get(m) as MutableMap<*, *>).clear()
+        }
+        runCatching {
+            val ctx = com.fasterxml.jackson.databind.ObjectMapper::class.java.getDeclaredField("_deserializationContext")
+                .apply { isAccessible = true }.get(m)
+            val cache = com.fasterxml.jackson.databind.DeserializationContext::class.java.getDeclaredField("_cache")
+                .apply { isAccessible = true }.get(ctx) as com.fasterxml.jackson.databind.deser.DeserializerCache
+            cache.flushCachedDeserializers()
+        }
+        // Module Kotlin de Jackson : son cache de réflexion retenait chaque classe lue par une extension
+        // (vidage du tas du 11/12 : 79 extensions « déchargées » encore en mémoire, surtout par lui).
+        runCatching {
+            for (ai in m.deserializationConfig.annotationIntrospector.allIntrospectors()) {
+                val cache = ai.javaClass.declaredFields.firstOrNull { it.type.simpleName == "ReflectionCache" }
+                    ?.apply { isAccessible = true }?.get(ai) ?: continue
+                cache.javaClass.declaredFields.filter { it.type == com.fasterxml.jackson.databind.util.LRUMap::class.java }
+                    .forEach { it.isAccessible = true; (it.get(cache) as? com.fasterxml.jackson.databind.util.LRUMap<*, *>)?.clear() }
+            }
+        }.onFailure { Log.w(TAG, "Cache Kotlin de Jackson : $it") }
+    }
+
+    /** Nom de source -> fichier, gardé d'un lancement à l'autre (fiche ouverte depuis le cache). */
+    private fun rememberApis(apis: List<MainAPI>) {
+        var changed = false
+        synchronized(fileByApi) {
+            apis.forEach { p -> p.sourcePlugin?.let { if (fileByApi.put(p.name, it) != it) changed = true } }
+            if (changed) com.missax.core.Prefs.putString("ext_api_index", org.json.JSONObject(fileByApi as Map<*, *>).toString())
+        }
+    }
+
+    private fun restoreApiIndex() {
+        val raw = com.missax.core.Prefs.getString("ext_api_index") ?: return
+        runCatching {
+            val o = org.json.JSONObject(raw)
+            synchronized(fileByApi) { o.keys().forEach { fileByApi[it] = o.getString(it) } }
+        }
+    }
+
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -373,7 +607,11 @@ object Extensions {
         job = XApp.scope.launch {
             lastConfig = Content.cached(appContext, ExtensionConfig.PATH)?.let { ExtensionConfig.parse(it) }.orEmpty()
             val t0 = System.currentTimeMillis()
-            mutex.withLock { loadLocal(config) }
+            restoreApiIndex()
+            // Box 2 Go : rien n'est chargé d'avance (voir forEachBatch).
+            // Toute première ouverture : rien n'est encore téléchargé, la progression suit sync().
+            if (batchMode) { if (installedCount() > 0) _progress.value = config.size to config.size }
+            else mutex.withLock { loadLocal(config) }
             Log.i(TAG, "Extensions locales : ${loaded.size} en ${System.currentTimeMillis() - t0} ms")
             publish(loading = true)
             while (true) {
@@ -389,6 +627,7 @@ object Extensions {
         // Extensions prioritaires d'abord : récoltées et cherchées en premier.
         val providers = APIHolder.allProviders.withLock { APIHolder.allProviders.toList() }
             .sortedByDescending { it.sourcePlugin in prio }
+        synchronized(fileByApi) { providers.forEach { p -> p.sourcePlugin?.let { fileByApi[p.name] = it } } }
         _state.value = State(providers, loading, message, _state.value.generation + 1)
     }
 
@@ -436,8 +675,11 @@ object Extensions {
             config.groupBy { it.repositoryUrl }.map { (repoUrl, entries) ->
                 async {
                     val available = Repositories.plugins(repoUrl)
+                    // Compté une fois l'extension traitée : « 141/141 » s'affichait dès la première seconde.
+                    var started = false
                     for (entry in entries) {
-                        step()
+                        if (started) step()
+                        started = true
                         val plugin = available.firstOrNull { it.internalName.equals(entry.internalName, true) }
                             ?: available.firstOrNull { it.name.equals(entry.internalName, true) }
                         if (plugin == null) {
@@ -450,7 +692,7 @@ object Extensions {
                         if (key in off) continue
                         val upToDate = file.isFile && (versions[key] == plugin.version || !autoUpdate)
                         if (upToDate) {
-                            if (!mutex.withLock { loaded.containsKey(key) }) {
+                            if (!batchMode && !mutex.withLock { loaded.containsKey(key) }) {
                                 mutex.withLock { load(file, entry) }
                                 changed = true
                             }
@@ -460,11 +702,14 @@ object Extensions {
                             synchronized(versions) { versions[key] = plugin.version }
                             mutex.withLock {
                                 unload(key)
-                                load(file, entry)
+                                if (!batchMode) load(file, entry)
                             }
                             changed = true
                         }
                     }
+                    if (started) step()
+                    // Noté dépôt par dépôt : appli fermée avant la fin, seul le reste est à télécharger.
+                    synchronized(versions) { writeVersions(versions) }
                 }
             }.awaitAll()
         }
@@ -547,6 +792,7 @@ object Extensions {
     }
 
     private fun unload(path: String) {
+        synchronized(onDemand) { onDemand.remove(path) }
         val plugin = loaded.remove(path) ?: return
         runCatching { plugin.beforeUnload() }
         APIHolder.allProviders.withLock {
@@ -555,5 +801,11 @@ object Extensions {
                 APIHolder.removePluginMapping(it)
             }
         }
+        // Ses extracteurs et ses écouteurs d'activité restaient inscrits dans l'appli : l'extension
+        // n'était jamais libérée, et ses extracteurs s'ajoutaient en double à chaque rechargement.
+        val loader = plugin.javaClass.classLoader ?: return
+        val extractors = com.lagradost.cloudstream3.utils.extractorApis
+        extractors.withLock { extractors.filter { it.javaClass.classLoader === loader }.forEach { extractors.remove(it) } }
+        (appContext as? XApp)?.releaseCallbacks(loader)
     }
 }

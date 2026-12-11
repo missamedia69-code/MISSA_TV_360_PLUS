@@ -91,7 +91,7 @@ enum class MissaCategory(
     MUSIC_TRENDING("music_trending", 8, R.string.missa_cat_music_trending, R.string.missa_chip_music_trending),
     MUSIC_CLIPS_LIVE("music_clips", 10, R.string.missa_cat_music_clips, R.string.missa_chip_music_clips),
     MUSIC_STREAMS("music_streams", 11, R.string.missa_cat_music_streams, R.string.missa_chip_music_streams),
-    MUSIC_AFRICA("music_africa", 14, R.string.missa_cat_music_africa, R.string.missa_chip_music_africa),
+    MUSIC_AFRICA("music_africa", 35, R.string.missa_cat_music_africa, R.string.missa_chip_music_africa),
     MUSIC_URBAN("music_urban", 20, R.string.missa_cat_music_urban, R.string.missa_chip_music_urban),
     MUSIC_DJ_MIXES("music_dj_mixes", 26, R.string.missa_cat_music_dj_mixes, R.string.missa_chip_music_dj_mixes),
     MUSIC_POP_WORLD("music_pop", 32, R.string.missa_cat_music_pop, R.string.missa_chip_music_pop),
@@ -99,13 +99,13 @@ enum class MissaCategory(
     MUSIC_ALL("music_all", 900, R.string.missa_cat_music_all, R.string.missa_chip_music_all),
 
     // Podcasts
-    PODCASTS_AFRICA("podcasts_africa", 12, R.string.missa_cat_podcasts_africa, R.string.missa_chip_podcasts_africa),
+    PODCASTS_AFRICA("podcasts_africa", 60, R.string.missa_cat_podcasts_africa, R.string.missa_chip_podcasts_africa),
     PODCASTS_SOCIETY("podcasts_society", 15, R.string.missa_cat_podcasts_society, R.string.missa_chip_podcasts_society),
     PODCASTS_CULTURE("podcasts_culture", 25, R.string.missa_cat_podcasts_culture, R.string.missa_chip_podcasts_culture),
     PODCASTS_ALL("podcasts_all", 900, R.string.missa_cat_podcasts_all, R.string.missa_chip_podcasts_all),
 
     // Radio
-    RADIO_AFRICA("radio_africa", 12, R.string.missa_cat_radio_africa, R.string.missa_chip_radio_africa),
+    RADIO_AFRICA("radio_africa", 60, R.string.missa_cat_radio_africa, R.string.missa_chip_radio_africa),
     RADIO_FRANCOPHONE("radio_francophone", 16, R.string.missa_cat_radio_francophone, R.string.missa_chip_radio_francophone),
     RADIO_NEWS("radio_news", 22, R.string.missa_cat_radio_news, R.string.missa_chip_radio_news),
     RADIO_AFRO_URBAN("radio_afro_urban", 28, R.string.missa_cat_radio_afro_urban, R.string.missa_chip_radio_afro_urban),
@@ -281,6 +281,9 @@ internal object MediaUniverseClassifier {
         RegexOption.IGNORE_CASE
     )
     private val nonAlphaNumRegex = Regex("""[^a-z0-9]+""")
+    // Construites une seule fois : les refaire à chaque titre prenait la moitié du tri sur une TV.
+    private val diacriticsRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
+    private val spacesRegex = Regex("\\s+")
 
     fun hasExplicitSeriesTitleSignal(title: String): Boolean {
         if (explicitSeriesTitleRegex.containsMatchIn(title)) return true
@@ -447,13 +450,13 @@ internal object MediaUniverseClassifier {
 
     fun normalizeTitleKey(title: String, universeGroup: String = ""): String {
         val decomposed = Normalizer.normalize(title, Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(diacriticsRegex, "")
             .lowercase(Locale.ROOT)
         val cleaned = decomposed
             .replace(noiseTagsRegex, " ")
             .replace(nonAlphaNumRegex, " ")
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .replace(spacesRegex, " ")
         val core = cleaned.ifBlank { decomposed.trim() }
         return if (universeGroup.isBlank()) core else "$universeGroup::$core"
     }
@@ -826,7 +829,7 @@ internal object MediaUniverseClassifier {
     // construction des lignes, enrichissement). On garde donc les résultats déjà calculés.
     // L'heuristique elle-même ne change pas : c'est uniquement un cache devant.
 
-    private const val CLASSIFIER_CACHE_MAX_ENTRIES = 20_000
+    private const val CLASSIFIER_CACHE_MAX_ENTRIES = 2_000 // fiches et recherches ; le catalogue a SavedSort
 
     /** LRU : les entrées les moins récemment utilisées sortent les premières. */
     private val classifierCache = object : LinkedHashMap<String, Set<String>>(256, 0.75f, true) {
@@ -835,28 +838,6 @@ internal object MediaUniverseClassifier {
     }
 
     private const val CLASSIFIER_KEY_SEPARATOR = '\u0000'
-
-    /** MISSA X TV : sauvegarde du cache (démarrage sans reclasser toute la récolte). */
-    fun exportCache(out: java.io.Writer) = synchronized(classifierCache) {
-        for ((k, v) in classifierCache) {
-            if (k.contains('\n') || k.contains('\u0001')) continue
-            out.write(k)
-            out.write("\u0001")
-            out.write(v.joinToString(","))
-            out.write("\n")
-        }
-    }
-
-    fun importCache(lines: Sequence<String>) = synchronized(classifierCache) {
-        for (line in lines) {
-            val i = line.indexOf('\u0001')
-            if (i <= 0) continue
-            val v = line.substring(i + 1)
-            classifierCache[line.substring(0, i)] = if (v.isEmpty()) emptySet() else v.split(',').toSet()
-        }
-    }
-
-    fun cacheSize() = synchronized(classifierCache) { classifierCache.size }
 
     private fun classifierKey(
         type: TvType?,
@@ -1255,7 +1236,7 @@ internal object MediaUniverseClassifier {
             }
 
             "podcasts" -> {
-                // PODCASTS-02 : l'Afrique a sa rangée, et elle passe avant les autres.
+                // Application généraliste (demande du propriétaire) : l'Afrique a sa rangée, après les autres.
                 if (containsAny(text, *africaRegionNeedles)) {
                     categories.add(MissaCategory.PODCASTS_AFRICA)
                 }

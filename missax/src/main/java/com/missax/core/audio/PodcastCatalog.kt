@@ -18,7 +18,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Rangées de l'univers Podcasts (5.10) : Afrique & Cameroun, Société, Culture — requêtes de
+ * Rangées de l'univers Podcasts (5.10) : À la une, Société, Culture (émissions en français) — requêtes de
  * l'annuaire iTunes reprises de MissaPodcastProviders. Cache sur disque, mise à jour par jour.
  */
 object PodcastCatalog {
@@ -28,15 +28,14 @@ object PodcastCatalog {
     private data class Query(val term: String, val country: String = "FR")
 
     private val groups: List<Pair<YouTubeCatalog.Category, List<Query>>> = listOf(
-        cat("pod_africa", 10, R.string.podcasts_africa, R.string.podcasts_africa_chip) to listOf(
-            Query("podcast cameroun"), Query("podcast afrique"), Query("africa podcast", "US"), Query("podcast senegal"),
-            Query("podcast cote d ivoire"), Query("nigeria podcast", "US"), Query("kenya podcast", "US"), Query("afrique podcast"),
+        cat("pod_top", 10, R.string.podcasts_top, R.string.podcasts_top_chip) to listOf(
+            Query("podcast francais"), Query("radio france"), Query("france inter"), Query("rtl"), Query("europe 1"), Query("rmc"),
         ),
         cat("pod_society", 20, R.string.podcasts_society, R.string.podcasts_society_chip) to listOf(
-            Query("podcast actualite"), Query("news", "US"), Query("business", "US"), Query("podcast francais"),
+            Query("podcast actualite"), Query("podcast societe"), Query("podcast economie"), Query("podcast faits divers"), Query("podcast interview"),
         ),
         cat("pod_culture", 30, R.string.podcasts_culture, R.string.podcasts_culture_chip) to listOf(
-            Query("podcast culture"), Query("history", "US"), Query("technology", "US"), Query("sport", "FR"),
+            Query("podcast culture"), Query("podcast histoire"), Query("podcast science"), Query("podcast cinema"), Query("podcast sport"), Query("podcast humour"),
         ),
     )
 
@@ -51,7 +50,8 @@ object PodcastCatalog {
     fun start(context: Context) {
         if (started) return
         started = true
-        val file = File(context.filesDir, "podcasts.json")
+        val file = File(context.filesDir, "podcasts_fr.json")
+        File(context.filesDir, "podcasts.json").delete() // ancienne sélection
         XApp.scope.launch {
             read(file)?.let { publish(it) }
             if (!file.isFile || System.currentTimeMillis() - file.lastModified() > REFRESH_MS) refresh(file)

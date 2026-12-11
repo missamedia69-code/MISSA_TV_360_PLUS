@@ -143,6 +143,17 @@ object XPlayer {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // Direct : appareil ou réseau trop lent, les segments demandés ont quitté la liste
+                // du serveur. La chaîne marche toujours : on rejoint le direct au lieu de l'abandonner.
+                // (Au plus 5 fois par minute : au-delà, c'est la source qui est en cause.)
+                val t = android.os.SystemClock.elapsedRealtime()
+                liveReturns.removeAll { t - it > 60_000 }
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && liveReturns.size < 5) {
+                    liveReturns += t
+                    Log.i(TAG, "Retour au direct (${_state.value.current?.label})")
+                    exo?.run { seekToDefaultPosition(); prepare() }
+                    return
+                }
                 val src = _state.value.current
                 Log.w(TAG, "Source ${_state.value.index + 1} en échec (${src?.label}, " +
                     "${src?.url?.let { runCatching { Uri.parse(it).host }.getOrNull() }}) : " +
@@ -177,6 +188,8 @@ object XPlayer {
     /** Lit [sources] dans l'ordre (meilleure qualité d'abord) en basculant en cas d'échec. */
     fun play(context: Context, title: String, sources: List<XSource>, subs: List<XSubtitle> = emptyList()) {
         saveProgress() // titre précédent (chaîne -> film, film -> chaîne)
+        // Box : pas de récolte du catalogue pendant la lecture (sinon tuée par le système).
+        com.missax.core.catalog.Catalog.pauseForPlayback(true)
         val meta = pendingMeta
         val audio = pendingAudio
         pendingMeta = null
@@ -189,6 +202,7 @@ object XPlayer {
             _state.value = _state.value.copy(failed = true)
             return
         }
+        com.missax.core.account.Contact.noteWatched()
         prepare(context, 0)
     }
 
@@ -206,6 +220,9 @@ object XPlayer {
             }
         }
     }
+
+    /** Heures des derniers retours au direct (voir onPlayerError). */
+    private val liveReturns = ArrayList<Long>()
 
     /** Hôtes qui ont refusé la lecture (403 / 429) pour le contenu en cours. */
     private val refusedHosts = HashSet<String>()
@@ -296,10 +313,13 @@ object XPlayer {
         player.playWhenReady = true
     }
 
+    /** Hauteur d'image maximale : le réglage de l'utilisateur, sinon 720p sur appareil léger. */
+    fun heightLimit(): Int = com.missax.ui.PlayerPrefs.maxHeight.takeIf { it > 0 }
+        ?: if (com.missax.core.Prefs.lightDevice) 720 else Int.MAX_VALUE
+
     /** Réglages du lecteur : qualité maximale, langues audio et sous-titres préférées. */
     private fun applyPreferences(player: ExoPlayer) {
-        val max = com.missax.ui.PlayerPrefs.maxHeight.takeIf { it > 0 }
-            ?: if (com.missax.core.Prefs.lightDevice) 720 else Int.MAX_VALUE
+        val max = heightLimit()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setMaxVideoSize(Int.MAX_VALUE, max)
             .setPreferredAudioLanguage(com.missax.ui.PlayerPrefs.audioLang.ifBlank { null })
@@ -366,6 +386,7 @@ object XPlayer {
             clearMediaItems()
         }
         _state.value = State()
+        com.missax.core.catalog.Catalog.pauseForPlayback(false)
     }
 
     fun isPlaying() = exo?.isPlaying == true

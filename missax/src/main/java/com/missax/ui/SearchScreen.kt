@@ -156,7 +156,11 @@ fun SearchScreen() {
                 }
             }
             items(results.bySource, key = { it.first }) { (source, items) ->
-                val title = if (source == Search.LOCAL) stringResource(R.string.search_already_in, universeName ?: "") else source
+                val title = when {
+                    source != Search.LOCAL -> source
+                    universeName == null -> stringResource(R.string.search_already_home)
+                    else -> stringResource(R.string.search_already_in, universeName)
+                }
                 ItemRow(title, items) { item ->
                     if (item.apiName == Radio.API_NAME) Audio.play(context, items, items.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.RADIO)
                     else Play.open(context, item, items)

@@ -32,6 +32,9 @@ object CommonActivity {
 
     private var currentToast: Toast? = null
 
+    /** MISSA X TV : l'appli fait taire les messages que les extensions affichent d'elles-mêmes. */
+    var allowsToast: () -> Boolean = { true }
+
     fun showToast(@StringRes message: Int, duration: Int? = null) {
         val act = activity ?: return
         act.runOnUiThread {
@@ -76,6 +79,10 @@ object CommonActivity {
     fun showToast(act: Activity?, message: String?, duration: Int? = null) {
         if (act == null || message == null) {
             Log.w(TAG, "invalid showToast act = $act message = $message")
+            return
+        }
+        if (!allowsToast()) {
+            Log.i(TAG, "message d'extension non affiché : $message")
             return
         }
         try {

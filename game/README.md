@@ -35,6 +35,11 @@ bibliothèque native est chargée depuis le paquet téléchargé.
 
 Les textes de licence sont dans `licences/` et le code source exact dans `sources/`.
 
+**Exception : `armeabi-v7a`** (`neogeo-armeabi-v7a-2.zip`). Geolith y est recompilé pour les
+téléviseurs et box 32 bits : 13 ms par image au lieu de 29 sur une TV Cortex-A53 (il en faut moins
+de 17), image et son identiques au bit près. Correctif, profil et commande de compilation :
+`sources/geolith-armeabi-v7a-2/`.
+
 ## Ce que vous devez fournir
 
 ### 1. Le BIOS (obligatoire)

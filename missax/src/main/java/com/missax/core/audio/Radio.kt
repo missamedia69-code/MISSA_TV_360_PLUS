@@ -85,29 +85,30 @@ object Radio {
 
     private const val Q = "hidebroken=true&order=clickcount&reverse=true"
 
-    suspend fun top() = stations("/json/stations/topclick/120?hidebroken=true")
+    suspend fun top() = stations("/json/stations/search?language=french&$Q&limit=120")
     suspend fun byCountry(code: String) = stations("/json/stations/bycountrycodeexact/$code?$Q&limit=300")
     suspend fun byTag(tag: String) = stations("/json/stations/bytagexact/${enc(tag)}?$Q&limit=300")
     suspend fun search(name: String) = stations("/json/stations/search?name=${enc(name)}&$Q&limit=150")
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    /** Pays par continent, Afrique d'abord (Cameroun en tête). */
+    /** Pays par continent, pays francophones d'abord. */
     val countries: List<Pair<String, List<String>>> = listOf(
-        "africa" to listOf("CM", "CI", "SN", "CD", "CG", "GA", "BJ", "TG", "BF", "ML", "NE", "GN", "TD", "CF",
-            "MG", "RW", "BI", "DJ", "KM", "MA", "DZ", "TN", "NG", "GH", "KE", "ZA", "ET", "EG", "TZ", "UG", "AO", "MZ", "ZW"),
         "europe" to listOf("FR", "BE", "CH", "LU", "MC", "GB", "DE", "ES", "IT", "PT", "NL"),
-        "america" to listOf("HT", "CA", "US", "BR", "MQ", "GP", "GF", "MX", "CO", "JM"),
+        "america" to listOf("CA", "HT", "US", "BR", "MQ", "GP", "GF", "MX", "CO", "JM"),
+        "africa" to listOf("MA", "DZ", "TN", "CI", "SN", "CM", "CD", "CG", "GA", "BJ", "TG", "BF", "ML", "NE", "GN", "TD", "CF",
+            "MG", "RW", "BI", "DJ", "KM", "NG", "GH", "KE", "ZA", "ET", "EG", "TZ", "UG", "AO", "MZ", "ZW"),
         "asia" to listOf("LB", "AE", "SA", "TR", "IN", "JP", "CN"),
         "oceania" to listOf("RE", "NC", "PF", "AU"),
     )
 
     /** Thèmes du cahier des charges (5.11) -> étiquette Radio Browser. */
     val themes: List<Pair<String, String>> = listOf(
-        "Actualités" to "news", "Débats" to "talk", "Musiques africaines" to "african", "Afrobeats" to "afrobeats",
+        "Actualités" to "news", "Débats" to "talk", "Chanson française" to "chanson",
         "Gospel" to "gospel", "Chrétien" to "christian", "Islam" to "islamic", "Zouk & Kompa" to "zouk",
         "Reggae" to "reggae", "Hip-hop" to "hip-hop", "R&B" to "rnb", "Jazz" to "jazz", "Pop" to "pop",
-        "Rock" to "rock", "Électro" to "electronic", "Chanson française" to "chanson", "Classique" to "classical",
+        "Rock" to "rock", "Électro" to "electronic", "Classique" to "classical",
         "Rétro" to "oldies", "Détente" to "chillout", "Sport" to "sports", "Enfants" to "kids",
+        "Afrobeats" to "afrobeats", "Musiques africaines" to "african",
     )
 }

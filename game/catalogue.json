@@ -26,11 +26,11 @@
         "sha256": "46139038182341fcf839881dc5a95b9b1feb0456561ee842dfcecf91cd54b446"
       },
       "armeabi-v7a": {
-        "path": "game/neogeo/moteur/neogeo-armeabi-v7a.zip",
-        "fileName": "neogeo-armeabi-v7a.zip",
-        "url": "https://missatv.pages.dev/jeux/neogeo/moteur/neogeo-armeabi-v7a.zip",
-        "bytes": 639270,
-        "sha256": "66dad07e7ecad1b5df7cb11c2f08753ede688e934b14a9426ad7c6fd6f7a01a9"
+        "path": "game/neogeo/moteur/neogeo-armeabi-v7a-2.zip",
+        "fileName": "neogeo-armeabi-v7a-2.zip",
+        "url": "https://missatv.pages.dev/jeux/neogeo/moteur/neogeo-armeabi-v7a-2.zip",
+        "bytes": 742703,
+        "sha256": "880816d1d0f0f277ba2871e77d56a92de4526a55a8aeea53cb17a51d3d2c6267"
       },
       "x86_64": {
         "path": "game/neogeo/moteur/neogeo-x86_64.zip",

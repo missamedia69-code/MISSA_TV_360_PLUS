@@ -37,8 +37,12 @@ data class XItem(
 
         /** Texte de recherche : minuscules, sans année ni ponctuation. */
         fun normalize(s: String) = s.lowercase()
-            .replace(Regex("""\(\d{4}\)|\[.*?]"""), "")
-            .replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
+            .replace(YEAR_TAGS, "")
+            .replace(PUNCTUATION, " ").trim()
+
+        // Compilées une fois : la recherche locale normalise des dizaines de milliers de titres.
+        private val YEAR_TAGS = Regex("""\(\d{4}\)|\[.*?]""")
+        private val PUNCTUATION = Regex("""[^\p{L}\p{N}]+""")
 
         fun from(r: SearchResponse) = XItem(
             r.name, r.url, r.apiName, r.posterUrl, r.type,

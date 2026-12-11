@@ -4,6 +4,7 @@ import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
@@ -41,6 +42,12 @@ class ResilientDns(private val secure: Dns) : Dns {
         if (now >= secureDownUntil) {
             try {
                 val result = secure.lookup(hostname)
+                // Le DNS sécurisé pose deux questions (IPv4 et IPv6). Si seule l'IPv6 a répondu, le site
+                // devenait injoignable sur les réseaux sans IPv6 : on complète avec le DNS normal.
+                if (result.isNotEmpty() && result.none { it is Inet4Address }) {
+                    val v4 = runCatching { Dns.SYSTEM.lookup(hostname).filterIsInstance<Inet4Address>() }.getOrDefault(emptyList())
+                    return v4 + result
+                }
                 if (result.isNotEmpty()) return result
             } catch (e: UnknownHostException) {
                 // Nom inconnu pour le DNS sécurisé, ou serveur injoignable : on demande au DNS

@@ -43,6 +43,10 @@ object Prefs {
     var lightDevice = false
         private set
 
+    /** 1 Go ou moins (TV de 512 Mo) : encore moins de choses à la fois. */
+    var tinyDevice = false
+        private set
+
     /** Réglage « Appareil léger » : auto, on, off (appliqué au prochain démarrage). */
     var lightMode: String
         get() = sp.getString("light_device", "auto") ?: "auto"
@@ -56,7 +60,8 @@ object Prefs {
         else when (sp.getString("screen_margin", null)) { "none" -> 0; "small" -> 2; "large" -> 8; else -> 5 }
         val am = context.getSystemService(ActivityManager::class.java)
         val mem = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
-        val auto = am?.isLowRamDevice == true || (mem.totalMem in 1..1_300L * 1024 * 1024)
+        val auto = am?.isLowRamDevice == true || (mem.totalMem in 1..2_300L * 1024 * 1024) // box 1 et 2 Go (tuées par le lowmemorykiller)
+        tinyDevice = mem.totalMem in 1..1_100L * 1024 * 1024
         lightDevice = sp.getString("light_device", "auto").let { if (it == "auto") auto else it == "on" }
     }
 

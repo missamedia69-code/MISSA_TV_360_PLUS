@@ -512,7 +512,7 @@ private fun InstalledTab(guard: (() -> Unit) -> Unit) {
             stringResource(R.string.ext_test) to { testing = e },
             (if (e.priority) "☆ " else "★ ") + stringResource(R.string.ext_priority) to { Extensions.setPriority(e.file, !e.priority); tick++ },
             e.openSettings?.let { open ->
-                stringResource(R.string.ext_settings) to { runCatching { open(com.lagradost.cloudstream3.CommonActivity.activity ?: context) }; Unit }
+                stringResource(R.string.ext_settings) to { com.missax.core.plugins.PluginPopups.pauseForSettings(); runCatching { open(com.lagradost.cloudstream3.CommonActivity.activity ?: context) }; Unit }
             },
             stringResource(R.string.ext_update) to { scope.launch { Extensions.update(e.file); tick++ }; Unit },
             stringResource(R.string.ext_uninstall) to { guard { scope.launch { Extensions.uninstall(e.file) } } },

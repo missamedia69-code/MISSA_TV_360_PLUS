@@ -66,7 +66,7 @@ private enum class RadioTab(val label: Int) {
 fun RadioScreen() {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(RadioTab.FEATURED) }
-    var country by rememberSaveable { mutableStateOf("CM") }
+    var country by rememberSaveable { mutableStateOf("FR") }
     var theme by rememberSaveable { mutableStateOf("news") }
     var query by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf("") }

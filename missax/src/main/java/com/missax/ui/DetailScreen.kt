@@ -93,10 +93,12 @@ fun DetailScreen(item: XItem, sources: List<XItem>) {
     var current by remember(ordered) { mutableStateOf(ordered.first()) }
     var state by remember(current) { mutableStateOf<DetailState>(DetailState.Loading) }
     var choosing by remember { mutableStateOf(false) }
+    var attempt by remember(current) { mutableStateOf(0) }
 
-    LaunchedEffect(current) {
-        val api = Details.api(current)
-        val data = Details.load(current)
+    LaunchedEffect(current, attempt) {
+        state = DetailState.Loading
+        val api = Details.resolve(current)
+        val data = com.missax.core.plugins.PluginPopups.userAction { Details.load(current) }
         state = if (api != null && data != null) DetailState.Ready(api, data) else DetailState.Failed
     }
 
@@ -106,7 +108,7 @@ fun DetailScreen(item: XItem, sources: List<XItem>) {
                 CircularProgressIndicator(color = XColors.Accent)
             }
             DetailState.Failed -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                EmptyState(stringResource(R.string.load_failed), null)
+                EmptyState(stringResource(R.string.load_failed), stringResource(R.string.action_retry)) { attempt++ }
                 if (ordered.size > 1) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     XButton(stringResource(R.string.choose_source, item.name)) { choosing = true }
                 }

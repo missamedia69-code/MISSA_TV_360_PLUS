@@ -62,6 +62,7 @@ class NeoGeoActivity : AppCompatActivity() {
         private const val LAUNCH_TIMEOUT_MS = 45_000L
         private const val PREFS = "missa_neogeo"
         private const val KEY_IMAGE = "image_mode"
+        private const val RATE_FRAMES = 30
         private const val IMAGE_AUTO = "auto"
         private const val IMAGE_SMOOTH = "smooth"
         private const val IMAGE_SHARP = "sharp"
@@ -177,7 +178,7 @@ class NeoGeoActivity : AppCompatActivity() {
         // 4.9.5 : un téléviseur met plusieurs secondes à changer de mode, écran noir pendant ce
         // temps). Le blocage sur « Lancement… » venait, lui, de l'accolade corrigée plus bas.
         root.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        fun startGame() {
+        fun startGame(screenHz: Float?) {
             if (isFinishing || isDestroyed) return
             (status.parent as? ViewGroup)?.removeView(status)
             val smooth = isSmoothMode()
@@ -202,6 +203,7 @@ class NeoGeoActivity : AppCompatActivity() {
                 skipDuplicateFrames = smooth
                 preferLowLatencyAudio = !smooth
                 rumbleEventsEnabled = false
+                screenRefreshRate = screenHz
             }
             val view = GLRetroView(this, data)
             retroView = view
@@ -252,7 +254,32 @@ class NeoGeoActivity : AppCompatActivity() {
         // 4.9.3 et 4.9.4 : une accolade mal placée mettait cet appel À L'INTÉRIEUR de
         // startGame(), qui n'était donc jamais exécutée : écran « Lancement… » figé, moteur
         // jamais chargé. L'appel est maintenant bien dans onCreate.
-        startGame()
+        measureScreenRate { startGame(it) }
+    }
+
+    /**
+     * Vraie fréquence de l'écran, mesurée sur une demi-seconde. Des téléviseurs annoncent 60 Hz et
+     * affichent en 50 Hz : le moteur, calé sur l'écran, jouait alors 15 % trop lentement. null =
+     * mesure conforme à l'annonce (ou douteuse) : on garde la valeur du système.
+     */
+    private fun measureScreenRate(done: (Float?) -> Unit) {
+        val stamps = ArrayList<Long>(RATE_FRAMES + 1)
+        android.view.Choreographer.getInstance().postFrameCallback(object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(t: Long) {
+                stamps += t
+                if (stamps.size <= RATE_FRAMES) {
+                    android.view.Choreographer.getInstance().postFrameCallback(this)
+                    return
+                }
+                // Médiane : une image manquée pendant le lancement ne fausse pas la mesure.
+                val gap = stamps.zipWithNext { a, b -> b - a }.sorted()[RATE_FRAMES / 2]
+                val hz = 1e9f / gap
+                @Suppress("DEPRECATION")
+                val announced = windowManager.defaultDisplay.refreshRate
+                android.util.Log.i("MissaXGame", "Écran : $announced Hz annoncés, $hz Hz mesurés")
+                done(hz.takeIf { it in 45f..55f && announced - it > 5f })
+            }
+        })
     }
 
     private fun fail(message: String) {
@@ -374,11 +401,16 @@ class NeoGeoActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Récolte du catalogue en pause pendant la partie : elle prend processeur et mémoire (jeu saccadé).
+        com.missax.core.catalog.Catalog.pauseForPlayback(true)
+        com.missax.core.universe.Universes.hold(true)
         (getSystemService(INPUT_SERVICE) as? InputManager)?.registerInputDeviceListener(inputListener, null)
     }
 
     override fun onStop() {
         (getSystemService(INPUT_SERVICE) as? InputManager)?.unregisterInputDeviceListener(inputListener)
+        com.missax.core.catalog.Catalog.pauseForPlayback(false)
+        com.missax.core.universe.Universes.hold(false)
         super.onStop()
     }
 
@@ -529,6 +561,10 @@ class NeoGeoActivity : AppCompatActivity() {
     /** Téléviseur, box TV ou appareil sans écran tactile. */
     private fun isTvDevice(): Boolean =
         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            // Box S96 & co : déclarent un écran tactile, mais sont en mode télévision.
+            packageManager.hasSystemFeature("android.hardware.type.television") ||
+            (getSystemService(UI_MODE_SERVICE) as? android.app.UiModeManager)?.currentModeType ==
+            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
             !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
 
     private fun showControls() {

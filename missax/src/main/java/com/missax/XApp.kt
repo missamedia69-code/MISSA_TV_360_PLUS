@@ -55,6 +55,40 @@ class XApp : CloudStreamApp(), SingletonImageLoader.Factory {
         Log.i(TAG, "MISSA X TV ${BuildConfig.VERSION_NAME} démarrée")
     }
 
+    /** Une extension ne peut pas quitter l'appli d'elle-même (page de dons, Telegram…). */
+    override fun startActivity(intent: android.content.Intent?, options: android.os.Bundle?) {
+        if (!com.missax.core.plugins.PluginPopups.blocksStart(intent)) super.startActivity(intent, options)
+    }
+
+    override fun startActivity(intent: android.content.Intent?) {
+        if (!com.missax.core.plugins.PluginPopups.blocksStart(intent)) super.startActivity(intent)
+    }
+
+    /** Écouteurs d'activité posés par les extensions : retirés avec elles (voir Extensions.unload). */
+    private val callbacks = java.util.concurrent.CopyOnWriteArrayList<ActivityLifecycleCallbacks>()
+
+    override fun registerActivityLifecycleCallbacks(callback: ActivityLifecycleCallbacks?) {
+        super.registerActivityLifecycleCallbacks(callback)
+        if (callback != null && callback.javaClass.classLoader !== XApp::class.java.classLoader) callbacks += callback
+    }
+
+    override fun unregisterActivityLifecycleCallbacks(callback: ActivityLifecycleCallbacks?) {
+        super.unregisterActivityLifecycleCallbacks(callback)
+        callbacks.remove(callback)
+    }
+
+    fun releaseCallbacks(loader: ClassLoader) =
+        callbacks.filter { it.javaClass.classLoader === loader }.forEach { unregisterActivityLifecycleCallbacks(it) }
+
+    /** Mémoire basse : le cache d'images (24 à 48 Mo) est vidé avant que le système ne tue l'appli. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            Log.i(TAG, "onTrimMemory($level) : cache d'images vidé")
+            runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
+        }
+    }
+
     /**
      * Images : même client HTTP que les extensions (DNS Cloudflare) avec un User-Agent de
      * navigateur (Wikimedia refuse celui d'OkHttp : 1 200 logos de chaînes), plus le SVG.

@@ -116,9 +116,18 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 object SportsLinks {
     private val stopWords = setOf("fc", "cf", "sc", "ac", "afc", "club", "de", "la", "le", "real", "city", "united", "sporting", "the", "vs")
 
+    // Construites une seule fois : refaites à chaque titre, elles occupaient un cœur entier
+    // pendant plus de 10 minutes sur une TV après un passage dans Sports (jeux ralentis).
+    private val marks = Regex("\\p{M}+")
+    private val others = Regex("[^a-z0-9]+")
+
     fun normalize(text: String): String =
-        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-            .replace(Regex("[^a-z0-9]+"), " ").trim()
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(marks, "").replace(others, " ").trim()
+
+    /** Titre prêt à comparer : « mots normalisés » entourés d'espaces, calculé une fois pour tous les matchs. */
+    class Indexed(val item: XItem, val text: String)
+
+    fun index(items: List<XItem>): List<Indexed> = items.map { Indexed(it, " " + normalize(it.name) + " ") }
 
     private fun tokens(name: String?): List<String> =
         normalize(name.orEmpty()).split(' ').filter { it.length >= 3 && it !in stopWords }
@@ -141,7 +150,9 @@ object SportsLinks {
      * citées (une seule donnait de faux liens, « New York » trouvait n'importe quoi). Autre
      * épreuve : au moins deux mots du titre. Les diffusions en direct passent d'abord.
      */
-    fun items(m: Sports.Match, items: List<XItem>): List<XItem> {
+    fun items(m: Sports.Match, items: List<XItem>): List<XItem> = linked(m, index(items))
+
+    fun linked(m: Sports.Match, items: List<Indexed>): List<XItem> {
         val live = m.state == Sports.State.LIVE
         val match: (String) -> Boolean = if (m.isTeamMatch) {
             val h = keys(m.home); val a = keys(m.away)
@@ -152,8 +163,9 @@ object SportsLinks {
             if (t.size < 2) return emptyList();
             { text: String -> t.count { text.contains(" $it ") } >= 2 }
         }
-        return items.mapNotNull {
-            val text = " " + normalize(it.name) + " "
+        return items.mapNotNull { x ->
+            val it = x.item
+            val text = x.text
             if (!match(text)) return@mapNotNull null
             var bonus = 0
             if (it.live || text.contains(" live ")) bonus += if (live) 2 else 1

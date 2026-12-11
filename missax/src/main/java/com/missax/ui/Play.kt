@@ -83,14 +83,16 @@ object Play {
     /** Lit [ep] de [item] (fiche) en reprenant à sa position enregistrée. */
     fun episode(context: Context, item: XItem, ep: Ep, episodes: List<Ep>, fromStart: Boolean = false) {
         val app = context.applicationContext
-        val api = Details.api(item) ?: return
         val where = universe
+        com.missax.core.player.XPlayer.loading(ep.title)
         Nav.open(Screen.Player())
         XApp.scope.launch {
             val start = if (fromStart) 0L
             else Library.position(item.apiName, ep.data)?.takeIf { !it.watched }?.positionMs ?: 0L
             val meta = PlayMeta(item, where, ep.data, ep.title, ep.season, ep.episode, start, episodes)
-            withContext(Dispatchers.Main) { Links.play(app, api, meta) }
+            val api = Details.resolve(item)
+            // Lecteur refermé pendant la recherche de l'extension : on ne lance plus rien.
+            withContext(Dispatchers.Main) { if (Nav.current is Screen.Player) Links.play(app, api, meta) }
         }
     }
 
@@ -103,12 +105,14 @@ object Play {
         Nav.open(Screen.Player())
         XApp.scope.launch {
             val episodes = if (item.isYouTube) emptyList()
-            else Details.load(item, 20_000)?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            else com.missax.core.plugins.PluginPopups.userAction { Details.load(item, 20_000) }?.let { PlayMeta.episodesOf(it) }.orEmpty()
             val meta = PlayMeta(
                 item, entry.universe, entry.dataUrl, entry.title, entry.season, entry.episode,
                 if (entry.finished) 0L else entry.positionMs, episodes, entry.audio,
             )
-            withContext(Dispatchers.Main) { Links.play(app, Details.api(item), meta) }
+            val api = if (item.isYouTube) null else Details.resolve(item)
+            // Lecteur refermé pendant la recherche de l'extension : on ne lance plus rien.
+            withContext(Dispatchers.Main) { if (Nav.current is Screen.Player) Links.play(app, api, meta) }
         }
     }
 
@@ -122,10 +126,11 @@ object Play {
                 withContext(Dispatchers.Main) { resume(context, entry) }
                 return@launch
             }
-            val episodes = Details.load(item, 20_000)?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            val episodes = com.missax.core.plugins.PluginPopups.userAction { Details.load(item, 20_000) }?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            val api = Details.resolve(item)
             withContext(Dispatchers.Main) {
                 val first = episodes.firstOrNull()
-                if (first == null || Details.api(item) == null) Nav.openTile(tile)
+                if (first == null || api == null) Nav.openTile(tile)
                 else episode(context, item, first, episodes)
             }
         }
@@ -139,16 +144,16 @@ object Play {
     fun direct(context: Context, item: XItem) {
         if (audio(context, item, listOf(item))) return
         if (item.isYouTube) return youtube(context, item)
-        val api = Details.api(item) ?: return Nav.open(Screen.Detail(item))
         val app = context.applicationContext
         val where = universe
         com.missax.core.player.XPlayer.loading(item.name)
         Nav.open(Screen.Player())
         XApp.scope.launch {
-            val episodes = Details.load(item, 20_000)?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            val episodes = com.missax.core.plugins.PluginPopups.userAction { Details.load(item, 20_000) }?.let { PlayMeta.episodesOf(it) }.orEmpty()
+            val api = Details.resolve(item)
             withContext(Dispatchers.Main) {
                 val first = episodes.firstOrNull()
-                if (first == null) {
+                if (first == null || api == null) {
                     if (Nav.current is Screen.Player) { com.missax.core.player.XPlayer.stop(); Nav.back() }
                     Nav.open(Screen.Detail(item))
                 } else if (Nav.current is Screen.Player) {

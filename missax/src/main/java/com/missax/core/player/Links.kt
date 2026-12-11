@@ -77,11 +77,14 @@ object Links {
         cancel()
         lastApi = api
         XPlayer.loading(title, meta)
-        job = XApp.scope.launch { search(context, api, data, title) }
+        job = XApp.scope.launch {
+            com.missax.core.plugins.PluginPopups.userAction { search(context, api, data, title) }
+        }
     }
 
     /** Extension du titre en cours (épisode suivant, « Recharger les liens »). */
-    private var lastApi: MainAPI? = null
+    var lastApi: MainAPI? = null
+        private set
 
     fun play(context: android.content.Context, api: MainAPI?, meta: PlayMeta) {
         if (meta.show.isYouTube) {
@@ -111,7 +114,24 @@ object Links {
     /** Relance la recherche des liens du titre en cours, à la même position. */
     fun reload(context: android.content.Context) {
         val m = XPlayer.state.value.meta ?: return
-        play(context, lastApi ?: com.missax.core.catalog.Details.api(m.show), m.copy(startMs = XPlayer.position()))
+        val meta = m.copy(startMs = XPlayer.position())
+        lastApi?.let { return play(context, it, meta) }
+        XApp.scope.launch {
+            val api = com.missax.core.catalog.Details.resolve(m.show)
+            withContext(Dispatchers.Main) { play(context, api, meta) }
+        }
+    }
+
+    /**
+     * Ordre d'essai des liens : le meilleur d'abord. Avec une limite de qualité (réglage, ou 720p
+     * sur box), les liens qui la respectent passent devant : un fichier 2160p n'a qu'une seule
+     * image, le lecteur ne peut pas la réduire, et il faisait tuer l'appli sur une box de 2 Go.
+     * Les liens trop grands restent en secours, du plus petit au plus grand.
+     */
+    private fun ordered(list: List<XSource>): List<XSource> {
+        val max = XPlayer.heightLimit()
+        val (ok, tooBig) = list.partition { it.quality <= max }
+        return ok.sortedByDescending { it.quality } + tooBig.sortedBy { it.quality }
     }
 
     private suspend fun search(
@@ -141,7 +161,7 @@ object Links {
             }
         }
 
-        fun snapshot() = synchronized(found) { found.sortedByDescending { it.quality }.distinctBy { it.url } }
+        fun snapshot() = synchronized(found) { ordered(found.distinctBy { it.url }) }
         fun subsSnapshot() = synchronized(subs) { subs.distinctBy { it.url } }
 
         // Début de la lecture : 3 s après le premier lien, ou à la fin de la recherche.

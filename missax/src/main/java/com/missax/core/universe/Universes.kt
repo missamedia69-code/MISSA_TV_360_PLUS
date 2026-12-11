@@ -15,6 +15,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -92,11 +93,23 @@ object Universes {
     val state: StateFlow<Map<String, UniverseContent>> = _state.asStateFlow()
 
     /** Univers alimentés par YouTube : seules les extensions réglées explicitement s'y ajoutent. */
+    /** Dernières rangées du catalogue déjà classées : différentes du catalogue = tri en cours. */
+    private val _sorted = MutableStateFlow<List<XRow>?>(null)
+    val sorted: StateFlow<List<XRow>?> = _sorted.asStateFlow()
+
+    /** Partie de jeu en cours : le moteur a besoin du processeur, le tri attend. */
+    private val held = MutableStateFlow(false)
+
+    /** Attend que le catalogue gardé soit relu et classé (tout de suite s'il est vide). */
+    suspend fun awaitSorted() {
+        combine(sorted, Catalog.state) { rows, c -> c.loaded && rows === c.rows }.first { it }
+    }
+    fun hold(on: Boolean) { held.value = on }
+
     private val EXPLICIT_ONLY = setOf("documentaries", "kids", "music")
     private const val ROW_MAX = 40
 
-    private var cacheFile: java.io.File? = null
-    private var savedSize = 0
+    private var savedSort: SavedSort? = null
 
     @OptIn(FlowPreview::class)
     private class Inputs(
@@ -106,13 +119,16 @@ object Universes {
         val providers: List<MainAPI>,
     )
 
+    private var started = false
+
     fun start(context: android.content.Context) {
-        val file = java.io.File(context.filesDir, "classement.txt").also { cacheFile = it }
+        // Activité recréée (choix de la langue, rotation) : sans ça, tout était classé en double.
+        if (started) return
+        started = true
+        java.io.File(context.filesDir, "classement.txt").delete() // ancien format
+        val saved = SavedSort(java.io.File(context.filesDir, "tri.txt")).also { savedSort = it }
         XApp.scope.launch {
-            runCatching {
-                if (file.isFile) file.bufferedReader().useLines { MediaUniverseClassifier.importCache(it) }
-                savedSize = MediaUniverseClassifier.cacheSize()
-            }
+            saved.load()
             combine(Catalog.state, YouTubeCatalog.rows, com.missax.core.audio.PodcastCatalog.rows, Extensions.state) { c, yt, pod, e ->
                 Inputs(c.rows, yt, pod, e.providers)
             }
@@ -123,16 +139,31 @@ object Universes {
                 // par seconde, toujours avec la dernière version (jamais d'attente sans fin).
                 .conflate()
                 .collect { i ->
+                    held.first { !it }
                     val t0 = System.currentTimeMillis()
                     val built = withContext(Dispatchers.Default) { build(i.rows, i.yt + i.pod, i.providers) }
                     _state.value = built
+                    _sorted.value = i.rows
                     android.util.Log.i("MissaXUniverses", "${System.currentTimeMillis() - t0} ms : " +
                         built.entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value.tiles.size}/${it.value.rows.size}" })
-                    saveCache()
-                    delay(1_000)
+                    // Catalogue entièrement classé : le tri relu du disque ne sert plus.
+                    if (Catalog.state.value.loaded) saved.release()
+                    saved.save(placedRows, harvesting = Catalog.state.value.refreshing)
+                    // Box : le tri ne prend jamais plus d'un tiers du temps pendant une récolte.
+                    val took = System.currentTimeMillis() - t0
+                    delay(if (com.missax.core.Prefs.lightDevice) (took * 2).coerceIn(1_000, 45_000) else 1_000)
                 }
         }
     }
+
+    /** Place d'un titre : son univers, sa clé de dédoublonnage et ses catégories. */
+    internal class Placed(val universe: String, val item: XItem, val key: String, val categories: List<String>)
+
+    /**
+     * Places déjà calculées, rangée par rangée (même objet, mêmes univers réglés) : pendant une
+     * récolte, seules les nouvelles rangées sont classées. Mesuré sur une TV : 60 s par passage sinon.
+     */
+    private var placedRows = java.util.IdentityHashMap<XRow, Pair<Set<String>, List<Placed>>>()
 
     private suspend fun build(
         raw: List<XRow>,
@@ -143,11 +174,25 @@ object Universes {
         // univers -> clé de dédoublonnage -> (tuile en construction)
         val buckets = HashMap<String, LinkedHashMap<String, MutableTile>>()
 
+        val known = placedRows
+        val kept = java.util.IdentityHashMap<XRow, Pair<Set<String>, List<Placed>>>()
         for (row in raw) {
             yield()
+            held.first { !it }
             val api = apis[row.source]
             val configured = api?.let { Extensions.universesOf(it) } ?: row.universes
             val forced: Set<String>? = configured.takeIf { it.isNotEmpty() }
+            known[row]?.takeIf { it.first == configured }?.let { done ->
+                kept[row] = done
+                done.second.forEach { add(buckets, it) }
+                continue
+            }
+            savedSort?.find(row, configured)?.let { done ->
+                kept[row] = configured to done
+                done.forEach { add(buckets, it) }
+                continue
+            }
+            val placed = ArrayList<Placed>(row.items.size * 2)
             for (item in row.items) {
                 val auto = MediaUniverseClassifier.classifyAllUniverses(
                     type = item.type,
@@ -162,7 +207,7 @@ object Universes {
                         universeId = u, title = item.name, sectionName = row.title,
                         effectiveType = item.type, url = item.url,
                     ).map { it.id }.ifEmpty { listOf(catalogCategory(u)) }
-                    add(buckets, u, item, cats)
+                    placed += place(u, item, cats)
                 }
                 // Accueil (demande du propriétaire) : chaque rangée ne montre que ce qui vient
                 // vraiment de son univers. Une seule rangée par titre, d'après son type et ses
@@ -174,10 +219,13 @@ object Universes {
                             universeId = "home", title = item.name, sectionName = row.title,
                             effectiveType = item.type, url = item.url,
                         ).contains(MissaCategory.HOME_TRENDING)) listOf(MissaCategory.HOME_TRENDING.id) else emptyList()
-                    add(buckets, "home", item, extra + cat)
+                    placed += place("home", item, extra + cat)
                 }
             }
+            placed.forEach { add(buckets, it) }
+            kept[row] = configured to placed
         }
+        placedRows = kept
         // YouTube (Docs & Live, Enfants).
         for ((u, rows) in yt) for (r in rows) for (item in r.items) {
             add(buckets, u, item, listOf(r.category.id))
@@ -199,20 +247,6 @@ object Universes {
         return out
     }
 
-    /** Classement gardé pour le prochain démarrage (après une récolte terminée). */
-    private fun saveCache() {
-        val file = cacheFile ?: return
-        if (Catalog.state.value.refreshing) return
-        val size = MediaUniverseClassifier.cacheSize()
-        if (size - savedSize < 200) return
-        runCatching {
-            val tmp = java.io.File(file.parentFile, file.name + ".part")
-            tmp.bufferedWriter().use { MediaUniverseClassifier.exportCache(it) }
-            if (!tmp.renameTo(file)) { tmp.copyTo(file, true); tmp.delete() }
-            savedSize = size
-        }
-    }
-
     /** L'extension [api] a-t-elle sa place dans l'univers [universe] ? (aussi pour la recherche) */
     fun allowed(api: MainAPI, universe: String): Boolean {
         val configured = Extensions.universesOf(api)
@@ -226,17 +260,23 @@ object Universes {
         fun toTile() = Tile(primary, sources.distinctBy { it.apiName }, categories.toList())
     }
 
-    private fun add(buckets: HashMap<String, LinkedHashMap<String, MutableTile>>, u: String, item: XItem, cats: List<String>) {
-        val map = buckets.getOrPut(u) { LinkedHashMap() }
-        val key = MediaUniverseClassifier.normalizeTitleKey(item.name, u) + "|" + groupOf(item.type)
-        val tile = map.getOrPut(key) { MutableTile(item) }
+    private fun place(u: String, item: XItem, cats: List<String>) =
+        Placed(u, item, MediaUniverseClassifier.normalizeTitleKey(item.name, u) + "|" + groupOf(item.type), cats)
+
+    private fun add(buckets: HashMap<String, LinkedHashMap<String, MutableTile>>, u: String, item: XItem, cats: List<String>) =
+        add(buckets, place(u, item, cats))
+
+    private fun add(buckets: HashMap<String, LinkedHashMap<String, MutableTile>>, p: Placed) {
+        val item = p.item
+        val map = buckets.getOrPut(p.universe) { LinkedHashMap() }
+        val tile = map.getOrPut(p.key) { MutableTile(item) }
         tile.sources += item
-        tile.categories += cats
+        tile.categories += p.categories
         // L'affiche la plus complète devient la principale.
         if (tile.primary.poster == null && item.poster != null) tile.primary = item
     }
 
-    private fun groupOf(type: TvType?) = when (type) {
+    internal fun groupOf(type: TvType?) = when (type) {
         TvType.TvSeries, TvType.Anime, TvType.Cartoon, TvType.AsianDrama, TvType.OVA -> "s"
         TvType.Live -> "l"
         else -> "m"

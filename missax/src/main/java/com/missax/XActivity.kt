@@ -29,7 +29,21 @@ import com.missax.core.player.XPlayer
 class XActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Une activité recréée (langue, rotation) restaure les fenêtres ouvertes par les extensions
+        // (ex. DonationDialogFragment de CNCVerse). Leur classe est dans l'extension, pas dans
+        // l'appli : sans ce garde-fou, plantage. On les remplace par un fragment vide.
+        supportFragmentManager.fragmentFactory = object : androidx.fragment.app.FragmentFactory() {
+            override fun instantiate(classLoader: ClassLoader, className: String): androidx.fragment.app.Fragment =
+                try {
+                    super.instantiate(classLoader, className)
+                } catch (e: androidx.fragment.app.Fragment.InstantiationException) {
+                    android.util.Log.w("XActivity", "Fragment d'extension non restauré : $className")
+                    androidx.fragment.app.Fragment()
+                }
+        }
         super.onCreate(savedInstanceState)
+        com.missax.core.plugins.PluginPopups.install()
+        CommonActivity.allowsToast = com.missax.core.plugins.PluginPopups::allowsToast
         com.missax.core.brand.Brand.ensureLauncher(applicationContext)
         CommonActivity.setActivityInstance(this)
         // Fond toujours sombre : icônes claires dans les barres système, quel que soit le thème du téléphone.
@@ -48,8 +62,12 @@ class XActivity : AppCompatActivity() {
             window.decorView.postDelayed({
                 if (isDestroyed) return@postDelayed
                 Extensions.start(this) // une fois l'activité prête : certaines extensions la demandent
-                LiveTv.start(this)
-                com.missax.core.live.Epg.start(this)
+                // Box : les 11 600 chaînes et le guide ne sont lus qu'en ouvrant TV Direct, Sports ou
+                // la recherche (voir XRoot) : ils occupaient la mémoire même sans servir.
+                if (!com.missax.core.Prefs.lightDevice) {
+                    LiveTv.start(this)
+                    com.missax.core.live.Epg.start(this)
+                }
                 com.missax.core.downloads.Downloads.resumeOnLaunch(this)
                 // Box 1 Go : YouTube et podcasts 20 s plus tard, pour ne pas tout lire en même
                 // temps que les extensions et les 11 000 chaînes.
@@ -62,9 +80,29 @@ class XActivity : AppCompatActivity() {
         }
     }
 
+    /** Un Dialog vient de prendre le focus : popups promotionnels des extensions retirés. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) com.missax.core.plugins.PluginPopups.check(this)
+    }
+
     override fun onResume() {
         super.onResume()
         CommonActivity.setActivityInstance(this)
+        com.missax.core.plugins.PluginPopups.watch(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        com.missax.core.plugins.PluginPopups.unwatch(this)
+    }
+
+    // Une extension ne peut pas quitter l'appli d'elle-même (page de dons, Telegram…).
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: android.content.Intent, requestCode: Int, options: Bundle?) {
+        if (com.missax.core.plugins.PluginPopups.blocksStart(intent)) return
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     override fun onStop() {

@@ -44,7 +44,7 @@ object YouTube {
         if (ready) return
         synchronized(this) {
             if (ready) return
-            NewPipe.init(OkDownloader, Localization("fr", "FR"), ContentCountry("CM"))
+            NewPipe.init(OkDownloader, Localization("fr", "FR"), ContentCountry("FR"))
             ready = true
         }
     }

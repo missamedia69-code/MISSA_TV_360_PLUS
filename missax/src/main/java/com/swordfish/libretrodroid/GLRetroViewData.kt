@@ -34,6 +34,8 @@ class GLRetroViewData(context: Context) {
     var preferLowLatencyAudio: Boolean = true
     var skipDuplicateFrames: Boolean = false
     var enableMicrophone: Boolean = false
+    /** MISSA : fréquence mesurée de l'écran, quand celle annoncée par le système est fausse. */
+    var screenRefreshRate: Float? = null
     var immersiveMode: ImmersiveMode? = null
 }
 

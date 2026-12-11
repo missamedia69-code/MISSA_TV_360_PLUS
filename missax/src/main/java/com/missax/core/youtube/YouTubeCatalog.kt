@@ -46,75 +46,85 @@ object YouTubeCatalog {
     val categories: List<Category> = listOf(
         // Docs & Live
         Category("docs_live_news", "documentaries", 5, R.string.missa_docs_row_live_news, R.string.missa_docs_chip_live_news,
-            listOf("france 24 en direct", "info en direct 24h/24", "africanews en direct", "tv5monde info direct",
-                "live news 24/7", "euronews en direct", "journal en direct afrique", "dw news live"), live = true),
+            listOf("france 24 en direct", "info en direct 24h/24", "tv5monde info direct", "euronews en direct français",
+                "bfm tv en direct", "franceinfo en direct"), live = true),
         Category("docs_live_docs", "documentaries", 8, R.string.missa_docs_row_live_docs, R.string.missa_docs_chip_live_docs,
-            listOf("documentaire en direct 24h/24", "documentary live 24/7", "nature live 24/7", "wildlife live camera africa",
-                "space live nasa", "histoire documentaire direct", "documentaires en continu", "safari live"), live = true),
-        Category("docs_africa", "documentaries", 10, R.string.missa_docs_row_africa, R.string.missa_docs_chip_africa,
-            listOf("documentaire afrique", "histoire de l'afrique documentaire", "documentaire cameroun",
-                "african history documentary", "royaumes africains documentaire", "africa documentary full")),
+            listOf("documentaire en direct 24h/24", "documentaires en continu", "histoire documentaire direct", "animaux en direct",
+                "espace en direct nasa", "nature en direct"), live = true),
         Category("docs_history", "documentaries", 20, R.string.missa_docs_row_history, R.string.missa_docs_chip_history,
-            listOf("documentaire histoire complet", "documentaire seconde guerre mondiale", "history documentary full",
-                "ancient civilizations documentary", "documentaire égypte antique", "documentaire histoire de france")),
+            listOf("documentaire histoire complet", "documentaire seconde guerre mondiale", "documentaire égypte antique", "documentaire histoire de france",
+                "documentaire moyen âge", "documentaire rome antique")),
         Category("docs_nature", "documentaries", 30, R.string.missa_docs_row_nature, R.string.missa_docs_chip_nature,
-            listOf("documentaire animaux sauvages", "documentaire nature complet", "wildlife documentary full",
-                "documentaire océan", "nature documentary 4k", "documentaire savane afrique")),
+            listOf("documentaire animaux sauvages", "documentaire nature complet", "documentaire océan", "documentaire animalier français",
+                "documentaire volcans", "documentaire savane")),
         Category("docs_science", "documentaries", 40, R.string.missa_docs_row_science, R.string.missa_docs_chip_science,
-            listOf("documentaire science univers", "documentaire espace", "space documentary full",
-                "science documentary", "documentaire technologie", "documentaire santé corps humain")),
+            listOf("documentaire science univers", "documentaire espace", "documentaire technologie", "documentaire santé corps humain",
+                "documentaire astronomie français", "documentaire physique")),
         Category("docs_society", "documentaries", 50, R.string.missa_docs_row_society, R.string.missa_docs_chip_society,
-            listOf("documentaire enquête", "reportage complet société", "investigative documentary",
-                "grand reportage documentaire", "documentaire économie", "documentaire sport")),
+            listOf("documentaire enquête", "reportage complet société", "grand reportage documentaire", "documentaire économie",
+                "documentaire sport", "reportage immersion")),
         Category("docs_travel", "documentaries", 60, R.string.missa_docs_row_travel, R.string.missa_docs_chip_travel,
-            listOf("documentaire voyage découverte", "documentaire pays du monde", "travel documentary full",
-                "documentaire culture traditions", "documentaire villes du monde", "documentaire peuples")),
+            listOf("documentaire voyage découverte", "documentaire pays du monde", "documentaire culture traditions", "documentaire villes du monde",
+                "documentaire peuples", "échappées belles")),
         // Enfants
         Category("kids_movies", "kids", 10, R.string.missa_cat_kids_movies, R.string.missa_chip_kids_movies,
-            listOf("film animation complet français enfants", "film jeunesse complet", "films pour enfants complets",
-                "film familial animation complet", "full animated movie for kids", "family movie full movie"),
+            listOf("film animation complet français enfants", "film jeunesse complet", "films pour enfants complets", "film familial animation complet",
+                "dessin animé film complet en français"),
             minSeconds = 900, maxSeconds = 10_800),
         Category("kids_cartoons", "kids", 20, R.string.missa_cat_kids_cartoons, R.string.missa_chip_kids_cartoons,
-            listOf("dessins animés pour enfants", "dessin animé français complet", "séries animées jeunesse",
-                "histoires animées pour enfants", "cartoons for kids", "kids cartoon full episodes"),
+            listOf("dessins animés pour enfants", "dessin animé français complet", "séries animées jeunesse", "histoires animées pour enfants",
+                "dessin animé en français épisode complet"),
             minSeconds = 60, maxSeconds = 7_200),
         Category("kids_songs", "kids", 30, R.string.missa_cat_kids_songs, R.string.missa_chip_kids_songs,
-            listOf("comptines pour enfants", "chansons pour enfants", "comptines maternelle français",
-                "chansons éducatives enfants", "nursery rhymes", "kids songs"),
+            listOf("comptines pour enfants", "chansons pour enfants", "comptines maternelle français", "chansons éducatives enfants",
+                "berceuse bébé"),
             minSeconds = 25, maxSeconds = 1_800),
         Category("kids_learn", "kids", 40, R.string.missa_cat_kids_learn, R.string.missa_chip_kids_learn,
-            listOf("apprendre les couleurs enfants", "apprendre les chiffres enfants", "éveil éducatif enfants",
-                "apprendre les animaux enfants", "learn colors for kids", "educational videos for kids"),
+            listOf("apprendre les couleurs enfants", "apprendre les chiffres enfants", "éveil éducatif enfants", "apprendre les animaux enfants",
+                "apprendre l'alphabet enfants"),
             minSeconds = 45, maxSeconds = 3_600),
         Category("kids_magic", "kids", 50, R.string.missa_cat_kids_magic, R.string.missa_chip_kids_magic,
-            listOf("contes pour enfants", "histoires du soir enfants", "contes et légendes animés",
-                "aventures magiques enfants", "bedtime stories for kids", "fairy tales for children"),
+            listOf("contes pour enfants", "histoires du soir enfants", "contes et légendes animés", "aventures magiques enfants",
+                "conte de fées en français"),
             minSeconds = 60, maxSeconds = 5_400),
+        // Courts : les extensions n'annoncent jamais la durée d'un titre (connue seulement en ouvrant
+        // sa fiche), leurs courts-métrages ne pouvaient donc pas être reconnus : l'univers restait vide.
+        Category("yt_shorts_films", "shorts", 5, R.string.missa_cat_shorts_all, R.string.missa_chip_shorts_all,
+            listOf("court métrage français complet", "court métrage primé", "court métrage drame", "court métrage suspense",
+                "court métrage comédie", "court métrage romance"), minSeconds = 180, maxSeconds = 2_400),
+        Category("yt_shorts_anim", "shorts", 20, R.string.missa_cat_shorts_anim, R.string.missa_chip_shorts_anim,
+            listOf("court métrage animation", "court métrage animé français", "film d'animation étudiant", "CGI animated short film"), minSeconds = 60, maxSeconds = 2_400),
+        Category("yt_shorts_docs", "shorts", 30, R.string.missa_cat_shorts_doc, R.string.missa_chip_shorts_doc,
+            listOf("court documentaire", "mini documentaire", "documentaire court français", "portrait documentaire court"),
+            minSeconds = 180, maxSeconds = 2_400),
+        Category("yt_shorts_micro", "shorts", 10, R.string.missa_cat_shorts_micro, R.string.missa_chip_shorts_micro,
+            listOf("très court métrage", "court métrage 5 minutes", "court métrage humour", "mini film français"),
+            minSeconds = 60, maxSeconds = 900),
         // Musiques (5.9) : titres écoutés en audio, « Voir le clip » pour l'image.
         Category("yt_music_new", "music", 5, R.string.music_new, R.string.music_new_chip,
-            listOf("nouveauté musique africaine 2026", "nouveau clip afrobeats", "nouveauté makossa", "new african music",
-                "top hits afrique", "nouveaux sons camerounais"), minSeconds = 90, maxSeconds = 900),
-        Category("yt_music_afro", "music", 10, R.string.music_afro, R.string.music_afro_chip,
-            listOf("bikutsi clip officiel", "makossa clip officiel", "afrobeats official video", "musique camerounaise",
-                "coupé décalé clip officiel", "ndombolo clip officiel", "afro pop clip"), minSeconds = 90, maxSeconds = 900),
+            listOf("nouveauté musique française 2026", "nouveau clip français", "clip officiel 2026", "top 50 france",
+                "nouveautés pop française"), minSeconds = 90, maxSeconds = 900),
+        Category("yt_music_french", "music", 10, R.string.music_french, R.string.music_french_chip,
+            listOf("chanson française clip officiel", "variété française", "chanson française live", "classiques chanson française",
+                "nouvelle scène française clip"), minSeconds = 90, maxSeconds = 900),
         Category("yt_music_urban", "music", 20, R.string.music_urban, R.string.music_urban_chip,
-            listOf("rap camerounais clip", "rap français clip officiel", "mboko rap", "hip hop africain", "drill clip officiel",
-                "rap ivoirien clip"), minSeconds = 90, maxSeconds = 900),
-        Category("yt_music_amapiano", "music", 30, R.string.music_amapiano, R.string.music_amapiano_chip,
-            listOf("amapiano official video", "afro house mix", "amapiano 2026", "club afro hits", "kompa gouyad"),
+            listOf("rap français clip officiel", "rnb français clip officiel", "drill français clip officiel", "nouveau rap français",
+                "pop urbaine clip officiel"), minSeconds = 90, maxSeconds = 900),
+        Category("yt_music_club", "music", 30, R.string.music_club, R.string.music_club_chip,
+            listOf("électro français clip officiel", "house music mix", "dance hits", "dj set live", "zouk love clip", "amapiano official video"),
             minSeconds = 90, maxSeconds = 1_200),
         Category("yt_music_pop_gospel", "music", 40, R.string.music_pop_gospel, R.string.music_pop_gospel_chip,
-            listOf("gospel africain louange", "gospel camerounais", "pop française clip officiel", "zouk love clip",
-                "louange et adoration", "pop internationale hits"), minSeconds = 90, maxSeconds = 900),
+            listOf("pop française clip officiel", "louange et adoration français", "gospel français", "pop internationale hits",
+                "chorale gospel"), minSeconds = 90, maxSeconds = 900),
         Category("yt_music_jazz", "music", 50, R.string.music_jazz, R.string.music_jazz_chip,
-            listOf("jazz africain", "manu dibango", "acoustic session africa", "jazz live concert", "musique acoustique guitare",
-                "smooth jazz"), minSeconds = 120, maxSeconds = 1_500),
+            listOf("jazz live concert", "jazz français", "session acoustique", "musique acoustique guitare",
+                "jazz manouche", "smooth jazz"), minSeconds = 120, maxSeconds = 1_500),
         Category("yt_music_clips", "music", 60, R.string.music_clips, R.string.music_clips_chip,
-            listOf("clip officiel 2026", "official music video africa", "clip officiel afrique", "clip officiel zouk",
-                "official video hits"), minSeconds = 90, maxSeconds = 720),
+            listOf("clip officiel français", "clip officiel 2026", "official video hits", "clip officiel zouk",
+                "live session officielle"), minSeconds = 90, maxSeconds = 720),
         Category("yt_music_albums", "music", 70, R.string.music_albums, R.string.music_albums_chip,
-            listOf("album complet makossa", "full album afrobeats", "album complet bikutsi", "playlist gospel africain",
-                "full album jazz", "compilation zouk"), minSeconds = 1_200, maxSeconds = 7_200),
+            listOf("album complet chanson française", "album complet rap français", "compilation variété française", "full album jazz",
+                "compilation zouk", "playlist pop française"), minSeconds = 1_200, maxSeconds = 7_200),
     )
 
     private val _rows = MutableStateFlow<Map<String, List<Row>>>(emptyMap())
@@ -126,7 +136,9 @@ object YouTubeCatalog {
     fun start(context: Context) {
         if (started) return
         started = true
-        dir = File(context.filesDir, "youtube").apply { mkdirs() }
+        // Nouveau dossier : les anciennes rangées (recherches africaines) ne reviennent pas du cache.
+        dir = File(context.filesDir, "youtube_fr").apply { mkdirs() }
+        File(context.filesDir, "youtube").takeIf { it.isDirectory }?.deleteRecursively()
         XApp.scope.launch {
             val byUniverse = categories.groupBy { it.universe }
             // Cache d'abord (affichage immédiat), puis mise à jour si trop ancien.
@@ -134,7 +146,11 @@ object YouTubeCatalog {
             byUniverse.forEach { (u, cats) ->
                 val f = File(dir, "$u.json")
                 if (!f.isFile || System.currentTimeMillis() - f.lastModified() > REFRESH_MS) {
-                    launch { refresh(u, cats) }
+                    if (com.missax.core.Prefs.lightDevice) {
+                        // Petit appareil : le catalogue d'abord, puis un univers après l'autre.
+                        kotlinx.coroutines.withTimeoutOrNull(60_000) { com.missax.core.universe.Universes.awaitSorted() }
+                        refresh(u, cats)
+                    } else launch { refresh(u, cats) }
                 }
             }
         }
@@ -159,13 +175,16 @@ object YouTubeCatalog {
                     }
                 }.awaitAll().flatten().distinctBy { it.id }.shuffled()
                 Row(cat, items.map {
-                    it.toItem(when (universe) { "kids" -> TvType.Cartoon; "music" -> TvType.Music; else -> TvType.Documentary })
+                    it.toItem(when (universe) { "kids" -> TvType.Cartoon; "music" -> TvType.Music; "shorts" -> TvType.Movie; else -> TvType.Documentary })
                 })
             }
         }.awaitAll().filter { it.items.size >= 3 }
         if (fetched.isNotEmpty()) {
-            publish(universe, fetched)
-            write(universe, fetched)
+            // Réseau capricieux : une rangée qui n'a rien reçu garde son contenu précédent.
+            val got = fetched.map { it.category.id }.toSet()
+            val all = fetched + _rows.value[universe].orEmpty().filter { it.category.id !in got }
+            publish(universe, all)
+            write(universe, all)
         }
         Log.i(TAG, "$universe : ${fetched.size} rangées, ${fetched.sumOf { it.items.size }} vidéos")
     }

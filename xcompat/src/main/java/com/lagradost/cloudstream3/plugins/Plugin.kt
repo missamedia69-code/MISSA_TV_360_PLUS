@@ -25,4 +25,13 @@ abstract class Plugin : BasePlugin() {
      * This will add a button in the settings allowing you to add custom settings
      */
     var openSettings: ((context: Context) -> Unit)? = null
+
+    /** Actions au clic sur une vidéo (CloudStream) : sans équivalent dans MISSA X TV, ignorées. */
+    fun registerVideoClickAction(action: com.lagradost.cloudstream3.actions.VideoClickAction) {}
+
+    companion object {
+        /** Champ ajouté par le compilateur Compose aux extensions compilées avec Compose. */
+        @JvmField
+        val `$stable`: Int = 0
+    }
 }

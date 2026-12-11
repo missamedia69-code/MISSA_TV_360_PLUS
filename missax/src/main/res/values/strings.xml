@@ -26,6 +26,7 @@
     <string name="zap_hint">▲ ▼ pour changer de chaîne</string>
     <string name="search_in">Rechercher dans</string>
     <string name="search_in_hint">Rechercher dans %1$s…</string>
+    <string name="search_already_home">Déjà dans le catalogue</string>
     <string name="search_already_in">Dans %1$s</string>
     <string name="search_choose_universe">Où voulez-vous chercher ?</string>
     <string name="set_margin">Ajuster l\'écran</string>

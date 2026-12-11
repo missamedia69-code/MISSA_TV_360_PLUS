@@ -137,6 +137,11 @@ fun XRoot() {
                 com.missax.core.youtube.YouTubeCatalog.start(ctx)
                 com.missax.core.audio.PodcastCatalog.start(ctx)
             }
+            // Box : chaînes et guide lus seulement quand un écran en a besoin.
+            if (Nav.page == Page.SEARCH || (Nav.page == Page.UNIVERSE && (Nav.universe == XUniverse.LIVE || Nav.universe == XUniverse.SPORTS))) {
+                com.missax.core.live.LiveTv.start(ctx)
+                com.missax.core.live.Epg.start(ctx)
+            }
             com.missax.core.account.CrashReports.noteScreen(
                 when (val c = Nav.current) {
                     Screen.Main -> if (Nav.page == Page.UNIVERSE) "univers:" + Nav.universe.id else Nav.page.name.lowercase()

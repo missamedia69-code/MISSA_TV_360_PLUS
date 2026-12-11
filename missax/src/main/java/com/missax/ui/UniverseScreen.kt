@@ -70,6 +70,8 @@ import com.missax.core.universe.Universes
 import com.missax.core.universe.XUniverse
 import com.missax.core.youtube.YouTubeCatalog
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 enum class Sort { RECOMMENDED, AZ, RATING }
 
@@ -104,6 +106,9 @@ private const val FIRST_ROWS = 8
 /** Univers à bannière-lecteur fixe (téléphone, tablette). */
 private val STAGED = setOf(XUniverse.DOCS, XUniverse.KIDS, XUniverse.MUSIC, XUniverse.PODCASTS)
 
+/** Univers remplis par YouTube : ils n'ont pas besoin d'extension. */
+private val YOUTUBE_FED = setOf(XUniverse.DOCS, XUniverse.KIDS, XUniverse.SHORTS)
+
 /** Largeur d'une affiche et nombre de colonnes d'une grille. */
 fun gridColumns(width: Dp, horizontal: Boolean = false): Int {
     val card = if (horizontal) POSTER_WIDE + 16.dp else POSTER + 16.dp
@@ -118,6 +123,9 @@ fun UniverseScreen(u: XUniverse) {
     val ext by Extensions.state.collectAsState()
     val catalog by Catalog.state.collectAsState()
     val content = all[u.id] ?: UniverseContent()
+    // Catalogue pas encore relu ou pas encore trié : on patiente, ce n'est pas « aucun contenu ».
+    val sorted by Universes.sorted.collectAsState()
+    val preparing = !catalog.loaded || (catalog.rows.isNotEmpty() && sorted !== catalog.rows)
     val f = remember(u) { UFilter.of(u) }
     val title = stringResource(u.title)
 
@@ -126,15 +134,15 @@ fun UniverseScreen(u: XUniverse) {
     }
     val featured = remember(content) {
         // Accueil et univers des extensions : on met d'abord en avant leurs titres (fiches riches).
-        val youtubeFed = u == XUniverse.DOCS || u == XUniverse.KIDS
+        val youtubeFed = u in YOUTUBE_FED
         featuredOf(content.rows) { youtubeFed || !it.item.isYouTube }.ifEmpty { featuredOf(content.rows) { true } }
     }
-    // Bannières publicitaires (section 23.2) : au plus 2, mêlées aux contenus du carrousel.
+    // Bannières publicitaires (section 23.2) : au plus 2, sur la bannière de l'Accueil seulement.
     val promos by com.missax.core.account.Promos.state.collectAsState()
-    val ads = remember(promos, u) { com.missax.core.account.Promos.forUniverse(promos, u.id) }
+    val ads = remember(promos, u) { if (u == XUniverse.HOME) com.missax.core.account.Promos.forHome(promos) else emptyList() }
     val lang = if (androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().toLanguageTags().startsWith("en") ||
         java.util.Locale.getDefault().language == "en") "en" else "fr"
-    LaunchedEffect(u, lang) { com.missax.core.account.Promos.refresh(lang) }
+    LaunchedEffect(u, lang) { if (u == XUniverse.HOME) com.missax.core.account.Promos.refresh(lang) }
     var sourcesOpen by remember { mutableStateOf(false) }
     var chipsOpen by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -184,13 +192,14 @@ fun UniverseScreen(u: XUniverse) {
             // États obligatoires quand il n'y a rien à montrer.
             if (content.rows.isEmpty()) {
                 item(key = "empty") {
-                    val youtubeFed = u == XUniverse.DOCS || u == XUniverse.KIDS
+                    val youtubeFed = u in YOUTUBE_FED
                     when {
-                        ext.loading || catalog.refreshing -> ShimmerRows()
+                        ext.loading || catalog.refreshing || preparing -> ShimmerRows()
                         !Play.online(context) -> EmptyState(stringResource(R.string.empty_offline), stringResource(R.string.action_retry)) {
                             Catalog.refresh(); YouTubeCatalog.refreshAll()
                         }
-                        !youtubeFed && ext.providers.isEmpty() -> EmptyState(
+                        // Box : aucune extension n'est chargée d'avance, on regarde celles qui sont installées.
+                        !youtubeFed && (if (Extensions.batchMode) Extensions.installedCount() == 0 else ext.providers.isEmpty()) -> EmptyState(
                             stringResource(R.string.empty_no_extension), stringResource(R.string.action_setup),
                         ) { Nav.go(Page.SETTINGS) }
                         else -> EmptyState(stringResource(R.string.empty_universe, title), stringResource(R.string.action_refresh)) {
@@ -325,7 +334,9 @@ private fun Carousel(tiles: List<Tile>, ads: List<com.missax.core.account.Promos
     val tile = slide as? Tile ?: tiles.first()
     var details by remember(tile) { mutableStateOf(Details.cached(tile.item)) }
     LaunchedEffect(tile) {
-        if (details == null && !Prefs.dataSaver && !tile.item.isYouTube) details = Details.load(tile.item, 12_000)
+        // Box : pas de fiche complète ici. Le carrousel rechargeait une extension entière à chaque
+        // image (toutes les 8 s) : la mémoire montait sans rien faire. Le titre et l'affiche suffisent.
+        if (details == null && !Prefs.dataSaver && !Prefs.lightDevice && !tile.item.isYouTube) details = Details.load(tile.item, 12_000)
     }
     val d = details
     val live = tile.item.live || u == XUniverse.LIVE || u == XUniverse.SPORTS
@@ -464,8 +475,14 @@ private fun promoAction(context: android.content.Context, p: com.missax.core.acc
         "universe" -> XUniverse.byId(v)?.let { Nav.go(it) }
         "search" -> if (v.isNotBlank()) Nav.search(v)
         "channel" -> {
-            val list = com.missax.core.live.LiveTv.state.value.channels
-            list.firstOrNull { it.name.equals(v, true) || it.url == v || it.number.toString() == v }?.let { playChannel(it, list) }
+            // Box : la liste des chaînes n'est peut-être pas encore lue.
+            com.missax.core.live.LiveTv.start(context)
+            com.missax.XApp.scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                val list = kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                    com.missax.core.live.LiveTv.state.first { it.channels.isNotEmpty() }
+                }?.channels ?: return@launch
+                list.firstOrNull { it.name.equals(v, true) || it.url == v || it.number.toString() == v }?.let { playChannel(it, list) }
+            }
         }
         "subscribe" -> onSubscribe()
     }

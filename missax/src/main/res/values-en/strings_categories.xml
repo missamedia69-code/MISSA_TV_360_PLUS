@@ -36,7 +36,7 @@
     <string name="missa_cat_live_culture">Culture &amp; Discovery</string>
     <string name="missa_cat_live_music">Music &amp; Entertainment</string>
     <string name="missa_cat_live_news">24/7 News &amp; Current Affairs</string>
-    <string name="missa_cat_music_africa">Africa, Cameroon, Bikutsi, Makossa &amp; Afrobeats</string>
+    <string name="missa_cat_music_africa">Afro, Amapiano &amp; Zouk</string>
     <string name="missa_cat_music_all">All Clips, Singles &amp; Albums</string>
     <string name="missa_cat_music_clips">Official Music Clips &amp; Singles</string>
     <string name="missa_cat_music_dj_mixes">Amapiano, Afro-House &amp; Electro</string>
@@ -45,12 +45,12 @@
     <string name="missa_cat_music_streams">Official Albums &amp; Playlists</string>
     <string name="missa_cat_music_trending">Latest Releases &amp; New Music</string>
     <string name="missa_cat_music_urban">Hip-Hop, Rap, Mbolé &amp; R&amp;B</string>
-    <string name="missa_cat_podcasts_africa">Africa &amp; Cameroon</string>
+    <string name="missa_cat_podcasts_africa">Africa</string>
     <string name="missa_cat_podcasts_all">Shows &amp; Podcasts</string>
     <string name="missa_cat_podcasts_culture">Culture, Science &amp; Comedy</string>
     <string name="missa_cat_podcasts_society">News, History &amp; Society</string>
-    <string name="missa_cat_radio_africa">Africa &amp; Cameroon</string>
-    <string name="missa_cat_radio_afro_urban">Afrobeats, Makossa &amp; Urban</string>
+    <string name="missa_cat_radio_africa">Africa</string>
+    <string name="missa_cat_radio_afro_urban">Urban, Zouk &amp; Afrobeats</string>
     <string name="missa_cat_radio_all">Radio Stations</string>
     <string name="missa_cat_radio_francophone">Francophone &amp; International</string>
     <string name="missa_cat_radio_music">Music &amp; Thematic Radio</string>
@@ -105,7 +105,7 @@
     <string name="missa_chip_live_culture">Culture</string>
     <string name="missa_chip_live_music">Music</string>
     <string name="missa_chip_live_news">News</string>
-    <string name="missa_chip_music_africa">Afro &amp; 237</string>
+    <string name="missa_chip_music_africa">Afro</string>
     <string name="missa_chip_music_all">All Music</string>
     <string name="missa_chip_music_clips">Clips</string>
     <string name="missa_chip_music_dj_mixes">Amapiano &amp; Club</string>
@@ -119,7 +119,7 @@
     <string name="missa_chip_podcasts_culture">Culture</string>
     <string name="missa_chip_podcasts_society">Society</string>
     <string name="missa_chip_radio_africa">Africa</string>
-    <string name="missa_chip_radio_afro_urban">Afro &amp; Urban</string>
+    <string name="missa_chip_radio_afro_urban">Urban</string>
     <string name="missa_chip_radio_all">Stations</string>
     <string name="missa_chip_radio_francophone">Francophone</string>
     <string name="missa_chip_radio_music">Music</string>
@@ -139,7 +139,6 @@
     <string name="missa_chip_sports_football">Football</string>
     <string name="missa_chip_sports_motors">Motors</string>
     <string name="missa_chip_thriller">Thriller</string>
-    <string name="missa_docs_chip_africa">Africa</string>
     <string name="missa_docs_chip_all">All</string>
     <string name="missa_docs_chip_history">History</string>
     <string name="missa_docs_chip_live_docs">Live docs</string>
@@ -148,7 +147,6 @@
     <string name="missa_docs_chip_science">Science</string>
     <string name="missa_docs_chip_society">Investigations</string>
     <string name="missa_docs_chip_travel">Travel</string>
-    <string name="missa_docs_row_africa">Africa: history, cultures &amp; peoples</string>
     <string name="missa_docs_row_all">All documentaries</string>
     <string name="missa_docs_row_history">History &amp; civilizations</string>
     <string name="missa_docs_row_live_docs">Live now · Documentaries &amp; nature</string>

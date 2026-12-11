@@ -85,9 +85,13 @@ object Promos {
         _state.value = list
     }
 
-    /** Au plus 2 bannières (les premières reçues) pour cet univers. */
-    fun forUniverse(list: List<Promo>, universeId: String): List<Promo> =
-        list.filter { universeId in it.universes }.take(2)
+    /**
+     * Au plus 2 bannières, celles cochées « Accueil » d'abord. Les pubs ne passent que sur la
+     * bannière de l'Accueil (demande du propriétaire), quels que soient les univers cochés dans
+     * l'administration. Sans pub, la bannière montre les contenus mis en avant, comme d'habitude.
+     */
+    fun forHome(list: List<Promo>): List<Promo> =
+        list.sortedByDescending { "home" in it.universes }.take(2)
 
     private fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 

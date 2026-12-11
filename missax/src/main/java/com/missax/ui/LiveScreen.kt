@@ -182,9 +182,9 @@ private enum class LiveTab(val label: Int) {
     ALL(R.string.all_channels), FAVORITES(R.string.favorites), RECENT(R.string.tv_recent)
 }
 
-/** Cameroun puis Afrique francophone en premier (5.7). */
-private val FIRST_COUNTRIES = listOf("CM", "CI", "SN", "CD", "CG", "GA", "BJ", "TG", "BF", "ML", "NE", "GN", "TD", "CF",
-    "MG", "RW", "BI", "DJ", "KM", "MR", "MA", "DZ", "TN", "HT", "FR", "BE", "CH", "CA")
+/** Pays francophones en premier : application généraliste, contenus d'abord en français. */
+private val FIRST_COUNTRIES = listOf("FR", "BE", "CH", "CA", "LU", "MC", "HT", "MA", "DZ", "TN", "CI", "SN", "CM", "CD", "CG",
+    "GA", "BJ", "TG", "BF", "ML", "NE", "GN", "TD", "CF", "MG", "RW", "BI", "DJ", "KM", "MR")
 
 /** Nom du pays, gardé en mémoire (≈ 200 codes pour 11 600 chaînes : la recherche démarre vite). */
 private val countryNames = java.util.concurrent.ConcurrentHashMap<String, String>()

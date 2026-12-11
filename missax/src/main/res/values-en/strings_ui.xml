@@ -124,12 +124,12 @@
     <string name="continent_oceania">Overseas and Oceania</string>
     <string name="music_new">New releases</string>
     <string name="music_new_chip">New</string>
-    <string name="music_afro">Afro &amp; 237</string>
-    <string name="music_afro_chip">Afro &amp; 237</string>
+    <string name="music_french">French songs</string>
+    <string name="music_french_chip">French songs</string>
     <string name="music_urban">Urban &amp; Rap</string>
     <string name="music_urban_chip">Rap</string>
-    <string name="music_amapiano">Amapiano &amp; Club</string>
-    <string name="music_amapiano_chip">Amapiano</string>
+    <string name="music_club">Club &amp; Electro</string>
+    <string name="music_club_chip">Club</string>
     <string name="music_pop_gospel">Pop &amp; Gospel</string>
     <string name="music_pop_gospel_chip">Pop &amp; Gospel</string>
     <string name="music_jazz">Jazz &amp; Acoustic</string>
@@ -138,8 +138,8 @@
     <string name="music_clips_chip">Videos</string>
     <string name="music_albums">Albums &amp; Playlists</string>
     <string name="music_albums_chip">Albums</string>
-    <string name="podcasts_africa">Africa &amp; Cameroon</string>
-    <string name="podcasts_africa_chip">Africa</string>
+    <string name="podcasts_top">Featured</string>
+    <string name="podcasts_top_chip">Featured</string>
     <string name="podcasts_society">Society</string>
     <string name="podcasts_society_chip">Society</string>
     <string name="podcasts_culture">Culture</string>

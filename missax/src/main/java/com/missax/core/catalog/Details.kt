@@ -15,12 +15,22 @@ object Details {
     }
 
     fun api(item: XItem): MainAPI? = APIHolder.getApiFromNameNull(item.apiName)
+        ?: com.missax.core.plugins.Extensions.loadForApi(item.apiName)
+
+    /**
+     * Comme [api], hors du fil de l'interface : sur box, l'extension est rechargée depuis le disque
+     * (environ 3 s), ce qui figeait l'écran. À utiliser partout dans l'interface.
+     */
+    suspend fun resolve(item: XItem): MainAPI? = withContext(Dispatchers.IO) { api(item) }
+
+    /** Fiches oubliées (elles retiennent les classes de leur extension). */
+    fun clear() = synchronized(cache) { cache.clear() }
 
     fun cached(item: XItem): LoadResponse? = synchronized(cache) { cache[item.apiName + item.url] }
 
     suspend fun load(item: XItem, timeoutMs: Long = 30_000): LoadResponse? {
         cached(item)?.let { return it }
-        val api = api(item) ?: return null
+        val api = resolve(item) ?: return null
         val data = withContext(Dispatchers.IO) {
             withTimeoutOrNull(timeoutMs) { runCatching { api.load(item.url) }.getOrNull() }
         } ?: return null

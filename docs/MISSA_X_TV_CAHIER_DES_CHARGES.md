@@ -123,7 +123,8 @@ ouvrir les Paramètres quand le profil est un profil enfant. Pas de contenu adul
 ### 5.7 TV Direct (`tv/chaines.m3u`, ≈ 11 600 chaînes)
 - Onglets : **Toutes · Favoris · Récentes · Catégories · Pays** + champ de recherche
   « Chaîne, catégorie ou pays ».
-- Pays : Cameroun et Afrique francophone en premier.
+- Pays francophones en premier (France, Belgique, Suisse, Canada…) : application généraliste,
+  contenus d'abord en français (demande du propriétaire, décembre 2026).
 - Petites tuiles logo + nom + numéro de chaîne (CH N).
 - TV : la chaîne focalisée lance un **aperçu** dans un cadre (son coupé) après 1 s ;
   OK → plein écran. « Reprendre la dernière chaîne : X » en haut.
@@ -141,19 +142,19 @@ ouvrir les Paramètres quand le profil est un profil enfant. Pas de contenu adul
   les résultats (« Source 1 sur N… »).
 
 ### 5.9 Musiques (YouTube via NewPipe, `MissaMusicProviders.kt`)
-Nouveautés · Afro & 237 (Bikutsi, Makossa, Afrobeats) · Urbain & Rap · Amapiano & Club ·
+Nouveautés · Chanson & variété française · Urbain & Rap · Club & Électro ·
 Pop & Gospel · Jazz & Acoustique · Clips · Albums & Playlists. Types : clip, titre, album,
 playlist. Clic → lecture immédiate en audio (mini-lecteur), bouton « Voir le clip » pour la vidéo.
 File d'attente, suivant / précédent, lecture en arrière-plan, écran verrouillé.
 
 ### 5.10 Podcasts (iTunes + flux RSS, `MissaPodcastProviders.kt`)
-Rangées Afrique & Cameroun · Société · Culture. Clic sur une émission → liste des
+Rangées À la une · Société · Culture (émissions en français). Clic sur une émission → liste des
 épisodes (téléchargée à l'ouverture) → lecture audio avec reprise à la seconde près,
 vitesse 0,75–2×.
 
 ### 5.11 Radio (Radio Browser, `MissaRadioProviders.kt`, 51 000 stations)
 - Onglets : **À la une · Favoris · Pays · Thèmes · Rechercher**.
-- Pays rangés par continent (Afrique d'abord, Cameroun en tête) ; thèmes : Actualités,
+- Pays rangés par continent (pays francophones d'abord) ; thèmes : Actualités,
   Débats, Musiques africaines, Afrobeats, Gospel, Chrétien, Islam, Zouk & Kompa, Reggae,
   Hip-hop, R&B, Jazz, Pop, Rock, Électro, Chanson française, Classique, Rétro, Détente,
   Sport, Enfants.
@@ -336,7 +337,7 @@ est retenu. Les deux onglets restent accessibles à la télécommande (flèche h
 - En haut : **« En direct maintenant »** (flux des extensions marqués en direct + chaînes
   sport qui répondent), avec aperçu au focus (TV) et OK = plein écran.
 - Rangées : Football · Basketball · Sports de combat · Tennis, Rugby, F1 & autres ·
-  **Chaînes sportives** (catégorie sport de `tv/chaines.m3u`, par pays, Afrique d'abord) ·
+  **Chaînes sportives** (catégorie sport de `tv/chaines.m3u`, par pays, francophones d'abord) ·
   Événements des extensions · Rediffusions & temps forts.
 - Recherche dans les sports, filtre par source (consigne « pastilles » : un seul filtre
   visible, le reste dans « Filtres »).
@@ -435,7 +436,7 @@ But : permettre au propriétaire d'envoyer des messages personnalisés aux utili
 - Titre : « Restons en contact » ; une phrase : « Recevez les nouveautés, les offres et
   l'aide de MISSA X TV. »
 - Deux onglets texte : **WhatsApp** (par défaut) · **E-mail**.
-  - WhatsApp : choix du pays (Cameroun **+237** par défaut, Afrique francophone en tête)
+  - WhatsApp : choix du pays (celui de l'appareil par défaut, sinon la France)
     + numéro ; vérification du format (longueur du pays, chiffres seulement).
   - E-mail : vérification du format.
 - Case **obligatoire** à cocher pour envoyer : « J'accepte de recevoir des messages de
@@ -610,9 +611,10 @@ Créées par le propriétaire dans l'administration web ; le serveur est prêt.
   → `{promos:[{id, title, subtitle, cta, textInImage, action, actionValue, universes[],
   position, image, imageMobile}]}`. Mise en cache 5 min ; échec réseau = aucune bannière.
 - `universes` : `home`, `films`, `series`, `documentaries`, `shorts`, `kids`, `live_tv`,
-  `sports`, `music`, `podcasts`, `radio`, `games` → la bannière n'apparaît que dans le
-  carrousel (héros 240 dp) des univers listés. **Jamais** dans l'univers Enfants si le
-  profil est un profil enfant, sauf si `kids` est explicitement listé.
+  `sports`, `music`, `podcasts`, `radio`, `games`. **Décision du propriétaire (11 décembre
+  2026) :** les pubs ne s'affichent que sur la bannière de l'**Accueil**, quels que soient les
+  univers listés (celles qui listent `home` passent en premier). Sans pub, la bannière montre
+  les contenus mis en avant, comme d'habitude. Un profil enfant n'a pas d'Accueil : aucune pub.
 - `position` (1 à 8) : place dans le carrousel, mêlée aux contenus ; si le carrousel est plus
   court, à la fin. Au plus 2 bannières par carrousel (les premières reçues).
 - Image : `image` (16:9) sur TV et tablette paysage, `imageMobile` si présente sur

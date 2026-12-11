@@ -4,7 +4,13 @@ Toutes les versions de MISSA X TV doivent être signées avec **la même clé**.
 perdue, plus aucune mise à jour ne pourra s'installer par-dessus l'appli déjà installée :
 chaque utilisateur devrait désinstaller (et perdre ses réglages).
 
-## Où elle est
+> **Mise à jour.** Depuis le commit 04ff3dbf, les versions **publiées** par GitHub Actions sont
+> signées avec la clé de **MISSA TV 360 PLUS** (secrets `MISSA_*`), pour que l'appareil garde son
+> code MISSA et son abonnement. C'est **cette clé-là** qu'il faut sauvegarder en priorité. La clé
+> `missax.jks` décrite plus bas est l'ancienne : ne pas publier avec elle, Android refuserait la
+> mise à jour par-dessus l'appli installée.
+
+## L'ancienne clé (gardée pour mémoire)
 
 - Sur le PC : `D:\Android_Studio\cles_MISSA_X\` (`missax.jks` et `missax-signing.properties`,
   qui contient les mots de passe). **Jamais dans le dépôt Git.**
@@ -14,13 +20,16 @@ chaque utilisateur devrait désinstaller (et perdre ses réglages).
 
 ## À faire par le propriétaire : 2 copies hors du PC
 
-Copier **le dossier entier** `cles_MISSA_X` (les deux fichiers) :
+Copier la clé de MISSA TV 360 PLUS (le fichier et ses mots de passe), puis, pour mémoire, le
+dossier `cles_MISSA_X` :
 
 1. sur une **clé USB** (ou un disque externe) rangée ailleurs que le PC ;
 2. dans un **espace en ligne personnel** (Google Drive, OneDrive…), de préférence dans une
    archive protégée par un mot de passe (7-Zip, chiffrement AES-256), mot de passe noté à part.
 
-Vérifier chaque copie : la commande suivante doit afficher le même SHA-256 que ci-dessus.
+Vérifier chaque copie. Pour l'ancienne clé, la commande suivante doit afficher le SHA-256
+ci-dessus ; pour la clé de publication, il doit être celui d'un APK déjà publié (`apksigner
+verify --print-certs MISSA-X-TV.apk`).
 
 ```powershell
 & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore "E:\cles_MISSA_X\missax.jks"
@@ -28,20 +37,14 @@ Vérifier chaque copie : la commande suivante doit afficher le même SHA-256 que
 
 ## Publication automatique (GitHub Actions, `.github/workflows/missax.yml`)
 
-Ajouter une fois ces secrets dans le dépôt (Settings → Secrets and variables → Actions) :
+Le workflow lit ces secrets du dépôt (Settings → Secrets and variables → Actions) :
 
 | Secret | Valeur |
 |---|---|
-| `MISSAX_KEYSTORE_BASE64` | le fichier `missax.jks` encodé en base64 |
-| `MISSAX_KEYSTORE_PASSWORD` | `storePassword` de `missax-signing.properties` |
-| `MISSAX_KEY_ALIAS` | `keyAlias` |
-| `MISSAX_KEY_PASSWORD` | `keyPassword` |
-
-Encoder le fichier (PowerShell) :
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("D:\Android_Studio\cles_MISSA_X\missax.jks")) | Set-Clipboard
-```
+| `MISSA_KEYSTORE_BASE64` | le fichier de la clé de MISSA TV 360 PLUS, encodé en base64 |
+| `MISSA_KEYSTORE_PASSWORD` | le mot de passe du fichier |
+| `MISSA_KEY_ALIAS` | le nom de la clé |
+| `MISSA_KEY_PASSWORD` | le mot de passe de la clé |
 
 Puis publier : pousser l'étiquette `missax-v1.0.0` (même numéro que `versionName` dans
 `missax/build.gradle.kts`), ou lancer le workflow à la main avec la version. Le workflow

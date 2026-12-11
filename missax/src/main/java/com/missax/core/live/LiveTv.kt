@@ -47,9 +47,10 @@ object LiveTv {
         if (started) return
         started = true
         XApp.scope.launch {
-            Content.cached(context, PATH)?.let { publish(it) }
+            val known = Content.cached(context, PATH)?.let { publish(it); it.length to it.hashCode() }
             Content.download(context, PATH) { it.startsWith("#EXTM3U") && it.contains("#EXTINF") }
-                ?.let { publish(it) }
+                // Même liste que la copie locale : pas de deuxième analyse ni de deuxième copie en mémoire.
+                ?.takeIf { (it.length to it.hashCode()) != known }?.let { publish(it) }
         }
     }
 
@@ -72,6 +73,13 @@ object LiveTv {
         Log.i(TAG, "${parsed.channels.size} chaînes, ${parsed.groups.size} catégories")
     }
 
+    /** Application généraliste, contenus d'abord en français : pays dont les chaînes passent en tête. */
+    private val FRENCH = listOf("FR", "BE", "CH", "CA", "LU", "MC")
+
+    /** 0 = France, 1 = Belgique... ; même dernier rang pour tous les autres pays. */
+    fun frenchRank(country: String?): Int =
+        FRENCH.indexOf(country?.substringBefore(';')?.uppercase()).let { if (it < 0) FRENCH.size else it }
+
     private val attr = Regex("""([\w-]+)="([^"]*)"""")
 
     fun parse(text: String): State {
@@ -79,6 +87,10 @@ object LiveTv {
         var epg: String? = null
         var info: String? = null
         val headers = HashMap<String, String>()
+        // Catégories, pays et en-têtes se répètent des milliers de fois : une seule copie de chaque.
+        val shared = HashMap<String, String>()
+        fun share(s: String) = shared.getOrPut(s) { s }
+        val sharedHeaders = HashMap<Map<String, String>, Map<String, String>>()
         text.lineSequence().forEach { raw ->
             val line = raw.trim()
             when {
@@ -102,17 +114,19 @@ object LiveTv {
                         name = name,
                         url = line,
                         logo = attrs["tvg-logo"]?.takeIf { it.isNotBlank() },
-                        group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "Autres",
-                        country = attrs["tvg-country"]?.takeIf { it.isNotBlank() },
-                        headers = HashMap(headers),
+                        group = share(attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "Autres"),
+                        country = attrs["tvg-country"]?.takeIf { it.isNotBlank() }?.let(::share),
+                        headers = if (headers.isEmpty()) emptyMap() else HashMap(headers).let { h -> sharedHeaders.getOrPut(h) { h } },
                         id = attrs["tvg-id"]?.takeIf { it.isNotBlank() },
                     )
                     info = null
                 }
             }
         }
+        // Tri stable : le reste garde l'ordre de la liste. Les numéros suivent (zapping).
+        val sorted = channels.sortedBy { frenchRank(it.country) }.mapIndexed { i, c -> if (c.number == i + 1) c else c.copy(number = i + 1) }
         val groups = channels.groupingBy { it.group }.eachCount().entries
             .sortedByDescending { it.value }.map { it.key }
-        return State(channels, groups, epg)
+        return State(sorted, groups, epg)
     }
 }

@@ -85,6 +85,7 @@ import com.missax.core.universe.Universes
 import com.missax.core.universe.XUniverse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -172,7 +173,11 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
     // Lien match ↔ diffusions des extensions, calculé en arrière-plan.
     val items = sportItems()
     val links by produceState(emptyMap<String, List<XItem>>(), matches, items) {
-        value = withContext(Dispatchers.Default) { matches.associate { it.id to SportsLinks.items(it, items) }.filterValues { it.isNotEmpty() } }
+        value = withContext(Dispatchers.Default) {
+            val index = SportsLinks.index(items)
+            // S'arrête dès qu'on quitte la rubrique ou que les listes changent.
+            matches.associate { ensureActive(); it.id to SportsLinks.linked(it, index) }.filterValues { it.isNotEmpty() }
+        }
     }
     val teams = SportsFavorites.teams()
     val comps = SportsFavorites.competitions()
@@ -437,11 +442,7 @@ private fun WhereToWatch(m: Sports.Match, linked: List<XItem>, onClose: () -> Un
 
 // ---------------------------------------------------------------------------------- Diffusions
 
-/** Pays d'Afrique : leurs chaînes sportives passent en premier. */
-private val AFRICA = setOf(
-    "CM", "CI", "SN", "GA", "CG", "CD", "BJ", "TG", "BF", "ML", "NE", "TD", "CF", "GN", "MA", "DZ", "TN", "EG",
-    "NG", "GH", "ZA", "KE", "MG", "MR", "CV", "KM", "GQ", "RW", "BI", "ET", "UG", "TZ", "AO", "MZ", "ZM", "ZW", "SD", "LY",
-)
+private val otherSports = Regex("tennis|rugby|atp|wta|top 14|f1|formula|moto")
 
 /** Rangée d'une tuile : selon ses catégories et son titre. */
 private fun streamRow(t: Tile): Int {
@@ -451,7 +452,7 @@ private fun streamRow(t: Tile): Int {
         "sports_football" in c -> R.string.sports_row_football
         "sports_basket" in c -> R.string.sports_row_basket
         "sports_combat" in c -> R.string.sports_row_combat
-        "sports_motors" in c || Regex("tennis|rugby|atp|wta|top 14|f1|formula|moto").containsMatchIn(n) -> R.string.sports_row_other
+        "sports_motors" in c || otherSports.containsMatchIn(n) -> R.string.sports_row_other
         t.item.live -> R.string.sports_row_events
         else -> R.string.sports_row_replays
     }
@@ -476,10 +477,10 @@ private fun Streams(sportFilter: Sports.Sport?, onClearSport: () -> Unit) {
     val content = universes[XUniverse.SPORTS.id]
     val q = SportsLinks.normalize(query)
 
-    // Chaînes sportives : Afrique d'abord, puis par pays ; « Souvent indisponible » à la fin.
+    // Chaînes sportives : pays francophones d'abord, puis par pays ; « Souvent indisponible » à la fin.
     val channels = remember(live.channels, unreliable, q) {
         live.channels.filter { it.group.contains("Sport", true) && (q.isEmpty() || SportsLinks.normalize(it.name).contains(q)) }
-            .sortedWith(compareBy({ it.url in unreliable }, { ch -> ch.country?.split(';')?.none { it.uppercase() in AFRICA } ?: true }, { it.country ?: "~" }, { it.name }))
+            .sortedWith(compareBy({ it.url in unreliable }, { ch -> LiveTv.frenchRank(ch.country) }, { it.country ?: "~" }, { it.name }))
     }
     val tiles = remember(content, source, q) {
         content?.tiles.orEmpty().filter { t ->

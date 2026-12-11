@@ -25,6 +25,7 @@
     <string name="zap_hint">▲ ▼ to change channel</string>
     <string name="search_in">Search in</string>
     <string name="search_in_hint">Search in %1$s…</string>
+    <string name="search_already_home">Already in the catalogue</string>
     <string name="search_already_in">In %1$s</string>
     <string name="search_choose_universe">Where do you want to search?</string>
     <string name="set_margin">Fit the screen</string>

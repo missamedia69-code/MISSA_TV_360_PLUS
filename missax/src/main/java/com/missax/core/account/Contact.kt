@@ -16,7 +16,6 @@ import org.json.JSONObject
 object Contact {
     data class Country(val iso: String, val dial: String, val name: String, val digits: IntRange)
 
-    /** Cameroun d'abord, puis l'Afrique francophone, puis quelques pays fréquents. */
     val countries = listOf(
         Country("CM", "237", "Cameroun", 9..9),
         Country("CI", "225", "Côte d'Ivoire", 10..10),
@@ -47,6 +46,23 @@ object Contact {
         Country("CA", "1", "Canada", 10..10),
         Country("US", "1", "États-Unis", 10..10),
     )
+
+    /** Pays proposé d'abord : celui de l'appareil (carte SIM, fuseau horaire, langue), sinon la France. */
+    fun defaultCountry(context: android.content.Context): Country {
+        val sim = runCatching {
+            (context.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager)?.simCountryIso
+        }.getOrNull()
+        val zone = if (android.os.Build.VERSION.SDK_INT >= 24) runCatching {
+            android.icu.util.TimeZone.getRegion(java.util.TimeZone.getDefault().id)
+        }.getOrNull() else null
+        return listOf(sim, zone, java.util.Locale.getDefault().country, "FR").firstNotNullOf { iso ->
+            countries.firstOrNull { it.iso.equals(iso, true) }
+        }
+    }
+
+    /** Une lecture a déjà démarré sur cet appareil. */
+    private const val WATCHED = "watched_once"
+    fun noteWatched() { if (!Prefs.getBoolean(WATCHED)) Prefs.putBoolean(WATCHED, true) }
 
     private const val DAY = 24 * 60 * 60_000L
 
@@ -133,6 +149,8 @@ object Contact {
 
     /** Faut-il montrer l'écran « Restons en contact » à cette ouverture ? */
     fun shouldAsk(): Boolean {
+        // Jamais avant une première lecture : au premier lancement, l'accueil d'abord.
+        if (!Prefs.getBoolean(WATCHED)) return false
         if (Prefs.getBoolean("contact_done") || saved.value != null) return false
         val next = Prefs.getString("contact_next")?.toLongOrNull() ?: 0L
         return System.currentTimeMillis() >= next

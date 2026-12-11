@@ -99,11 +99,14 @@ object Epg {
             ?: runCatching { format.parse(t.take(14) + " +0000")?.time }.getOrNull()
     }
 
-    /** Lecture en flux : seules les chaînes de la liste et les 2 h passées / 30 h à venir sont gardées. */
+    /** Lecture en flux : seules les chaînes de la liste et les 2 h passées / 30 h à venir (8 h sur box) sont gardées. */
     private fun load(file: File, ids: Set<String>) {
         val t0 = System.currentTimeMillis()
         val from = t0 - 2 * 3_600_000L
-        val until = t0 + 30 * 3_600_000L
+        // Box : 8 h à venir et des résumés plus courts (le guide reste en mémoire).
+        val light = Prefs.lightDevice
+        val until = t0 + (if (light) 8 else 30) * 3_600_000L
+        val descMax = if (light) 120 else 300
         val out = HashMap<String, MutableList<Program>>()
         runCatching {
             GZIPInputStream(file.inputStream().buffered(64 * 1024)).use { input ->
@@ -125,7 +128,7 @@ object Epg {
                             title = null; desc = null
                         }
                         "title" -> if (keep && title == null) title = p.nextText()
-                        "desc" -> if (keep && desc == null) desc = p.nextText().take(300)
+                        "desc" -> if (keep && desc == null) desc = p.nextText().take(descMax)
                     } else if (p.eventType == XmlPullParser.END_TAG && p.name == "programme" && keep) {
                         val t = title
                         if (t != null) out.getOrPut(channel!!) { ArrayList() } += Program(start, end, t, desc)

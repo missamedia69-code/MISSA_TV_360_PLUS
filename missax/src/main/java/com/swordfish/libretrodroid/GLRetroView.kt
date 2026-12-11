@@ -102,7 +102,7 @@ class GLRetroView(
             data.savesDirectory,
             data.variables,
             buildShader(data.shader),
-            getDefaultRefreshRate(),
+            data.screenRefreshRate ?: getDefaultRefreshRate(),
             data.preferLowLatencyAudio,
             data.gameVirtualFiles.isNotEmpty(),
             data.enableMicrophone,
