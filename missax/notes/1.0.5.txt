@@ -1,0 +1,4 @@
+• Radio, Musique et Podcasts : un vrai lecteur en grand (pochette, gros boutons, file d'attente en vignettes). Sur TV, il s'ouvre dès que vous lancez une écoute.
+• Radio : chaque station a maintenant un logo. Si le sien est introuvable, l'icône de son site ou une vignette à ses couleurs prend le relais.
+• Page d'un podcast plus soignée sur TV : boutons « Écouter » et favori à taille normale.
+• Vidéos et chaînes en direct : mémoire tampon plus grande, pour moins de coupures quand le réseau ralentit.

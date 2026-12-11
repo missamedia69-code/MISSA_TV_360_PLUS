@@ -162,7 +162,7 @@ fun SearchScreen() {
                     else -> stringResource(R.string.search_already_in, universeName)
                 }
                 ItemRow(title, items) { item ->
-                    if (item.apiName == Radio.API_NAME) Audio.play(context, items, items.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.RADIO)
+                    if (item.apiName == Radio.API_NAME) { Audio.play(context, items, items.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.RADIO); openPlayerOnTv(context) }
                     else Play.open(context, item, items)
                 }
             }

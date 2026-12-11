@@ -97,6 +97,7 @@ fun RadioScreen() {
     fun play(item: XItem, queue: List<XItem>) {
         if (item.apiName != Radio.API_NAME) return Play.open(context, item, queue)
         Audio.play(context, queue, queue.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.RADIO)
+        openPlayerOnTv(context)
     }
     val fav: (XItem) -> Unit = { Library.toggleFavorite(it, "radio") }
 
@@ -215,10 +216,7 @@ private fun RadioHero(s: XItem, favorite: Boolean, tv: Boolean, onFavorite: () -
             listOf(Color(0xFF0F766E), Color(0xFF3730A3), Color(0xFF1E1B4B))), shape).padding(if (compact) 14.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 22.dp),
     ) {
-        Box(Modifier.size(if (compact) 104.dp else 128.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x33000000)), contentAlignment = Alignment.Center) {
-            Text(s.name.take(2).uppercase(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
-            s.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-        }
+        StationLogo(s, Modifier.size(if (compact) 104.dp else 128.dp), corner = 18.dp, initialsSize = 30.sp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Equalizer(size = 14.dp)
@@ -253,10 +251,7 @@ private fun StationTile(item: XItem, favorite: Boolean, onLongClick: () -> Unit,
                 .then(if (playing) Modifier.border(2.dp, XColors.Accent, shape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Text(item.name.take(2).uppercase(), color = XColors.TextDim, fontSize = 16.sp, fontWeight = FontWeight.Black)
-            item.poster?.let {
-                AsyncImage(it, null, Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(13.dp)), contentScale = ContentScale.Fit)
-            }
+            StationLogo(item, Modifier.fillMaxSize().padding(6.dp))
             if (favorite) Text("♥", color = XColors.Accent, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
             // La station écoutée : liseré et petites barres qui bougent.
             if (playing) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(5.dp)) { Equalizer(size = 14.dp) }

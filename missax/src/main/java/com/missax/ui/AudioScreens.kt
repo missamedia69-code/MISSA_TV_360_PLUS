@@ -1,6 +1,8 @@
 package com.missax.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,7 +128,30 @@ fun Cover(url: String?, size: Int) {
     }
 }
 
-/** Écoute en cours : pochette, avance, file d'attente, vitesse (podcasts), minuterie, clip. */
+/** Sur TV, lancer une écoute ouvre le lecteur en grand (la petite barre seule ne suffisait pas). */
+fun openPlayerOnTv(context: android.content.Context) {
+    if (Device.isTv(context) && Nav.current != Screen.NowPlaying) Nav.open(Screen.NowPlaying)
+}
+
+/** Grande pochette du lecteur : logo de la radio (avec ses secours) ou pochette du titre. */
+@Composable
+private fun BigCover(item: XItem?, artwork: String?, size: androidx.compose.ui.unit.Dp) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(Modifier.size(size).clip(shape).background(XColors.Surface), contentAlignment = Alignment.Center) {
+        if (item != null && item.apiName == com.missax.core.audio.Radio.API_NAME) {
+            StationLogo(item, Modifier.fillMaxSize(), corner = 24.dp, initialsSize = (size.value / 4).sp)
+        } else {
+            Text("♪", color = XColors.TextDim, fontSize = (size.value / 3).sp)
+            (artwork ?: item?.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        }
+    }
+}
+
+/**
+ * Écoute en cours, en grand : fond tiré de la pochette, grande pochette, titre, avance ou badge
+ * « En direct », gros boutons, vitesse (podcasts), minuterie, clip, et la suite de la file.
+ * Côte à côte sur TV et tablette, l'un sous l'autre sur téléphone.
+ */
 @Composable
 fun NowPlayingScreen() {
     val context = LocalContext.current
@@ -135,83 +160,191 @@ fun NowPlayingScreen() {
     val pb = rememberPlayback()
     val audio = state.audio
     if (audio == null) {
-        LaunchedEffect(Unit) { Nav.back() }
+        // Ouvert dès le choix : l'écoute peut mettre un instant à démarrer (épisode, flux à
+        // trouver). On attend 6 s avant de refermer, au lieu de se refermer aussitôt.
+        LaunchedEffect(Unit) {
+            delay(6_000)
+            if (XPlayer.state.value.audio == null && Nav.current == Screen.NowPlaying) Nav.back()
+        }
+        Box(Modifier.fillMaxSize().background(XColors.Background), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.loading), color = XColors.TextDim, fontSize = 16.sp)
+        }
         return
     }
+    val wide = Device.wide(context)
+    val tv = remember { Device.isTv(context) }
+    val light = com.missax.core.Prefs.lightDevice
+    val item = q.current
+    val art = audio.artwork ?: item?.poster
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
-    LazyColumn(
-        Modifier.fillMaxSize().background(XColors.Background).statusBarsPadding(),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Cover(audio.artwork, 180)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(when (audio.kind) {
-                            AudioInfo.Kind.RADIO -> R.string.universe_radio_title
-                            AudioInfo.Kind.MUSIC -> R.string.universe_music_title
-                            AudioInfo.Kind.PODCAST -> R.string.universe_podcasts_title
-                        }).uppercase(),
-                        color = XColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    )
-                    Text(state.title, color = XColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    audio.artist?.let { Text(it, color = XColors.TextDim, fontSize = 15.sp, maxLines = 2) }
-                    if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp)
-                    if (q.sleepAt > 0) {
-                        val min = ((q.sleepAt - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)
-                        Text(stringResource(R.string.sleep_in, min), color = XColors.Accent, fontSize = 14.sp)
-                    }
+    val glow = when (audio.kind) {
+        AudioInfo.Kind.RADIO -> Color(0xFF0F766E)
+        AudioInfo.Kind.MUSIC -> Color(0xFF7C3AED)
+        AudioInfo.Kind.PODCAST -> Color(0xFFB45309)
+    }
+
+    Box(Modifier.fillMaxSize().background(XColors.Background)) {
+        // Fond : la pochette agrandie et assombrie (floutée quand l'appareil le permet).
+        if (art != null && (item?.apiName != com.missax.core.audio.Radio.API_NAME)) {
+            AsyncImage(
+                art, null,
+                Modifier.fillMaxSize().then(
+                    if (!light && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(40.dp) else Modifier
+                ),
+                contentScale = ContentScale.Crop, alpha = if (light) 0.25f else 0.45f,
+            )
+        }
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(glow.copy(alpha = 0.55f), Color.Transparent), radius = 1400f)))
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color(0x66000000), Color(0xCC05070C), XColors.Background))))
+
+        val controls: @Composable (Int) -> Unit = { s ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (q.queue.size > 1) RoundIcon("⏮", size = s) { Audio.previous() }
+                if (pb.duration > 0) RoundIcon("↺", size = s) { XPlayer.seekBy(-15_000) }
+                RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true, size = s + 12, modifier = Modifier.focusRequester(playFocus)) { XPlayer.toggle() }
+                if (pb.duration > 0) RoundIcon("↻", size = s) { XPlayer.seekBy(30_000) }
+                if (q.queue.size > 1) RoundIcon("⏭", size = s) { Audio.next() }
+                if (wide) RoundIcon("✕", size = s - 6) { Audio.stop(); Nav.back() }
+            }
+        }
+        // Une seule ligne de réglages : clip (musique), vitesse (podcasts), minuterie.
+        val extras: @Composable () -> Unit = {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (item != null && Play.isMusic(item)) item {
+                    XButton(stringResource(R.string.see_clip), primary = false, modifier = Modifier.padding(end = 10.dp)) { Play.clip(context, item) }
                 }
-            }
-        }
-        item {
-            if (pb.duration > 0) {
-                Column {
-                    ProgressLine(pb.position.toFloat() / pb.duration, Modifier.fillMaxWidth().height(4.dp))
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Text(formatTime(pb.position), color = XColors.TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(formatTime(pb.duration), color = XColors.TextDim, fontSize = 12.sp)
-                    }
+                if (audio.kind == AudioInfo.Kind.PODCAST) {
+                    item { Text(stringResource(R.string.menu_speed), color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp)) }
+                    items(listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) { v -> Pill("${v}×".replace(".0×", "×"), pb.speed == v) { Audio.speed(v) } }
+                    item { Box(Modifier.padding(horizontal = 8.dp).width(1.dp).height(22.dp).background(XColors.Divider)) }
                 }
-            } else if (audio.kind == AudioInfo.Kind.RADIO && state.sources.isNotEmpty()) {
-                Badge(stringResource(R.string.badge_live), XColors.Live)
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (q.queue.size > 1) RoundIcon("⏮", size = 52) { Audio.previous() }
-                if (pb.duration > 0) RoundIcon("↺", size = 52) { XPlayer.seekBy(-15_000) }
-                RoundIcon(if (pb.playing) "❚❚" else "▶", primary = true, size = 64, modifier = Modifier.focusRequester(playFocus)) { XPlayer.toggle() }
-                if (pb.duration > 0) RoundIcon("↻", size = 52) { XPlayer.seekBy(30_000) }
-                if (q.queue.size > 1) RoundIcon("⏭", size = 52) { Audio.next() }
-                val item = q.current
-                if (item != null && Play.isMusic(item)) XButton(stringResource(R.string.see_clip), primary = false) { Play.clip(context, item) }
-            }
-        }
-        if (audio.kind == AudioInfo.Kind.PODCAST) item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Text(stringResource(R.string.menu_speed), color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, end = 4.dp)) }
-                items(listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) { v ->
-                    Pill("${v}×".replace(".0×", "×"), pb.speed == v) { Audio.speed(v) }
-                }
-            }
-        }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Text(stringResource(R.string.sleep_timer), color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, end = 4.dp)) }
+                item { Text(stringResource(R.string.sleep_timer), color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp)) }
                 items(listOf(15, 30, 45, 60, 90)) { m -> Pill("$m min", false) { Audio.sleep(m) } }
                 if (q.sleepAt > 0) item { Pill(stringResource(R.string.cancel), false) { Audio.sleep(0) } }
             }
         }
-        if (q.queue.size > 1) {
-            item { Text(stringResource(R.string.up_next), color = XColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-            itemsIndexed(q.queue, key = { i, it -> "$i|${it.url}" }) { i, it ->
-                QueueLine(it, i == q.index) { Audio.select(i) }
+
+        if (wide) {
+            // TV et tablette : tout tient dans l'écran, sans défiler. Pochette à gauche, infos,
+            // boutons et réglages à droite, la suite de la file en bas.
+            Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 40.dp, vertical = 18.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    BigCover(item, audio.artwork, if (tv) 180.dp else 210.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Info(state.title, audio, q, pb, playing = pb.playing, big = true)
+                        controls(46)
+                        extras()
+                    }
+                }
+                if (q.queue.size > 1) {
+                    Text(stringResource(R.string.up_next), color = XColors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                    // La suite en vignettes, la piste en cours en premier.
+                    val next = q.queue.indices.drop(q.index) + q.queue.indices.take(q.index)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(next, key = { "q$it" }) { i -> QueueCard(q.queue[i], i == q.index, wideCard = audio.kind == AudioInfo.Kind.PODCAST) { Audio.select(i) } }
+                    }
+                }
+            }
+        } else LazyColumn(
+            Modifier.fillMaxSize().statusBarsPadding(),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BigCover(item, audio.artwork, 230.dp)
+                    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) { Info(state.title, audio, q, pb, playing = pb.playing, big = false) }
+                }
+            }
+            item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { controls(52) } }
+            item { extras() }
+            if (q.queue.size > 1) {
+                item { Text(stringResource(R.string.up_next), color = XColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                itemsIndexed(q.queue, key = { i, it -> "$i|${it.url}" }) { i, it ->
+                    QueueLine(it, i == q.index) { Audio.select(i) }
+                }
             }
         }
+    }
+}
+
+/** Nature de l'écoute, titre, artiste, état, et l'avance (ou « En direct »). */
+@Composable
+private fun Info(title: String, audio: AudioInfo, q: Audio.State, pb: Playback, playing: Boolean, big: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (playing) Equalizer(size = 16.dp)
+            Text(
+                stringResource(when (audio.kind) {
+                    AudioInfo.Kind.RADIO -> R.string.universe_radio_title
+                    AudioInfo.Kind.MUSIC -> R.string.universe_music_title
+                    AudioInfo.Kind.PODCAST -> R.string.universe_podcasts_title
+                }).uppercase(),
+                color = XColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+            )
+        }
+        Text(title, color = XColors.Text, fontSize = if (big) 25.sp else 22.sp, lineHeight = if (big) 30.sp else 27.sp,
+            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        audio.artist?.let { Text(it, color = Color(0xFFCBD5E1), fontSize = if (big) 16.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        val state by XPlayer.state.collectAsState()
+        if (state.failed) Text(stringResource(R.string.audio_unavailable), color = XColors.Error, fontSize = 14.sp)
+        else if (state.sources.isEmpty()) Text(stringResource(R.string.loading), color = XColors.TextDim, fontSize = 14.sp)
+        if (q.sleepAt > 0) {
+            val min = ((q.sleepAt - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)
+            Text(stringResource(R.string.sleep_in, min), color = XColors.Accent, fontSize = 14.sp)
+        }
+        if (pb.duration > 0) {
+            Column(Modifier.padding(top = 4.dp)) {
+                ProgressLine(pb.position.toFloat() / pb.duration, Modifier.fillMaxWidth().height(5.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
+                    Text(formatTime(pb.position), color = XColors.TextDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(formatTime(pb.duration), color = XColors.TextDim, fontSize = 13.sp)
+                }
+            }
+        } else if (audio.kind == AudioInfo.Kind.RADIO && state.sources.isNotEmpty()) {
+            Badge(stringResource(R.string.badge_live), XColors.Live, Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** Vignette de la file (TV et tablette) : carrée (radio, musique) ou large avec le titre (épisodes). */
+@Composable
+private fun QueueCard(item: XItem, current: Boolean, wideCard: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    if (wideCard) {
+        Row(
+            Modifier.width(250.dp).height(70.dp).focusCard(shape, onClick = onClick).background(XColors.Surface, shape)
+                .then(if (current) Modifier.border(2.dp, XColors.Accent, shape) else Modifier).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Cover(item.poster, 54)
+            Column(Modifier.weight(1f)) {
+                if (current) Equalizer(size = 12.dp)
+                Text(item.name, color = if (current) XColors.Accent else XColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+            }
+        }
+        return
+    }
+    Column(Modifier.width(88.dp)) {
+        Box(
+            Modifier.size(88.dp).focusCard(shape, onClick = onClick).background(XColors.Surface, shape)
+                .then(if (current) Modifier.border(2.dp, XColors.Accent, shape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.apiName == com.missax.core.audio.Radio.API_NAME) StationLogo(item, Modifier.fillMaxSize(), corner = 14.dp, initialsSize = 18.sp)
+            else {
+                Text("♪", color = XColors.TextDim, fontSize = 28.sp)
+                item.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize().clip(shape), contentScale = ContentScale.Crop) }
+            }
+            if (current) Box(Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color(0xCC000000), RoundedCornerShape(7.dp)).padding(4.dp)) { Equalizer(size = 12.dp) }
+        }
+        Text(item.name, color = if (current) XColors.Accent else XColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -266,14 +399,27 @@ fun PodcastScreen(show: XItem) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val f = feed
-                if (f != null && f.episodes.isNotEmpty() && !playingHere) XButton("▶  " + stringResource(R.string.listen),
+            // TV et tablette : boutons compacts (« Écouter » en pastille, favori en étoile ronde),
+            // comme la bannière Radio ; les deux grands boutons à moitié d'écran étaient trop gros.
+            val f = feed
+            val canListen = f != null && f.episodes.isNotEmpty() && !playingHere
+            val fav = Library.keyOf(show) in favorite
+            if (wide) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (canListen) PillButton("▶   " + stringResource(R.string.listen), Modifier.focusRequester(first)) {
+                    Audio.podcast(context, show, f!!.episodes, 0)
+                    openPlayerOnTv(context)
+                }
+                RoundAction(if (fav) R.drawable.ic_star else R.drawable.ic_star_outline, stringResource(R.string.favorite), fav) {
+                    Library.toggleFavorite(show, "podcasts")
+                }
+            } else Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (canListen) XButton("▶  " + stringResource(R.string.listen),
                     modifier = Modifier.weight(1f).focusRequester(first)) {
-                    Audio.podcast(context, show, f.episodes, 0)
+                    Audio.podcast(context, show, f!!.episodes, 0)
+                    openPlayerOnTv(context)
                 }
                 XButton(
-                    (if (Library.keyOf(show) in favorite) "♥  " else "♡  ") + stringResource(R.string.favorite), primary = false,
+                    (if (fav) "♥  " else "♡  ") + stringResource(R.string.favorite), primary = false,
                     modifier = Modifier.weight(1f),
                 ) { Library.toggleFavorite(show, "podcasts") }
             }
@@ -290,6 +436,7 @@ fun PodcastScreen(show: XItem) {
                             val current = playingHere && Audio.state.value.current?.url == e.item.url
                             EpisodeLine(e, p?.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } ?: 0f, current) {
                                 Audio.podcast(context, show, feed!!.episodes, i)
+                                openPlayerOnTv(context)
                             }
                         }
                     }

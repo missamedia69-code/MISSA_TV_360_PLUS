@@ -51,10 +51,12 @@ object Play {
             item.apiName == Radio.API_NAME -> {
                 val list = queue.filter { it.apiName == Radio.API_NAME }.ifEmpty { listOf(item) }
                 Audio.play(context, list, list.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.RADIO)
+                openPlayerOnTv(context)
             }
             isMusic(item) -> {
                 val list = queue.filter { isMusic(it) }.ifEmpty { listOf(item) }
                 Audio.play(context, list, list.indexOf(item).coerceAtLeast(0), AudioInfo.Kind.MUSIC)
+                openPlayerOnTv(context)
             }
             else -> return false
         }
@@ -99,7 +101,7 @@ object Play {
     /** « Reprendre la lecture » : bon titre, bon épisode, bonne seconde. */
     fun resume(context: Context, entry: HistoryEntry) {
         val item = entry.xItem ?: return
-        if (entry.audio) return Audio.resume(context, entry)
+        if (entry.audio) { Audio.resume(context, entry); openPlayerOnTv(context); return }
         if (item.isYouTube && Stage.accepts(context)) return Stage.play(context, item)
         val app = context.applicationContext
         Nav.open(Screen.Player())

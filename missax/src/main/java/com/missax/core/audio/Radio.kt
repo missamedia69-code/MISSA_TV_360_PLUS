@@ -33,6 +33,19 @@ object Radio {
 
     fun fallbacks(item: XItem): List<String> = backups[item.url].orEmpty()
 
+    /** Logos de secours (url de la station -> images) : beaucoup de logos déclarés sont absents ou morts. */
+    private val logoBackups = ConcurrentHashMap<String, List<String>>()
+
+    /** Images à essayer dans l'ordre pour le logo de [item] : le sien, puis les secours. */
+    fun logos(item: XItem): List<String> =
+        (listOfNotNull(item.poster) + logoBackups[item.url].orEmpty()).distinct()
+
+    /** Icône du site de la station (service d'icônes de Google, 128 px). */
+    private fun siteIcon(homepage: String?): String? {
+        val host = runCatching { java.net.URI(homepage?.trim().orEmpty()).host }.getOrNull()?.removePrefix("www.")
+        return host?.takeIf { it.contains('.') }?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
+    }
+
     fun station(name: String, url: String, logo: String?, genre: String?) =
         XItem(name, url, API_NAME, logo?.takeIf { it.isNotBlank() }, TvType.Live, subtitle = genre?.takeIf { it.isNotBlank() }, live = true)
 
@@ -42,6 +55,7 @@ object Radio {
             val o = arr.getJSONObject(i)
             val url = o.getString("streamUrl")
             o.optJSONArray("fallbackUrls")?.let { a -> backups[url] = (0 until a.length()).map { a.getString(it) } }
+            o.optJSONArray("logoFallbackUrls")?.let { a -> logoBackups[url] = (0 until a.length()).map { a.getString(it) }.filter { it.isNotBlank() } }
             station(o.getString("name"), url, o.optString("logoUrl"), o.optString("genre"))
         }
     }.getOrElse { Log.w(TAG, "Sélection : $it"); emptyList() }.also { selection = it }
@@ -75,6 +89,7 @@ object Radio {
                 if (url.isBlank() || o.optInt("lastcheckok", 1) == 0) return@mapNotNull null
                 val tags = o.optString("tags").split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(3)
                 val country = o.optString("countrycode")
+                siteIcon(o.optString("homepage"))?.let { logoBackups[url] = listOf(it) }
                 station(o.optString("name").trim(), url, o.optString("favicon"),
                     (listOfNotNull(country.takeIf { it.isNotBlank() }) + tags).joinToString(" · "))
             }.distinctBy { it.name.lowercase() }

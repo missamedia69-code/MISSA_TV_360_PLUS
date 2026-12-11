@@ -24,11 +24,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -199,3 +201,48 @@ fun TopTen(title: String, tiles: List<com.missax.core.universe.Tile>, onTile: (c
 fun plainText(s: String): String =
     if ('<' !in s && '&' !in s) s
     else androidx.core.text.HtmlCompat.fromHtml(s, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString().replace(Regex("\n{2,}"), "\n").trim()
+
+/**
+ * Logo d'une radio : le logo déclaré, puis les logos de secours (icône du site), et si aucune image
+ * ne s'affiche, une vignette aux couleurs de la station avec ses initiales (demande du propriétaire :
+ * plusieurs radios n'avaient pas de logo).
+ */
+@Composable
+fun StationLogo(item: com.missax.core.catalog.XItem, modifier: Modifier = Modifier, corner: Dp = 13.dp, initialsSize: androidx.compose.ui.unit.TextUnit = 22.sp) {
+    val urls = remember(item.url, item.poster) { com.missax.core.audio.Radio.logos(item) }
+    var i by remember(item.url, item.poster) { mutableIntStateOf(0) }
+    val shape = RoundedCornerShape(corner)
+    Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
+        if (i >= urls.size) {
+            // Vignette de secours : deux teintes tirées du nom, initiales et petite onde radio.
+            val h = (item.name.lowercase().hashCode() and 0x7fffffff) % 360
+            val a = Color.hsv(h.toFloat(), 0.62f, 0.62f)
+            val b = Color.hsv(((h + 40) % 360).toFloat(), 0.70f, 0.32f)
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(a, b))), contentAlignment = Alignment.Center) {
+                Text(initialsOf(item.name), color = Color.White, fontSize = initialsSize, fontWeight = FontWeight.Black, maxLines = 1)
+                Text("((·))", color = Color(0xB3FFFFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+            }
+        } else {
+            // Fond clair discret une fois le logo arrivé (les logos sombres restent lisibles) ;
+            // pendant le chargement, les initiales sur fond sombre plutôt qu'une case blanche vide.
+            var loaded by remember(urls[i]) { mutableStateOf(false) }
+            Box(Modifier.fillMaxSize().background(if (loaded) Color(0xFFF1F5F9) else XColors.SurfaceHigh), contentAlignment = Alignment.Center) {
+                if (!loaded) Text(initialsOf(item.name), color = XColors.TextDim, fontSize = initialsSize, fontWeight = FontWeight.Black, maxLines = 1)
+            }
+            AsyncImage(
+                model = urls[i], contentDescription = item.name,
+                modifier = Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit,
+                onError = { i++ }, onSuccess = { loaded = true },
+            )
+        }
+    }
+}
+
+/** Initiales d'un nom de radio : « Radio Nova » -> « RN », « NRJ » -> « NRJ ». */
+private fun initialsOf(name: String): String {
+    val words = name.map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").split(' ').filter { it.isNotBlank() }
+    if (words.isEmpty()) return "♪"
+    if (words.size == 1) return words[0].take(3).uppercase()
+    return words.take(3).joinToString("") { it.take(1) }.uppercase()
+}

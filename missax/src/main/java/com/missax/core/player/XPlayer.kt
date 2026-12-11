@@ -116,13 +116,15 @@ object XPlayer {
             setEnableDecoderFallback(true)
             setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         }
-        // Démarrage dès 1 s d'image en mémoire (2,5 s par défaut) : le zapping gagne ~1,5 s
-        // (objectif < 2 s, section 15) ; après une coupure, on attend 2 s pour ne pas hoqueter.
-        // Box 1 Go : 30 s au plus et 24 Mo de tampon (un MKV à 15 Mbit/s ferait 90 Mo en 50 s).
+        // Mémoire tampon (1.0.5, demande du propriétaire : moins de coupures ressenties) :
+        // - réserve visée 25 à 80 s (box légère : 15 à 40 s, 32 Mo au plus : un MKV à 15 Mbit/s
+        //   ferait 90 Mo en 50 s sur une box 1-2 Go) ;
+        // - démarrage dès 1,5 s d'image (2,5 s par défaut) : le zapping reste rapide ;
+        // - après une coupure, 4 s de réserve avant de repartir, pour ne pas hoqueter en boucle.
         val light = com.missax.core.Prefs.lightDevice
         val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(if (light) 10_000 else 15_000, if (light) 30_000 else 50_000, 1_000, 2_000)
-            .apply { if (light) setTargetBufferBytes(24 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false) }
+            .setBufferDurationsMs(if (light) 15_000 else 25_000, if (light) 40_000 else 80_000, 1_500, 4_000)
+            .apply { if (light) setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false) }
             .build()
         val player = ExoPlayer.Builder(context, renderers)
             .setLoadControl(loadControl)
@@ -283,6 +285,14 @@ object XPlayer {
                     XSource.Kind.DASH -> setMimeType(MimeTypes.APPLICATION_MPD)
                     else -> guessMime(src.url)?.let { setMimeType(it) }
                 }
+                // Directs (chaînes TV, flux HLS) : rester au moins 12 s derrière le direct (10 s sur
+                // box légère), une réserve qui absorbe les ralentissements du réseau. Sans effet
+                // sur les films et séries.
+                setLiveConfiguration(
+                    MediaItem.LiveConfiguration.Builder()
+                        .setMinOffsetMs(if (com.missax.core.Prefs.lightDevice) 10_000 else 12_000)
+                        .build()
+                )
                 setSubtitleConfigurations(subtitles.map { sub ->
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
                         .setMimeType(subtitleMime(sub.url))
