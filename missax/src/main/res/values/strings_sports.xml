@@ -19,7 +19,7 @@
     <string name="sports_reminder_channel">Rappels de matchs</string>
     <string name="sports_reminder_text">Le match commence dans 15 minutes.</string>
     <string name="sports_watch">Regarder</string>
-    <string name="sports_no_stream">Aucune diffusion trouvée pour l’instant.</string>
+    <string name="sports_no_stream">Aucune diffusion de ce match trouvée pour l’instant.</string>
     <string name="sports_see_streams">Voir toutes les diffusions</string>
     <string name="sports_stream_found">Diffusion trouvée</string>
     <string name="sports_live_now">En direct maintenant</string>
@@ -36,4 +36,9 @@
     <string name="sports_ext">Extension · %1$s</string>
     <string name="sports_channel">Chaîne · %1$s</string>
     <string name="sports_searching">Recherche dans les extensions…</string>
+    <string name="sports_match_streams">Diffusions de ce match (%1$d)</string>
+    <string name="sports_maybe_channels">Chaînes qui diffusent souvent : %1$s</string>
+    <string name="sports_maybe_channels_hint">Sans garantie : ce match n’y passe pas forcément.</string>
+    <string name="sports_no_replay">Aucune rediffusion trouvée pour ce match.</string>
+    <string name="sports_none_working">Aucune diffusion de ce match ne fonctionne pour l’instant. Réessayez dans quelques minutes.</string>
 </resources>

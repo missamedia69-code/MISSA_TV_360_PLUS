@@ -202,6 +202,7 @@ object XPlayer {
         _state.value = State(title, sources, meta = meta, audio = audio)
         if (sources.isEmpty()) {
             _state.value = _state.value.copy(failed = true)
+            gaveUp()
             return
         }
         com.missax.core.account.Contact.noteWatched()
@@ -221,6 +222,25 @@ object XPlayer {
                 prepare(context, i)
             }
         }
+    }
+
+    /**
+     * Relais quand le titre en cours n'a plus rien de lisible (Sports : un même match a
+     * plusieurs diffusions ; si l'une ne donne aucun lien ou que tous échouent, on passe à la
+     * suivante au lieu de laisser un écran d'erreur). Lié à [meta] : ne joue que pour ce titre-là.
+     */
+    private var giveUpFor: PlayMeta? = null
+    private var giveUp: (() -> Unit)? = null
+
+    fun onGiveUp(meta: PlayMeta, action: () -> Unit) { giveUpFor = meta; giveUp = action }
+
+    /** Appelé quand plus aucune source ne viendra pour le titre en cours. */
+    fun gaveUp() {
+        val s = _state.value
+        val action = giveUp ?: return
+        if (!s.failed || s.meta == null || s.meta !== giveUpFor) return
+        giveUp = null; giveUpFor = null
+        main.launch { action() }
     }
 
     /** Heures des derniers retours au direct (voir onPlayerError). */
@@ -243,6 +263,7 @@ object XPlayer {
         } else {
             // Index placé à la fin : les sources ajoutées ensuite reprendront à partir de là.
             _state.value = s.copy(index = s.sources.size - 1, failed = true, notice = null)
+            if (!Links.searching) gaveUp()
         }
     }
 
@@ -396,6 +417,7 @@ object XPlayer {
             clearMediaItems()
         }
         _state.value = State()
+        giveUp = null; giveUpFor = null
         com.missax.core.catalog.Catalog.pauseForPlayback(false)
     }
 

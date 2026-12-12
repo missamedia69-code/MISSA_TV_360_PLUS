@@ -40,7 +40,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -171,13 +170,19 @@ private fun Matches(matches: List<Sports.Match>, loaded: Boolean, onRefresh: () 
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
 
     // Lien match ↔ diffusions des extensions, calculé en arrière-plan.
+    // Les liens précédents restent affichés pendant le recalcul : remis à vide à chaque
+    // rafraîchissement des scores (60 s), un clic tombait sur « aucune diffusion » et sur des
+    // chaînes au hasard au lieu du direct du match.
     val items = sportItems()
-    val links by produceState(emptyMap<String, List<XItem>>(), matches, items) {
-        value = withContext(Dispatchers.Default) {
+    var links by remember { mutableStateOf(emptyMap<String, List<XItem>>()) }
+    LaunchedEffect(matches, items) {
+        val fresh = withContext(Dispatchers.Default) {
             val index = SportsLinks.index(items)
             // S'arrête dès qu'on quitte la rubrique ou que les listes changent.
             matches.associate { ensureActive(); it.id to SportsLinks.linked(it, index) }.filterValues { it.isNotEmpty() }
         }
+        // Catalogue pas encore relu (liste vide) : on garde ce qu'on avait.
+        if (items.isNotEmpty() || links.isEmpty()) links = fresh
     }
     val teams = SportsFavorites.teams()
     val comps = SportsFavorites.competitions()
@@ -387,8 +392,10 @@ private sealed interface Found {
 }
 
 /**
- * « Où regarder » : diffusions reliées au match, chaînes qui détiennent la compétition, puis
- * recherche dans les extensions ; « Regarder » lance la première. Étoiles et rappel.
+ * « Où regarder » : d'abord les diffusions de CE match (titres d'extensions qui citent les deux
+ * équipes, ou l'épreuve) ; « Regarder » les essaie dans l'ordre jusqu'à la première qui marche.
+ * Les chaînes qui détiennent habituellement la compétition viennent à part, annoncées comme
+ * « sans garantie » : elles ne sont jamais lancées à la place du match. Étoiles et rappel.
  */
 @Composable
 private fun WhereToWatch(m: Sports.Match, linked: List<XItem>, onClose: () -> Unit, onSeeStreams: () -> Unit) {
@@ -397,23 +404,16 @@ private fun WhereToWatch(m: Sports.Match, linked: List<XItem>, onClose: () -> Un
     val tv by LiveTv.state.collectAsState()
     val unreliable by Channels.unreliable
     val sportChannels = remember(tv.channels) { tv.channels.filter { it.group.contains("Sport", true) } }
-    val held = remember(m.id, sportChannels, unreliable) { SportsLinks.channels(m, sportChannels, unreliable) }
+    val held = remember(m.id, sportChannels, unreliable) {
+        SportsLinks.channels(m, sportChannels, unreliable).filter { it.url !in unreliable }.distinctBy { it.url }
+    }
     val query = if (m.isTeamMatch) m.home!!.name else m.searchText
     val results by remember(m.id) { Search.search(query) }.collectAsState(Search.Results(pending = 1))
-    val searched = remember(results) {
-        val all = results.bySource.flatMap { it.second }
-        if (m.isTeamMatch) SportsLinks.items(m, all) else all.take(8)
-    }
-    val found: List<Found> = (linked + searched).distinctBy { it.apiName + it.url }.map { Found.Ext(it) } +
-        (held + results.channels.filter { it.url !in unreliable }).distinctBy { it.url }.map { Found.Tv(it) }
+    // Résultats de recherche : seulement ceux qui citent ce match (jamais « les 8 premiers »).
+    val searched = remember(results, m.id) { SportsLinks.items(m, results.bySource.flatMap { it.second }) }
+    val streams = remember(linked, searched) { (linked + searched).distinctBy { it.apiName + it.url } }
     val title = if (m.isTeamMatch) "${m.home!!.name} – ${m.away!!.name}" else (m.title ?: m.competition)
-    fun play(f: Found) {
-        onClose()
-        when (f) {
-            is Found.Tv -> playChannel(f.ch, sportChannels.ifEmpty { listOf(f.ch) })
-            is Found.Ext -> Play.direct(context, f.item)
-        }
-    }
+    val finished = m.state == Sports.State.FINISHED
 
     XDialog(onClose, width = 760.dp) {
         DialogTitle(title)
@@ -438,19 +438,38 @@ private fun WhereToWatch(m: Sports.Match, linked: List<XItem>, onClose: () -> Un
                 }
             }
         }
-        if (found.isNotEmpty()) XButton("▶  " + stringResource(R.string.sports_watch)) { play(found.first()) }
+        if (streams.isNotEmpty()) XButton("▶  " + stringResource(R.string.sports_watch)) {
+            onClose(); Play.firstWorking(context, streams, title)
+        }
         if (results.pending > 0) DialogText(stringResource(R.string.sports_searching), dim = true)
-        else if (found.isEmpty()) {
-            DialogText(stringResource(R.string.sports_no_stream))
+        else if (streams.isEmpty()) {
+            DialogText(stringResource(if (finished) R.string.sports_no_replay else R.string.sports_no_stream))
             ActionLink(stringResource(R.string.sports_see_streams), icon = "›", onClick = onSeeStreams)
         }
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            itemsIndexed(found) { i, f ->
-                val (label, detail) = when (f) {
-                    is Found.Tv -> f.ch.name to stringResource(R.string.sports_channel, f.ch.group)
-                    is Found.Ext -> f.item.name to stringResource(R.string.sports_ext, f.item.apiName)
+            if (streams.isNotEmpty()) item {
+                Text(stringResource(R.string.sports_match_streams, streams.size), color = XColors.Text, fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+            }
+            itemsIndexed(streams, key = { _, it -> "e" + it.apiName + it.url }) { i, item ->
+                // Choisie à la main : celle-ci d'abord, les suivantes en secours.
+                ChoiceRow(item.name, false, detail = stringResource(R.string.sports_ext, item.apiName),
+                    trailing = stringResource(R.string.source_n_of, i + 1, streams.size), radio = false) {
+                    onClose(); Play.firstWorking(context, listOf(item) + streams.drop(i + 1), title)
                 }
-                ChoiceRow(label, false, detail = detail, trailing = stringResource(R.string.source_n_of, i + 1, found.size), radio = false) { play(f) }
+            }
+            if (held.isNotEmpty() && !finished) {
+                item {
+                    Text(stringResource(R.string.sports_maybe_channels, m.competition), color = XColors.Text, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                    Text(stringResource(R.string.sports_maybe_channels_hint), color = XColors.TextDim, fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 2.dp))
+                }
+                items(held, key = { "c" + it.url }) { ch ->
+                    ChoiceRow(ch.name, false, detail = stringResource(R.string.sports_channel, ch.group), radio = false) {
+                        onClose(); playChannel(ch, sportChannels.ifEmpty { listOf(ch) })
+                    }
+                }
             }
         }
     }
@@ -541,7 +560,7 @@ private fun Streams(sportFilter: Sports.Sport?, onClearSport: () -> Unit) {
                         items(liveNow, key = { f -> if (f is Found.Tv) "c" + f.ch.url else "e" + (f as Found.Ext).item.let { it.apiName + it.url } }) { f ->
                             when (f) {
                                 is Found.Tv -> ChannelCard(f.ch, false, Modifier.onFocusChanged { if (it.isFocused) focused = f.ch }) { playChannel(f.ch, channels) }
-                                is Found.Ext -> PosterCard(f.item, horizontal = false) { Play.direct(context, f.item) }
+                                is Found.Ext -> PosterCard(f.item, horizontal = false) { Play.firstWorking(context, listOf(f.item)) }
                             }
                         }
                     }
@@ -549,7 +568,10 @@ private fun Streams(sportFilter: Sports.Sport?, onClearSport: () -> Unit) {
             }
         }
         items(shownRows, key = { it.first }) { (r, list) ->
-            RowSection(stringResource(r), list, horizontal = false, onSeeAll = null) { Play.direct(context, it.item) }
+            // Une tuile peut réunir plusieurs extensions pour le même titre : la sienne d'abord, les autres en secours.
+            RowSection(stringResource(r), list, horizontal = false, onSeeAll = null) { t ->
+                Play.firstWorking(context, listOf(t.item) + t.sources.filter { it.apiName != t.item.apiName || it.url != t.item.url })
+            }
         }
         if (channels.isNotEmpty()) item {
             Column(Modifier.padding(vertical = 8.dp)) {

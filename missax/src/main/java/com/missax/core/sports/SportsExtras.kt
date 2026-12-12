@@ -152,8 +152,12 @@ object SportsLinks {
      */
     fun items(m: Sports.Match, items: List<XItem>): List<XItem> = linked(m, index(items))
 
+    /** Titres qui ne sont pas le direct (résumés, rediffusions) : jamais proposés pour un match pas encore fini. */
+    private val notLive = Regex(" (replay|replays|highlights?|resume|rediff|rediffusion|full match|full game|extended|condensed|recap|temps forts) ")
+
     fun linked(m: Sports.Match, items: List<Indexed>): List<XItem> {
         val live = m.state == Sports.State.LIVE
+        val finished = m.state == Sports.State.FINISHED
         val match: (String) -> Boolean = if (m.isTeamMatch) {
             val h = keys(m.home); val a = keys(m.away)
             if (h.isEmpty() || a.isEmpty()) return emptyList();
@@ -167,11 +171,16 @@ object SportsLinks {
             val it = x.item
             val text = x.text
             if (!match(text)) return@mapNotNull null
+            val replay = notLive.containsMatchIn(text)
+            if (replay && !finished) return@mapNotNull null
+            // Le type annoncé par l'extension compte ; le mot « LIVE » dans un titre, non : certaines
+            // extensions l'écrivent partout, même quand leur flux n'est qu'une image d'attente.
             var bonus = 0
-            if (it.live || text.contains(" live ")) bonus += if (live) 2 else 1
-            if (text.contains(" upcoming ")) bonus -= if (live) 2 else 0
+            if (it.live) bonus += if (finished) 0 else 2
+            if (replay) bonus += 1
+            if (text.contains(" upcoming ") && live) bonus -= 3
             bonus to it
-        }.sortedByDescending { it.first }.map { it.second }.distinctBy { it.apiName + it.url }.take(8)
+        }.sortedByDescending { it.first }.map { it.second }.distinctBy { it.apiName + it.url }.take(12)
     }
 
     /** Chaînes qui diffusent habituellement la compétition (détenteurs des droits). */

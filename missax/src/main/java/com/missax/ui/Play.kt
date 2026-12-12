@@ -165,6 +165,51 @@ object Play {
         }
     }
 
+    /**
+     * Sports : lit la première diffusion de [items] qui marche. Une diffusion sans lien, ou dont
+     * tous les liens échouent, passe la main à la suivante ; si aucune ne marche, le lecteur se
+     * ferme sur un message clair (jamais une autre fiche ou une autre chaîne à la place du match).
+     */
+    fun firstWorking(context: Context, items: List<XItem>, title: String = items.firstOrNull()?.name.orEmpty()) {
+        val list = items.filter { !it.isYouTube && it.apiName != Radio.API_NAME }
+        if (list.isEmpty()) return
+        val app = context.applicationContext
+        val where = universe
+        com.missax.core.player.XPlayer.loading(title)
+        Nav.open(Screen.Player())
+        fun attempt(i: Int) {
+            if (Nav.current !is Screen.Player) return
+            if (i >= list.size) {
+                com.missax.core.player.XPlayer.stop()
+                if (Nav.current is Screen.Player) Nav.back()
+                android.widget.Toast.makeText(app, app.getString(com.missax.R.string.sports_none_working), android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            val item = list[i]
+            com.missax.core.player.XPlayer.loading(item.name)
+            XApp.scope.launch {
+                val episodes = com.missax.core.plugins.PluginPopups.userAction { Details.load(item, 20_000) }?.let { PlayMeta.episodesOf(it) }.orEmpty()
+                val api = Details.resolve(item)
+                withContext(Dispatchers.Main) {
+                    val first = episodes.firstOrNull()
+                    if (Nav.current !is Screen.Player) return@withContext
+                    if (first == null || api == null) {
+                        android.util.Log.i("MissaXSports", "Diffusion ${i + 1}/${list.size} sans lien : ${item.apiName} · ${item.name}")
+                        attempt(i + 1)
+                    } else {
+                        val meta = PlayMeta(item, where, first.data, first.title, first.season, first.episode, 0L, episodes)
+                        com.missax.core.player.XPlayer.onGiveUp(meta) {
+                            android.util.Log.i("MissaXSports", "Diffusion ${i + 1}/${list.size} illisible : ${item.apiName} · ${item.name}")
+                            attempt(i + 1)
+                        }
+                        Links.play(app, api, meta)
+                    }
+                }
+            }
+        }
+        attempt(0)
+    }
+
     fun online(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
         val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false

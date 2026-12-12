@@ -36,4 +36,9 @@
     <string name="sports_ext">Extension · %1$s</string>
     <string name="sports_channel">Channel · %1$s</string>
     <string name="sports_searching">Searching extensions…</string>
+    <string name="sports_match_streams">Streams of this match (%1$d)</string>
+    <string name="sports_maybe_channels">Channels that often show: %1$s</string>
+    <string name="sports_maybe_channels_hint">No guarantee: this match may not be on them.</string>
+    <string name="sports_no_replay">No replay found for this match.</string>
+    <string name="sports_none_working">None of this match’s streams is working right now. Try again in a few minutes.</string>
 </resources>

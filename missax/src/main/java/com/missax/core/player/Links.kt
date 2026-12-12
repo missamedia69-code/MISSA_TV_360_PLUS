@@ -48,7 +48,11 @@ object Links {
     private var job: Job? = null
 
     /** Arrête la recherche de liens en cours (le lecteur se ferme). */
-    fun cancel() { job?.cancel(); job = null }
+    fun cancel() { job?.cancel(); job = null; searching = false }
+
+    /** Vrai tant que les extensions peuvent encore envoyer des liens pour le titre en cours. */
+    @Volatile var searching = false
+        private set
 
     /** Vidéo YouTube (Docs & Live, Enfants, bandes-annonces). */
     fun playYouTube(context: android.content.Context, videoId: String, title: String, meta: PlayMeta? = null) {
@@ -145,6 +149,7 @@ object Links {
         var started = false
         val firstAt = java.util.concurrent.atomic.AtomicLong(0L)
 
+        searching = true
         val lookup = launch(Dispatchers.IO) {
             withTimeoutOrNull(60_000) {
                 runCatching {
@@ -173,11 +178,17 @@ object Links {
                 started = true
                 withContext(Dispatchers.Main) { XPlayer.play(context, title, snapshot(), subsSnapshot()) }
             } else if (lookup.isCompleted) {
+                searching = false
                 withContext(Dispatchers.Main) { XPlayer.play(context, title, emptyList()) }
                 return@coroutineScope
             } else delay(150)
         }
         lookup.join()
-        withContext(Dispatchers.Main) { XPlayer.addSources(context, snapshot(), subsSnapshot()) }
+        searching = false
+        withContext(Dispatchers.Main) {
+            XPlayer.addSources(context, snapshot(), subsSnapshot())
+            // Tous les liens ont déjà échoué pendant la recherche : relais éventuel.
+            XPlayer.gaveUp()
+        }
     }
 }
