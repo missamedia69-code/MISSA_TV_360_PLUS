@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Réseau de MISSA X TV.
+  - Chaînes et extensions : beaucoup de flux IPTV ne sont qu'en http ; le clair reste permis.
+  - Serveur MISSA (licence, paiement, jetons de contenu) : https obligatoire, et seulement les
+    autorités de certification du système (jamais un certificat ajouté par l'utilisateur pour
+    intercepter le trafic). La licence est en plus signée (voir core/security) : même un faux
+    certificat ne peut pas fabriquer un abonnement.
+  - Pas d'épinglage de certificat : Cloudflare change d'autorité sans prévenir, un épinglage
+    raté couperait toutes les box d'un coup.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">missatv.pages.dev</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

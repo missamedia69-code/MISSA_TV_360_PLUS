@@ -8,6 +8,9 @@ import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import com.lagradost.cloudstream3.app
 import com.missax.BuildConfig
+import com.missax.core.security.DeviceKey
+import com.missax.core.security.LicenceVerifier
+import com.missax.core.security.SecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -84,6 +87,7 @@ object Licence {
     fun model() = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(80)
 
     private fun readSnapshot(ctx: Context): Snapshot? {
+        if (LicenceVerifier.enabled) return readSigned(ctx)
         val p = prefs(ctx)
         if (!p.contains("lastOk")) return null
         return Snapshot(
@@ -98,6 +102,28 @@ object Licence {
             lastOk = p.getLong("lastOk", 0),
             retired = p.getBoolean("retired", false),
             message = p.getString("message", "") ?: "",
+        )
+    }
+
+    /**
+     * Licence signée par le serveur, rangée dans le coffre chiffré : chaque lecture revérifie la
+     * signature et l'appareil. Fichier retouché, copié d'un autre appareil ou fabriqué : ignoré.
+     */
+    private fun readSigned(ctx: Context): Snapshot? {
+        val box = SecureStore.open(prefs(ctx).getString("signed", null))?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
+        val j = LicenceVerifier.verify(box.optString("licence"), box.optString("sig"), deviceId(ctx)) ?: return null
+        return Snapshot(
+            enforced = j.optBoolean("enforced", false),
+            state = j.optString("state"),
+            code = j.optString("code"),
+            trialEndsAt = j.optLong("trialEndsAt"),
+            expiresAt = j.optLong("expiresAt"),
+            graceEndsAt = j.optLong("graceEndsAt"),
+            payUrl = box.optString("payUrl"),
+            serverOffset = box.optLong("serverOffset"),
+            lastOk = box.optLong("lastOk"),
+            retired = j.optBoolean("retired", false),
+            message = box.optString("message"),
         )
     }
 
@@ -126,7 +152,8 @@ object Licence {
     /** Jeton d'accès aux contenus du site encore valable au moins 5 min, ou null. */
     fun contentToken(ctx: Context, now: Long = System.currentTimeMillis()): String? {
         val p = prefs(ctx)
-        val token = p.getString("contentToken", null)?.takeIf { it.isNotBlank() } ?: return null
+        val token = (SecureStore.open(p.getString("contentTokenS", null)) ?: p.getString("contentToken", null))
+            ?.takeIf { it.isNotBlank() } ?: return null
         return token.takeIf { p.getLong("contentTokenExpiresAt", 0) - now > 5 * 60_000 }
     }
 
@@ -135,7 +162,7 @@ object Licence {
         if (now - lastTry > REFRESH_MS || now < lastTry) return true
         // Jeton de contenu (12 h) renouvelé 30 min avant son expiration : jamais de 401.
         val p = prefs(ctx)
-        if (p.contains("contentToken") && p.getLong("contentTokenExpiresAt", 0) - now < 30 * 60_000 && now - lastTry > 60_000) return true
+        if ((p.contains("contentTokenS") || p.contains("contentToken")) && p.getLong("contentTokenExpiresAt", 0) - now < 30 * 60_000 && now - lastTry > 60_000) return true
         val s = readSnapshot(ctx) ?: return true
         val serverNow = now + s.serverOffset
         val next = listOf(s.trialEndsAt, s.expiresAt, s.graceEndsAt).filter { it > serverNow }.minOrNull()
@@ -147,21 +174,43 @@ object Licence {
         val p = prefs(ctx)
         p.edit().putLong("lastTry", System.currentTimeMillis()).apply()
         try {
+            val id = deviceId(ctx)
+            val nonce = DeviceKey.nonce()
             val sent = System.currentTimeMillis()
             val res = app.post(
                 API_BASE + "licence",
-                json = mapOf(
-                    "deviceId" to deviceId(ctx),
+                json = mapOf<String, Any>(
+                    "deviceId" to id,
                     "model" to model(),
                     "version" to version,
                     "android" to (Build.VERSION.RELEASE ?: ""),
-                ),
+                ) + DeviceKey.proof(ctx, id, nonce),
                 timeout = 15L,
             )
-            if (!res.isSuccessful) return@withContext false
+            if (!res.isSuccessful) {
+                Log.w(TAG, "Licence refusée : ${res.code} ${res.text.take(80)}")
+                return@withContext false
+            }
             val j = JSONObject(res.text)
             val received = System.currentTimeMillis()
             val serverTime = j.optLong("serverTime", received)
+            if (LicenceVerifier.enabled) {
+                // Seul le contenu signé décide ; réponse non signée ou retouchée : ignorée
+                // (comme une absence de réseau, la dernière licence valable reste en vigueur).
+                val signed = LicenceVerifier.verify(j.optString("licence"), j.optString("licenceSig"), id, nonce)
+                if (signed == null) {
+                    Log.w(TAG, "Licence non signée ou invalide : ignorée")
+                    return@withContext false
+                }
+                val box = JSONObject()
+                    .put("licence", j.optString("licence"))
+                    .put("sig", j.optString("licenceSig"))
+                    .put("payUrl", j.optString("payUrl"))
+                    .put("message", j.optString("message").take(500))
+                    .put("serverOffset", signed.optLong("serverTime", serverTime) - (sent + received) / 2)
+                    .put("lastOk", received)
+                p.edit().putString("signed", SecureStore.seal(box.toString())).apply()
+            }
             p.edit().apply {
                 putBoolean("enforced", j.optBoolean("enforced", false))
                 putString("state", j.optString("state"))
@@ -176,11 +225,12 @@ object Licence {
                 putBoolean("retired", j.optBoolean("retired", false))
                 putString("message", j.optString("message").take(500))
                 val token = j.optString("contentToken")
+                remove("contentToken") // ancien emplacement, en clair
                 if (token.isNotBlank()) {
-                    putString("contentToken", token)
+                    putString("contentTokenS", SecureStore.seal(token))
                     putLong("contentTokenExpiresAt", j.optLong("contentTokenExpiresAt"))
                 } else {
-                    remove("contentToken")
+                    remove("contentTokenS")
                     remove("contentTokenExpiresAt")
                 }
             }.apply()
@@ -259,7 +309,7 @@ object Licence {
     /** Appareils de l'abonnement (null : pas de réponse du serveur). */
     suspend fun devices(ctx: Context): Devices? = withContext(Dispatchers.IO) {
         runCatching {
-            val res = app.post(API_BASE + "devices", json = mapOf("deviceId" to deviceId(ctx)), timeout = 15L)
+            val res = app.post(API_BASE + "devices", json = deviceId(ctx).let { id -> mapOf<String, Any>("deviceId" to id) + DeviceKey.proof(ctx, id) }, timeout = 15L)
             val j = JSONObject(res.text)
             if (j.has("error")) return@runCatching null
             val arr = j.optJSONArray("devices")
@@ -282,7 +332,7 @@ object Licence {
 
     suspend fun detach(ctx: Context, code: String): DetachResult = withContext(Dispatchers.IO) {
         try {
-            val res = app.post(API_BASE + "devices/detach", json = mapOf("deviceId" to deviceId(ctx), "code" to code), timeout = 15L)
+            val res = app.post(API_BASE + "devices/detach", json = deviceId(ctx).let { id -> mapOf<String, Any>("deviceId" to id, "code" to code) + DeviceKey.proof(ctx, id) }, timeout = 15L)
             val j = runCatching { JSONObject(res.text) }.getOrNull() ?: return@withContext DetachResult.NETWORK
             when {
                 j.optBoolean("ok") -> DetachResult.OK

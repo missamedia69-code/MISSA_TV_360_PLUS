@@ -265,3 +265,14 @@ CREATE TABLE IF NOT EXISTS crash_apps (
   crash_id  INTEGER PRIMARY KEY,         -- crashes.id
   app       TEXT NOT NULL
 );
+
+-- Clé d'appareil (Keystore Android) de MISSA X TV 1.0.6+ : voir lib/security.js.
+CREATE TABLE IF NOT EXISTS device_keys (
+  id            TEXT PRIMARY KEY,          -- même empreinte que devices.id
+  pubkey        TEXT NOT NULL,             -- clé publique EC P-256 (SPKI, base64url)
+  registered_at INTEGER NOT NULL,
+  changed_at    INTEGER NOT NULL DEFAULT 0,
+  changes       INTEGER NOT NULL DEFAULT 0, -- remplacements (réinstallations, ou partage d'identifiant)
+  last_ts       INTEGER NOT NULL DEFAULT 0, -- dernier horodatage signé (anti-rejeu)
+  last_seen     INTEGER NOT NULL DEFAULT 0
+);

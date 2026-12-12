@@ -1,4 +1,5 @@
 import { issueToken, contentGatingMode, resetContentGatingCache } from "../../lib/gate.js";
+import { signLicence, checkDeviceProof } from "../../lib/security.js";
 import { missaxRoute, isMissax, legacyCutoff, isLegacyDevice, legacyBlockedResponse } from "../../lib/missax.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
@@ -19,6 +20,8 @@ import { missaxRoute, isMissax, legacyCutoff, isLegacyDevice, legacyBlockedRespo
 //   KPAY_WEBHOOK_SECRET             secret de signature des notifications KPay (secret)
 //   LICENCE_ENFORCED                "1" pour activer le blocage dans l'appli ; sinon tout est libre
 //   ADMIN_TOKEN                     facultatif : page /admin/ (jours offerts, statistiques, export)
+//   LICENCE_SIGNING_KEY             clé privée ECDSA P-384 (JWK) qui signe les licences de MISSA X TV
+//                                   (secret MISSA_LICENCE_SIGNING_KEY ; voir lib/security.js)
 
 const DAY = 24 * 60 * 60 * 1000;
 const TRIAL_MS = DAY;
@@ -115,6 +118,9 @@ async function licence(request, env) {
   if (!/^[a-f0-9]{64}$/.test(deviceId)) return json({ error: "bad_device" }, 400);
   const model = String(body.model || "").slice(0, 80);
   const now = Date.now();
+  // Clé d'appareil (MISSA X TV 1.0.6+) : identifiant copié dans une autre appli → refusé.
+  const refused = await checkDeviceProof(env, body, deviceId, json);
+  if (refused) return refused;
 
   let device = await env.DB.prepare("SELECT * FROM devices WHERE id = ?").bind(deviceId).first();
   if (!device) {
@@ -172,6 +178,7 @@ async function licence(request, env) {
       console.error("content token", e);
     }
   }
+  if (missax) await signLicence(env, st, deviceId, body.nonce);
   return json(st);
 }
 
@@ -1510,6 +1517,10 @@ async function detachesLeft(env, subId, now) {
 
 async function myDevices(request, env) {
   const body = await readJson(request);
+  if (/^[a-f0-9]{64}$/.test(String(body.deviceId || ""))) {
+    const refused = await checkDeviceProof(env, body, String(body.deviceId), json);
+    if (refused) return refused;
+  }
   const found = await subscriptionOf(env, String(body.deviceId || ""));
   if (!found) return json({ error: "bad_device" }, 400);
   if (!found.me) return json({ error: "unknown_device" }, 404);
@@ -1536,6 +1547,10 @@ async function myDevices(request, env) {
 
 async function detachDevice(request, env) {
   const body = await readJson(request);
+  if (/^[a-f0-9]{64}$/.test(String(body.deviceId || ""))) {
+    const refused = await checkDeviceProof(env, body, String(body.deviceId), json);
+    if (refused) return refused;
+  }
   const found = await subscriptionOf(env, String(body.deviceId || ""));
   if (!found) return json({ error: "bad_device" }, 400);
   if (!found.me || !found.sub) return json({ error: "no_subscription" }, 409);

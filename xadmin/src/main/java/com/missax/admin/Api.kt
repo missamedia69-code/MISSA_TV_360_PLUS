@@ -31,12 +31,20 @@ object Api {
         private set
 
     fun load(ctx: Context) {
-        token = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("token", "") ?: ""
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val sealed = p.getString("tokenS", null)
+        token = if (sealed != null) TokenVault.open(sealed).orEmpty() else {
+            // Ancien emplacement en clair : chiffré au passage.
+            (p.getString("token", "") ?: "").also { if (it.isNotEmpty()) save(ctx, it) }
+        }
     }
 
     fun save(ctx: Context, value: String) {
         token = value
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("token", value).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("token")
+            .putString("tokenS", TokenVault.seal(value))
+            .apply()
     }
 
     fun q(v: String) = URLEncoder.encode(v, "UTF-8")
@@ -133,3 +141,54 @@ fun JSONArray?.objects(): List<JSONObject> =
     if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
 fun JSONObject?.list(key: String): List<JSONObject> = this?.optJSONArray(key).objects()
+
+
+/**
+ * Jeton administrateur chiffré (AES-256-GCM, clé du Keystore Android, non exportable) : un
+ * téléphone sauvegardé, rooté ou analysé ne livre pas le jeton en clair.
+ */
+private object TokenVault {
+    private const val ALIAS = "missax_admin_token_v1"
+
+    private fun key(): javax.crypto.SecretKey? = runCatching {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? javax.crypto.SecretKey) ?: run {
+            val gen = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            gen.init(
+                android.security.keystore.KeyGenParameterSpec.Builder(
+                    ALIAS,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build()
+            )
+            gen.generateKey()
+        }
+    }.getOrNull()
+
+    private fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+    private fun unb64(s: String) = android.util.Base64.decode(s, android.util.Base64.NO_WRAP)
+
+    fun seal(text: String): String {
+        val k = key() ?: return "p:$text"
+        return runCatching {
+            val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(javax.crypto.Cipher.ENCRYPT_MODE, k)
+            "s:" + b64(c.iv) + "." + b64(c.doFinal(text.toByteArray(Charsets.UTF_8)))
+        }.getOrElse { "p:$text" }
+    }
+
+    /** null : jeton illisible (clé perdue) : il faudra le ressaisir. */
+    fun open(sealed: String): String? {
+        if (sealed.startsWith("p:")) return sealed.removePrefix("p:")
+        val k = key() ?: return null
+        return runCatching {
+            val (iv, ct) = sealed.removePrefix("s:").split('.', limit = 2)
+            val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(javax.crypto.Cipher.DECRYPT_MODE, k, javax.crypto.spec.GCMParameterSpec(128, unb64(iv)))
+            String(c.doFinal(unb64(ct)), Charsets.UTF_8)
+        }.getOrNull()
+    }
+}

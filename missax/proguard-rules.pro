@@ -24,3 +24,16 @@
 -keepclassmembers class * {
     @androidx.lifecycle.OnLifecycleEvent *;
 }
+
+# Durcissement (lot sécurité 1.0.6)
+# Tout le code de l'appli dans un seul paquet aux noms courts : sa structure (licence,
+# sécurité, paiement) ne se lit plus dans l'APK. Les classes nommées dans le manifeste et
+# celles gardées plus haut conservent leur nom.
+-repackageclasses 'x'
+-allowaccessmodification
+# Journaux de mise au point retirés de la version publiée (Log.w / Log.e restent : rapports
+# de plantage et diagnostic sur les box).
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
