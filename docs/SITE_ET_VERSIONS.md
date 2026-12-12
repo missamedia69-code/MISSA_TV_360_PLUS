@@ -145,7 +145,7 @@ Le `.gitignore` principal ignore les dossiers `captures/` d'Android Studio ;
 ### Tarifs
 
 La section « Tarifs » de la page d'accueil (essai gratuit 24 h, 1 000 FCFA par mois ou
-10 000 FCFA par an, 2 appareils, paiement Mobile Money ou carte via KPay) doit rester
+10 000 FCFA par an, 2 appareils, paiement Mobile Money via SebPay en Afrique, carte bancaire via Chariow ailleurs) doit rester
 identique en français et en anglais. Si les prix changent, modifiez aussi la question
 « Combien coûte l'application ? » de la FAQ.
 

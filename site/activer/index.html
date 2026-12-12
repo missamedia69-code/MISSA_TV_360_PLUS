@@ -135,7 +135,7 @@
     badCode: ["Code inconnu. Vérifiez le code affiché dans l'application.", "Unknown code. Check the code shown in the app."],
     net: ["Connexion impossible. Réessayez.", "Connection failed. Please try again."],
     notReady: ["Le paiement en ligne n'est pas encore ouvert. Contactez-nous.", "Online payment is not open yet. Please contact us."],
-    kpay: ["Le service de paiement ne répond pas. Réessayez dans un instant.", "The payment service is not responding. Try again shortly."],
+    payErr: ["Le service de paiement ne répond pas. Réessayez dans un instant.", "The payment service is not responding. Try again shortly."],
     redirect: ["Ouverture de la page de paiement…", "Opening the payment page…"],
     waiting: ["Paiement reçu ? Vérification en cours… Cette page se met à jour toute seule.", "Payment done? Checking… This page updates by itself."],
     done: ["C'est activé ! Vous pouvez revenir à l'application.", "Activated! You can go back to the app."],
@@ -221,7 +221,7 @@
     api("pay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code, plan: plan }) })
       .then(function (d) {
         if (d.gatewayUrl) { location.href = d.gatewayUrl; return; }
-        msg("payMsg", d.error === "payments_not_configured" ? t("notReady") : d.error === "unknown_code" ? t("badCode") : t("kpay"), "err");
+        msg("payMsg", d.error === "payments_not_configured" ? t("notReady") : d.error === "unknown_code" ? t("badCode") : t("payErr"), "err");
       }).catch(function () { msg("payMsg", t("net"), "err"); });
   }
   document.querySelectorAll(".pay").forEach(function (b) {

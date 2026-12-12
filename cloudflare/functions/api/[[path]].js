@@ -17,8 +17,6 @@ import { missaxRoute, isMissax, legacyCutoff, isLegacyDevice, legacyBlockedRespo
 //   SEBPAY_SECRET_KEY               clé secrète SebPay : sk_test_... ou sk_live_... (secret)
 //   SEBPAY_WEBHOOK_SECRET           secret de signature des webhooks SebPay : whsec_... (secret)
 //   SEBPAY_API_URL                  facultatif : autre adresse de l'API SebPay (sinon suit la clé)
-//   KPAY_API_KEY, KPAY_SECRET_KEY   ancien prestataire KPay, utilisé seulement sans clés SebPay
-//   KPAY_WEBHOOK_SECRET             secret de signature des notifications KPay (secret)
 //   LICENCE_ENFORCED                "1" pour activer le blocage dans l'appli ; sinon tout est libre
 //   ADMIN_TOKEN                     facultatif : page /admin/ (jours offerts, statistiques, export)
 //   LICENCE_SIGNING_KEY             clé privée ECDSA P-384 (JWK) qui signe les licences de MISSA X TV
@@ -44,12 +42,12 @@ const MAX_DEVICES = 2;
 // Un appareil sans nouvelles depuis 30 jours ne compte plus dans la limite des 2 appareils
 // (changement de TV ou de téléphone sans passer par le support).
 const DEVICE_STALE_MS = 30 * DAY;
-const KPAY_BASE = "https://admin.kpay.site/api/v1";
 // SebPay : deux serveurs séparés, choisis d'après la clé publique (pk_live_ → réel, sinon
 // bac à sable).
 const SEBPAY_LIVE = "https://newapi.sebpay.bj/api/v1";
 const SEBPAY_SANDBOX = "https://api.sandbox.sebpay.bj/api/v1";
-// Les paiements SebPay ont un identifiant qui commence par MTB-, ceux de KPay par MTV-.
+// Les paiements SebPay ont un identifiant qui commence par MTB- (MTV- : ancien prestataire KPay,
+// retiré ; ses paiements restent dans la base pour la comptabilité).
 const SEBPAY_PREFIX = "MTB-";
 
 // De 1 à 9 mois : 1 000 FCFA par mois (30 jours). Au-delà, c'est l'année : 10 000 FCFA
@@ -76,7 +74,6 @@ export async function onRequest(context) {
     if (path === "/pay" && request.method === "POST") return cors(await pay(request, env));
     if (path === "/link" && request.method === "POST") return cors(await link(request, env));
     if (path === "/redeem" && request.method === "POST") return cors(await redeem(request, env));
-    if (path === "/kpay-webhook" && request.method === "POST") return await webhook(request, env);
     if (path === "/sebpay-webhook" && request.method === "POST") return await sebpayWebhook(request, env);
     if (path === "/admin/grant" && request.method === "POST") return await adminGrant(request, env);
     if (path === "/admin/sebpay-customers" && request.method === "POST") return await adminSebpayCustomers(request, env);
@@ -173,7 +170,7 @@ async function licence(request, env) {
       update: v ? { version: String(v.version), versionCode: Number(v.versionCode) || 0, reminderAt: now, important: true } : null,
     });
   }
-  // Notification KPay perdue ? On demande l'état des paiements récents directement à KPay.
+  // Notification SebPay perdue ? On redemande l'état des paiements récents à SebPay.
   await reconcilePending(env, deviceId, now);
   const st = await deviceState(env, deviceId, now, request);
   // Formules proposées sur l'écran de blocage de l'appli (prix fixés ici, jamais par l'appli).
@@ -698,7 +695,7 @@ async function codeInfo(request, env) {
     state: st.state,
     expiresAt: st.expiresAt,
     trialEndsAt: st.trialEndsAt,
-    paymentsReady: sebpayReady(env) || kpayReady(env),
+    paymentsReady: sebpayReady(env),
     chariowReady: chariowReady(env),
     plans: Object.fromEntries(Object.entries(PLANS).filter(([k]) => k !== "month").map(([k, p]) => [k, {
       amount: p.amount, currency: p.currency, days: p.days,
@@ -706,7 +703,7 @@ async function codeInfo(request, env) {
   });
 }
 
-/** Crée le paiement (page de paiement hébergée SebPay, ou KPay sans SebPay) et renvoie son adresse. */
+/** Crée le paiement (page de paiement hébergée SebPay, Mobile Money en Afrique) et renvoie son adresse. */
 async function pay(request, env) {
   const body = await readJson(request);
   const code = normCode(body.code);
@@ -715,39 +712,8 @@ async function pay(request, env) {
   if (await isLegacyDevice(env, await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(code).first())) {
     return json({ error: "app_retired" }, 410);
   }
-  if (sebpayReady(env)) return await sebpayPay(request, env, code, body.plan, plan);
-  if (!kpayReady(env)) return json({ error: "payments_not_configured" }, 503);
-  const device = await env.DB.prepare("SELECT id FROM devices WHERE code = ?").bind(code).first();
-  if (!device) return json({ error: "unknown_code" }, 404);
-
-  const now = Date.now();
-  const externalId = "MTV-" + randomHex(10);
-  const origin = new URL(request.url).origin;
-  const returnUrl = `${origin}/activer/?code=${encodeURIComponent(code)}&retour=1`;
-
-  const res = await fetch(`${KPAY_BASE}/payments/init`, {
-    method: "POST",
-    headers: kpayHeaders(env),
-    body: JSON.stringify({
-      amount: plan.amount,
-      currency: plan.currency,
-      externalId,
-      returnUrl,
-      description: `MISSA X TV — abonnement ${plan.label} (${code})`,
-      metadata: { code, plan: body.plan },
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.gatewayUrl) {
-    console.error("KPay init", res.status, JSON.stringify(data));
-    return json({ error: "kpay_error" }, 502);
-  }
-  await env.DB.prepare(
-    `INSERT INTO payments (external_id, device_id, plan, amount, currency, kpay_ref, status, is_test, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
-  ).bind(externalId, device.id, body.plan, plan.amount, plan.currency, data.reference || data.id || null,
-    data.isTest ? 1 : 0, now).run();
-  return json({ gatewayUrl: data.gatewayUrl });
+  if (!sebpayReady(env)) return json({ error: "payments_not_configured" }, 503);
+  return await sebpayPay(request, env, code, body.plan, plan);
 }
 
 /** Ajoute un appareil à l'abonnement d'un autre appareil (2 appareils par abonnement). */
@@ -952,55 +918,11 @@ async function redeem(request, env) {
   return json({ ok: true, days, expiresAt: st.expiresAt });
 }
 
-// ---------------------------------------------------------------- KPay
+// ---------------------------------------------------------------- paiements
 
-/** Notification signée de KPay : seule source qui valide un paiement. */
-async function webhook(request, env) {
-  const raw = await request.text();
-  const sig = request.headers.get("x-kpay-signature") || "";
-  if (!env.KPAY_WEBHOOK_SECRET) return new Response("not configured", { status: 503 });
-  const expected = await hmacHex(env.KPAY_WEBHOOK_SECRET, raw);
-  if (!timingSafeEqual(sig.toLowerCase(), expected)) return new Response("invalid signature", { status: 400 });
-  let ev;
-  try { ev = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
-  if (!ev.externalId) return new Response("OK");
-  const status = String(ev.status || "").toUpperCase();
-  if (status === "COMPLETED") {
-    await applyCompleted(env, ev.externalId, Number(ev.amount), ev.reference || ev.paymentId);
-  } else if (status === "FAILED" || status === "CANCELLED") {
-    await env.DB.prepare("UPDATE payments SET status = ? WHERE external_id = ? AND status = 'PENDING'")
-      .bind(status, ev.externalId).run();
-  }
-  return new Response("OK");
-}
-
-/** Interroge KPay pour les paiements en attente (au plus toutes les 15 s, pendant 2 h). */
+/** Paiements en attente de cet appareil : on redemande leur état à SebPay. */
 async function reconcilePending(env, deviceId, now) {
   if (sebpayReady(env)) await sebpayReconcile(env, deviceId, now);
-  if (!kpayReady(env)) return;
-  const { results } = await env.DB.prepare(
-    `SELECT external_id, kpay_ref FROM payments
-     WHERE device_id = ? AND status = 'PENDING' AND created_at > ? AND last_check < ? AND kpay_ref IS NOT NULL
-       AND external_id LIKE 'MTV-%'
-     LIMIT 3`
-  ).bind(deviceId, now - 2 * 60 * 60 * 1000, now - 15000).all();
-  for (const p of results || []) {
-    await env.DB.prepare("UPDATE payments SET last_check = ? WHERE external_id = ?").bind(now, p.external_id).run();
-    try {
-      const res = await fetch(`${KPAY_BASE}/payments/${encodeURIComponent(p.kpay_ref)}`, { headers: kpayHeaders(env) });
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (data.externalId && data.externalId !== p.external_id) continue;
-      const status = String(data.status || "").toUpperCase();
-      if (status === "COMPLETED") await applyCompleted(env, p.external_id, Number(data.amount), data.reference);
-      else if (status === "FAILED" || status === "CANCELLED") {
-        await env.DB.prepare("UPDATE payments SET status = ? WHERE external_id = ? AND status = 'PENDING'")
-          .bind(status, p.external_id).run();
-      }
-    } catch (e) {
-      console.error("KPay status", e);
-    }
-  }
 }
 
 /** Valide un paiement une seule fois et prolonge l'abonnement de l'appareil. */
@@ -1010,8 +932,8 @@ async function applyCompleted(env, externalId, amount, reference) {
   const plan = Object.prototype.hasOwnProperty.call(PLANS, payment.plan) ? PLANS[payment.plan] : null;
   if (!plan) return;
   // Le montant est fixé par ce serveur à la création (le client ne peut pas le changer sur
-  // la page KPay). En Mobile Money hors zone XAF/XOF, KPay peut le convertir dans la devise
-  // de l'opérateur : on le note seulement.
+  // la page de paiement). En Mobile Money hors zone XAF/XOF, il peut être converti dans la
+  // devise de l'opérateur : on le note seulement.
   if (amount !== payment.amount) console.log("Montant converti", externalId, amount);
   const now = Date.now();
   const upd = await env.DB.prepare(
@@ -1060,10 +982,6 @@ function keyShape(v) {
     masked: /…|\.\.\./.test(v),
     spaces: /\s/.test(v),
   };
-}
-
-function kpayReady(env) {
-  return !!(env.KPAY_API_KEY && env.KPAY_SECRET_KEY);
 }
 
 function sebpayLive(env) {
@@ -2073,14 +1991,6 @@ async function adminGrant(request, env) {
 }
 
 // ---------------------------------------------------------------- outils
-
-function kpayHeaders(env) {
-  return {
-    "X-API-Key": env.KPAY_API_KEY,
-    "X-Secret-Key": env.KPAY_SECRET_KEY,
-    "Content-Type": "application/json",
-  };
-}
 
 function newCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(6));

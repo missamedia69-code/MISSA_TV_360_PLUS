@@ -67,8 +67,9 @@ automatiquement.
    secrets (les clés et le secret webhook du live sont différents de ceux du test) et
    relancez le workflow.
 
-KPay (ancien prestataire, paiements `MTV-…`) reste dans le code et ne sert que si les
-clés SebPay sont absentes.
+KPay (ancien prestataire, paiements `MTV-…`) est retiré du code : ses paiements restent
+dans la base pour la comptabilité. Les secrets `KPAY_*` du dépôt GitHub et de Cloudflare ne
+servent plus et peuvent être supprimés.
 
 ## Clients hors d'Afrique : clés de licence Chariow (carte bancaire)
 

@@ -19,12 +19,12 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 );
 
 CREATE TABLE IF NOT EXISTS payments (
-  external_id  TEXT PRIMARY KEY,         -- notre identifiant, transmis à KPay
+  external_id  TEXT PRIMARY KEY,         -- notre identifiant (MTB- SebPay, CHW- Chariow, MTV- ancien KPay)
   device_id    TEXT NOT NULL,
   plan         TEXT NOT NULL,
   amount       INTEGER NOT NULL,
   currency     TEXT NOT NULL,
-  kpay_ref     TEXT,
+  kpay_ref     TEXT,                     -- référence du prestataire (session SebPay cs_…) ; nom historique
   status       TEXT NOT NULL,            -- PENDING, COMPLETED, FAILED, CANCELLED
   is_test      INTEGER NOT NULL DEFAULT 0,
   created_at   INTEGER NOT NULL,
