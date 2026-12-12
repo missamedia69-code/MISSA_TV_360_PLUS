@@ -1,0 +1,4 @@
+• Sports : chaque match ouvre maintenant sa propre diffusion. Si une source ne marche pas, la suivante est essayée toute seule ; sinon un message clair s'affiche au lieu d'une autre chaîne.
+• Sports : les diffusions du match sont listées à part des chaînes qui le diffusent peut-être, et la liste ne se vide plus en revenant du lecteur.
+• Hors d'Afrique : abonnez-vous par carte bancaire et saisissez votre clé de licence dans l'appli (Mon abonnement → Second appareil ou clé de licence).
+• Sécurité renforcée : votre abonnement est lié à votre appareil et vos données sont chiffrées.
