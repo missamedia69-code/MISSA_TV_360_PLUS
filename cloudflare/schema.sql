@@ -276,3 +276,11 @@ CREATE TABLE IF NOT EXISTS device_keys (
   last_ts       INTEGER NOT NULL DEFAULT 0, -- dernier horodatage signé (anti-rejeu)
   last_seen     INTEGER NOT NULL DEFAULT 0
 );
+
+-- Version minimale de MISSA X TV : abonnés en cours au basculement, gardés jusqu'à l'échéance
+-- de cet abonnement (lib/minversion.js).
+CREATE TABLE IF NOT EXISTS version_exceptions (
+  device_id TEXT PRIMARY KEY,
+  until     INTEGER NOT NULL,
+  at        INTEGER NOT NULL
+);

@@ -60,3 +60,19 @@ la dernière licence valable reste en vigueur 3 jours, puis l'écran « hors con
 Contrôle d'intégrité (empreinte du certificat de signature envoyée et vérifiée par le serveur),
 détection root / débogueur / Frida signalée au serveur, mise à jour : SHA-256 obligatoire et
 manifeste signé, code administrateur vérifié par le serveur.
+
+## Basculement vers la 1.0.6 (version minimale)
+
+MISSA Admin → **Mise à jour** → « Exiger la version 1.0.6 » (route `POST /api/admin/min-version`,
+`lib/minversion.js`). À faire **après** avoir publié l'APK 1.0.6 sur le site :
+
+- toute version de MISSA X TV plus ancienne affiche « installez la version 1.0.6 depuis
+  missatv.pages.dev » et ne reçoit plus de jeton de contenu ;
+- un appareil qui installe la 1.0.6 retrouve son essai ou son abonnement tel quel ;
+- les appareils qui ont un abonnement payé **en cours au moment du basculement** (et leur
+  second appareil) gardent leur ancienne version jusqu'à l'échéance de cet abonnement — un
+  renouvellement ne prolonge pas l'exception ; la liste s'affiche dans le même panneau ;
+- les statistiques de MISSA X Admin recommencent à zéro à partir du basculement.
+
+Annulable depuis le même panneau (les anciennes versions refonctionnent ; la date de départ des
+statistiques reste celle du basculement).

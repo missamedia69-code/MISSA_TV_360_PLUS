@@ -339,7 +339,9 @@ fun AnnounceScreen() {
 fun ReminderScreen() {
     val act = rememberAction()
     val load = rememberLoad { Api.get("/admin/update-reminder") }
+    val mv = rememberLoad { Api.get("/admin/min-version") }
     Screen(load) { r ->
+        item { MinVersionPanel(mv.data, r.str("latest"), act) { mv.reload(); load.reload() } }
         val total = r.num("total")
         val up = r.num("upToDate")
         item {
@@ -378,6 +380,49 @@ fun ReminderScreen() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Version minimale de MISSA X TV : les versions plus anciennes sont bloquées (écran « installez
+ * la dernière version »), sauf les abonnés en cours, gardés jusqu'à l'échéance de leur abonnement.
+ * Le basculement remet aussi les statistiques à zéro.
+ */
+@Composable
+fun MinVersionPanel(r: JSONObject?, latest: String, act: (suspend () -> String?) -> Unit, reload: () -> Unit) {
+    var confirm by remember { mutableStateOf<String?>(null) }
+    var cancel by remember { mutableStateOf(false) }
+    Panel {
+        if (r == null) {
+            Title("Version minimale", "Chargement…")
+        } else if (r.optBoolean("set")) {
+            Title("Version minimale : ${r.str("version")}", "Depuis le ${Fmt.dateTime(r.num("at"))} · les versions plus anciennes sont bloquées")
+            val ex = r.list("exceptions")
+            Text(if (ex.isEmpty()) "Aucun abonné gardé sur une ancienne version." else "Abonnés gardés jusqu'à la fin de leur abonnement :",
+                color = C.Muted, fontSize = 13.sp)
+            ex.forEach { e ->
+                Line(e.str("code"), listOf(e.str("country"), e.str("version").ifBlank { "" }.let { if (it.isBlank()) "" else "v$it" },
+                    (if (e.optBoolean("active")) "jusqu'au " else "terminé le ") + Fmt.dateTime(e.num("until")))
+                    .filter { it.isNotBlank() }.joinToString(" · "), if (e.optBoolean("active")) C.Green else C.Muted)
+            }
+            Btn("Annuler la version minimale", Modifier.fillMaxWidth(), C.Red) { cancel = true }
+        } else {
+            val v = latest.ifBlank { "1.0.6" }
+            Title("Bloquer les versions avant $v", "Abonnés en cours gardés jusqu'à leur échéance · statistiques recommencées à zéro")
+            Btn("Exiger la version $v", Modifier.fillMaxWidth(), C.Orange) { confirm = v }
+        }
+    }
+    confirm?.let { v ->
+        Confirm("Exiger MISSA X TV $v ?",
+            "Toutes les versions plus anciennes affichent un écran « installez la version $v ». Les abonnés en cours gardent leur " +
+                "version jusqu'à la fin de leur abonnement. Les statistiques recommencent à zéro à partir de maintenant.",
+            "Exiger $v", danger = true, onDismiss = { confirm = null }) {
+            act { Api.post("/admin/min-version", JSONObject().put("version", v).put("confirm", v)); reload(); "Version $v exigée." }
+        }
+    }
+    if (cancel) Confirm("Annuler la version minimale ?", "Les anciennes versions fonctionneront de nouveau. Les statistiques gardent leur nouvelle date de départ.",
+        "Annuler", danger = true, onDismiss = { cancel = false }) {
+        act { Api.post("/admin/min-version", JSONObject().put("remove", true)); reload(); "Version minimale annulée." }
     }
 }
 

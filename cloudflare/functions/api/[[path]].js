@@ -1,5 +1,6 @@
 import { issueToken, contentGatingMode, resetContentGatingCache } from "../../lib/gate.js";
 import { signLicence, checkDeviceProof } from "../../lib/security.js";
+import { outdatedFor, outdatedResponse, minVersionRoute } from "../../lib/minversion.js";
 import { missaxRoute, isMissax, legacyCutoff, isLegacyDevice, legacyBlockedResponse } from "../../lib/missax.js";
 // API d'activation de MISSA TV 360 PLUS (Cloudflare Pages Functions + base D1).
 // Servie à la même adresse que le site : https://missatv.pages.dev/api/...
@@ -100,6 +101,9 @@ export async function onRequest(context) {
     if (path === "/admin/update-reminder" && request.method === "GET") return await adminUpdateReminder(request, env);
     if (path === "/admin/update-reminder" && request.method === "POST") return await adminUpdateReminderSave(request, env);
     // MISSA X TV : bannières publicitaires, contacts, report d'abonnement, arrêt de l'ancienne appli.
+    // Version minimale de MISSA X TV (basculement, abonnés gardés jusqu'à l'échéance).
+    const mv = await minVersionRoute(path, request, env, { json, readJson, isAdmin });
+    if (mv) return mv;
     const mx = await missaxRoute(path, request, env, { cors, json, readJson, isAdmin, normCode, extend, deviceState, DAY });
     if (mx) return mx;
     return json({ error: "not_found" }, 404);
@@ -136,6 +140,12 @@ async function licence(request, env) {
   // connu avant l'arrêt (même s'il se dit MISSA X TV), est bloqué, sans jeton de contenu.
   if ((await legacyCutoff(env)) && (!missax || (await isLegacyDevice(env, device)))) {
     return json(legacyBlockedResponse(device.code, now));
+  }
+  // Version de MISSA X TV plus ancienne que la version minimale (lib/minversion.js) : écran
+  // « installez la dernière version », sans jeton ; l'essai ou l'abonnement reste intact.
+  if (missax) {
+    const min = await outdatedFor(env, deviceId, body.version, now);
+    if (min) return json(outdatedResponse(device.code, min, now, SITE_URL));
   }
   // 4.9.8 : protection des contenus active et application trop ancienne pour montrer son
   // jeton (avant 4.9.3) : elle ne recevrait plus rien. Son écran de blocage s'affiche, avec
@@ -1588,8 +1598,9 @@ function isAdmin(request, env) {
 const NEVER = 9e15;
 let statsCache = { at: 0, since: 0 };
 async function statsScope(env, now) {
+  // Relu toutes les 60 s : le basculement de version (lib/minversion.js) peut avancer la date.
   let since = statsCache.since;
-  if (!since && now - statsCache.at > 60 * 1000) {
+  if (now - statsCache.at > 60 * 1000) {
     try {
       const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'missax_stats_since'").first();
       since = row ? Math.max(0, Math.floor(Number(row.value) || 0)) : 0;
