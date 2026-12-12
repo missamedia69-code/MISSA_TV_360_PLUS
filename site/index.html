@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MISSA X TV — Toute votre télé dans une seule appli</title>
-  <meta name="description" content="MISSA X TV : films, séries, plus de 11 000 chaînes TV en direct, sports, musique, podcasts, radio et jeux, sur Android TV, box, tablette et téléphone. Pensée pour la télécommande. Essai gratuit 24 h.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="MISSA X TV : films, séries, plus de 11 000 chaînes TV en direct, sports, musique, podcasts, radio et jeux, sur Android TV, box, tablette et téléphone. Pensée pour la télécommande. Essai gratuit 24 h.">
+  <meta name="theme-color" content="#0b0f17">
+  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://missatv.pages.dev/">
   <link rel="alternate" hreflang="fr" href="https://missatv.pages.dev/">
   <link rel="alternate" hreflang="en" href="https://missatv.pages.dev/en/">
   <meta property="og:title" content="MISSA X TV">
-  <meta property="og:description" content="MISSA X TV : films, séries, plus de 11 000 chaînes TV en direct, sports, musique, podcasts, radio et jeux, sur Android TV, box, tablette et téléphone. Pensée pour la télécommande. Essai gratuit 24 h.">
+  <meta property="og:description" content="MISSA X TV : films, séries, plus de 11 000 chaînes TV en direct, sports, musique, podcasts, radio et jeux, sur Android TV, box, tablette et téléphone. Pensée pour la télécommande. Essai gratuit 24 h.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://missatv.pages.dev/assets/x/ecrans/accueil.webp">
   <meta property="og:video" content="https://missatv.pages.dev/assets/x/publicite.mp4">
@@ -29,145 +30,140 @@
   <div class="wrap">
     <a class="logo" href="./" aria-label="MISSA X TV"><img src="assets/x/logo-missax-480.webp" alt="MISSA X TV" width="108" height="48"></a>
     <nav class="menu" aria-label="Menu">
-      <a href="#univers">Univers</a>
-      <a href="#fonctions">Fonctions</a>
-      <a href="#tarifs">Tarifs</a>
-      <a href="#installer">Installer</a>
-      <a href="#questions">Questions</a>
+      <a href="#univers" data-spy="univers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Univers</span></a>
+      <a href="#fonctions" data-spy="fonctions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span>Fonctions</span></a>
+      <a href="#tarifs" data-spy="tarifs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Tarifs</span></a>
+      <a href="#installer" data-spy="installer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M5 20h14"/></svg><span>Installer</span></a>
+      <a href="#questions" data-spy="questions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg><span>Questions</span></a>
+      <span class="ink" aria-hidden="true"></span>
     </nav>
     <div class="bar-end">
       <a class="lang" href="en/" hreflang="en" title="English version">EN</a>
-      <a class="btn btn-dark btn-sm" href="/api/dl?app=missax" data-apk>Télécharger</a>
+      <a class="btn btn-y btn-sm" href="/api/dl?app=missax" data-apk><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M5 20h14"/></svg>Télécharger</a>
     </div>
   </div>
 </header>
 
 <main id="contenu">
-  <section class="hero">
-    <div class="wrap">
+  <section class="hero" data-hero>
+    <div class="ambient" aria-hidden="true"><img src="assets/x/ecrans/accueil-mini.webp" alt="" width="480" height="270" data-ambient></div>
+    <div class="wrap hero-grid">
       <div class="hero-text">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Nouveau : MISSA X TV 1.0.5</p>
-        <h1>Toute votre télé,<br><span>dans une seule appli.</span></h1>
+        <p class="une">À la une · MISSA X TV 1.0.6</p>
+        <h1>Toute votre télé, dans une seule appli.</h1>
+        <ul class="chips"><li>Essai gratuit 24 h</li><li>Sans carte bancaire</li><li>Android 6 et plus</li></ul>
         <p class="lead">Films, séries, plus de 11 000 chaînes en direct, sports, musique, podcasts, radio et jeux d'arcade. Rangés en univers clairs et pensés pour la télécommande.</p>
         <div class="cta">
-          <a class="btn btn-y btn-lg" id="download-btn" href="/api/dl?app=missax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M5 20h14"/></svg>Télécharger l'APK</a>
-          <a class="btn btn-line btn-lg" href="#video"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Voir la vidéo</a>
+          <a class="btn btn-y btn-lg" id="download-btn" href="/api/dl?app=missax"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Télécharger l'APK</a>
+          <a class="btn btn-text btn-lg" href="#video">Voir la vidéo</a>
         </div>
-        <ul class="checks">
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Essai gratuit 24 h</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sans carte bancaire</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Android 6 et plus</li>
-        </ul>
         <p class="meta" id="release-meta" aria-live="polite">Android TV, box, Fire TV, tablette et téléphone</p>
-        <p class="warn-old" data-android-warn hidden>Votre appareil semble utiliser Android <span data-android-version></span> : l'application demande Android 6 ou plus récent et ne pourra pas s'installer.</p>
+        <p class="warn-old" data-android-warn hidden>Votre appareil semble utiliser Android <span data-android-version></span> : l'application demande Android 6 ou plus récent et ne pourra pas s'installer.</p>
       </div>
-      <figure class="stage">
-        <div class="tv">
-          <div class="tv-screen" data-hero-tv>
-            <img class="on" src="assets/x/ecrans/accueil.webp" alt="MISSA X TV — Accueil : La une et les rangées de chaque univers" width="1280" height="720" fetchpriority="high">
-            <img class="" src="assets/x/ecrans/tv-direct.webp" alt="MISSA X TV — TV Direct : Plus de 11 000 chaînes, par pays et catégorie" width="1280" height="720" loading="lazy">
-            <img class="" src="assets/x/ecrans/sports.webp" alt="MISSA X TV — Sports : Matchs en direct et scores en temps réel" width="1280" height="720" loading="lazy">
-            <img class="" src="assets/x/ecrans/films.webp" alt="MISSA X TV — Films et séries : À la une, catégories, sources et tri" width="1280" height="720" loading="lazy">
-            <img class="" src="assets/x/ecrans/radio.webp" alt="MISSA X TV — Radio : RFI, Africa Radio, BBC Afrique et le monde entier" width="1280" height="720" loading="lazy">
-            <img class="" src="assets/x/ecrans/jeux.webp" alt="MISSA X TV — Jeux : Arcade Neo Geo à la télécommande" width="1280" height="720" loading="lazy">
-          </div>
+      <div class="hero-stage">
+        <div class="pair pair-hero" data-hero-screens>
+          <div class="tv"><div class="screen">
+            <img class="on" src="assets/x/ecrans/accueil.webp" alt="Sur la TV : Accueil" width="1280" height="720" fetchpriority="high">
+            <img class="" src="assets/x/ecrans/films.webp" alt="Sur la TV : Films" width="1280" height="720" loading="lazy">
+            <img class="" src="assets/x/ecrans/series.webp" alt="Sur la TV : Séries" width="1280" height="720" loading="lazy">
+            <img class="" src="assets/x/ecrans/tv-direct.webp" alt="Sur la TV : TV Direct" width="1280" height="720" loading="lazy">
+            <img class="" src="assets/x/ecrans/sports.webp" alt="Sur la TV : Sports" width="1280" height="720" loading="lazy">
+            <img class="" src="assets/x/ecrans/radio.webp" alt="Sur la TV : Radio" width="1280" height="720" loading="lazy">
+            <img class="" src="assets/x/ecrans/jeux.webp" alt="Sur la TV : Jeux" width="1280" height="720" loading="lazy">
+          </div></div>
+          <div class="phone"><div class="screen">
+            <img class="on" src="assets/x/ecrans/tel-accueil.webp" alt="Sur le téléphone : Accueil" width="450" height="956" loading="lazy">
+            <img class="" src="assets/x/ecrans/tel-films.webp" alt="Sur le téléphone : Films" width="450" height="956" loading="lazy">
+            <img class="" src="assets/x/ecrans/tel-series.webp" alt="Sur le téléphone : Séries" width="450" height="956" loading="lazy">
+            <img class="" src="assets/x/ecrans/tel-tv-direct.webp" alt="Sur le téléphone : TV Direct" width="450" height="956" loading="lazy">
+            <img class="" src="assets/x/ecrans/tel-sports.webp" alt="Sur le téléphone : Sports" width="450" height="956" loading="lazy">
+            <img class="" src="assets/x/ecrans/tel-radio.webp" alt="Sur le téléphone : Radio" width="450" height="956" loading="lazy">
+            <img class="" src="assets/x/ecrans/tel-jeux.webp" alt="Sur le téléphone : Jeux" width="450" height="956" loading="lazy">
+          </div></div>
         </div>
-        <div class="tv-stand" aria-hidden="true"></div>
-        <figcaption class="tabs" data-hero-tabs>
-          <button type="button" class="on" data-go="0" aria-pressed="true"><i aria-hidden="true"></i>Accueil</button>
-          <button type="button" class="" data-go="1" aria-pressed="false"><i aria-hidden="true"></i>TV Direct</button>
-          <button type="button" class="" data-go="2" aria-pressed="false"><i aria-hidden="true"></i>Sports</button>
-          <button type="button" class="" data-go="3" aria-pressed="false"><i aria-hidden="true"></i>Films et séries</button>
-          <button type="button" class="" data-go="4" aria-pressed="false"><i aria-hidden="true"></i>Radio</button>
-          <button type="button" class="" data-go="5" aria-pressed="false"><i aria-hidden="true"></i>Jeux</button>
-        </figcaption>
-      </figure>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="unibar unibar-hero" role="group" aria-label="Écrans de l'appli" data-hero-tabs>
+        <button type="button" class="on" data-go="0" data-key="accueil" aria-pressed="true"><img src="assets/x/univers/home.webp" alt="" width="40" height="40"><span>Accueil</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-go="1" data-key="films" aria-pressed="false"><img src="assets/x/univers/films.webp" alt="" width="40" height="40"><span>Films</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-go="2" data-key="series" aria-pressed="false"><img src="assets/x/univers/series.webp" alt="" width="40" height="40"><span>Séries</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-go="3" data-key="tv-direct" aria-pressed="false"><img src="assets/x/univers/live_tv.webp" alt="" width="40" height="40"><span>TV Direct</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-go="4" data-key="sports" aria-pressed="false"><img src="assets/x/univers/sports.webp" alt="" width="40" height="40"><span>Sports</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-go="5" data-key="radio" aria-pressed="false"><img src="assets/x/univers/radio.webp" alt="" width="40" height="40"><span>Radio</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-go="6" data-key="jeux" aria-pressed="false"><img src="assets/x/univers/games.webp" alt="" width="40" height="40"><span>Jeux</span><i aria-hidden="true"></i></button>
+      </div>
     </div>
   </section>
 
   <section class="works" aria-label="Fonctionne sur">
     <div class="wrap">
-      <p>Fonctionne sur</p>
-      <ul>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Android TV</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="7" rx="2"/><circle cx="7" cy="12.5" r="1"/><path d="M11 12.5h6"/></svg><span>Box Android</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="14" height="6" rx="2"/><path d="M16 11h4v2h-4"/></svg><span>Fire TV</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Tablette</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Téléphone</span></li>
-      </ul>
+      <p>Fonctionne sur :</p>
+      <ul><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Android TV</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="7" rx="2"/><circle cx="7" cy="12.5" r="1"/><path d="M11 12.5h6"/></svg><span>Box Android</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="14" height="6" rx="2"/><path d="M16 11h4v2h-4"/></svg><span>Fire TV</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Tablette</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Téléphone</span></li></ul>
     </div>
   </section>
 
   <section class="sec" id="univers">
     <div class="wrap">
-      <div class="head rise"><p class="kick">Univers</p><h2>Douze univers. Une seule barre de navigation.</h2><p>Chaque contenu a sa place, comme les chaînes de votre télé. Choisissez un univers pour voir son écran.</p></div>
-      <div class="show rise">
-        <div class="unis" role="group" aria-label="Univers">
-          <button type="button" class="uni on" data-uni="films" data-name="Films" data-desc="Les films à la une, rangés par catégorie et par source." aria-pressed="true"><img src="assets/x/univers/films.webp" alt="" width="40" height="40" loading="lazy"><span>Films</span></button>
-          <button type="button" class="uni" data-uni="films" data-name="Séries" data-desc="Saisons et épisodes, avec reprise là où vous vous étiez arrêté." aria-pressed="false"><img src="assets/x/univers/series.webp" alt="" width="40" height="40" loading="lazy"><span>Séries</span></button>
-          <button type="button" class="uni" data-uni="tv-direct" data-name="TV Direct" data-desc="Plus de 11 000 chaînes, par pays et catégorie, à zapper à la télécommande." aria-pressed="false"><img src="assets/x/univers/live_tv.webp" alt="" width="40" height="40" loading="lazy"><span>TV Direct</span></button>
-          <button type="button" class="uni" data-uni="sports" data-name="Sports" data-desc="Matchs en direct, scores en temps réel et programmes." aria-pressed="false"><img src="assets/x/univers/sports.webp" alt="" width="40" height="40" loading="lazy"><span>Sports</span></button>
-          <button type="button" class="uni" data-uni="docs-live" data-name="Docs &amp; Live" data-desc="Documentaires et chaînes d&#x27;information en direct." aria-pressed="false"><img src="assets/x/univers/documentaries.webp" alt="" width="40" height="40" loading="lazy"><span>Docs & Live</span></button>
-          <button type="button" class="uni" data-uni="enfants" data-name="Enfants" data-desc="Dessins animés et séries jeunesse, dans un espace protégé par code parental." aria-pressed="false"><img src="assets/x/univers/kids.webp" alt="" width="40" height="40" loading="lazy"><span>Enfants</span></button>
-          <button type="button" class="uni" data-uni="musiques" data-name="Musiques" data-desc="Clips, nouveautés et playlists." aria-pressed="false"><img src="assets/x/univers/music.webp" alt="" width="40" height="40" loading="lazy"><span>Musiques</span></button>
-          <button type="button" class="uni" data-uni="podcasts" data-name="Podcasts" data-desc="Des milliers d&#x27;émissions d&#x27;Afrique et du monde." aria-pressed="false"><img src="assets/x/univers/podcasts.webp" alt="" width="40" height="40" loading="lazy"><span>Podcasts</span></button>
-          <button type="button" class="uni" data-uni="radio" data-name="Radio" data-desc="RFI, Africa Radio, BBC Afrique et des radios du monde entier." aria-pressed="false"><img src="assets/x/univers/radio.webp" alt="" width="40" height="40" loading="lazy"><span>Radio</span></button>
-          <button type="button" class="uni" data-uni="jeux" data-name="Jeux" data-desc="17 jeux d&#x27;arcade jouables à la télécommande, même hors connexion." aria-pressed="false"><img src="assets/x/univers/games.webp" alt="" width="40" height="40" loading="lazy"><span>Jeux</span></button>
-          <button type="button" class="uni" data-uni="accueil" data-name="Courts" data-desc="Courts-métrages et vidéos courtes." aria-pressed="false"><img src="assets/x/univers/shorts.webp" alt="" width="40" height="40" loading="lazy"><span>Courts</span></button>
-          <button type="button" class="uni" data-uni="accueil" data-name="Accueil" data-desc="Le meilleur de chaque univers, réuni sur un seul écran." aria-pressed="false"><img src="assets/x/univers/home.webp" alt="" width="40" height="40" loading="lazy"><span>Accueil</span></button>
-        </div>
-        <div class="show-view">
-          <div class="frame"><div class="tv-screen" data-viewer><img class="on" src="assets/x/ecrans/films.webp" alt="MISSA X TV — Films et séries : À la une, catégories, sources et tri" width="1280" height="720" loading="lazy"></div></div>
-          <div class="show-cap"><h3 data-viewer-name>Films</h3><p data-viewer-desc>Les films à la une, rangés par catégorie et par source.</p></div>
-        </div>
+      <div class="head"><h2>Douze univers, une seule barre</h2><p>Chaque contenu a sa place, comme les chaînes de votre télé. Choisissez un univers : voici son écran sur la TV et sur le téléphone.</p></div>
+      <div class="unibar unibar-full" role="group" aria-label="Univers">
+        <button type="button" class="" data-uni="accueil" data-name="Accueil" data-desc="Le meilleur de chaque univers, réuni sur un seul écran." aria-pressed="false"><img src="assets/x/univers/home.webp" alt="" width="40" height="40" loading="lazy"><span>Accueil</span><i aria-hidden="true"></i></button>
+        <button type="button" class="on" data-uni="films" data-name="Films" data-desc="Les films à la une, rangés par catégorie et par source." aria-pressed="true"><img src="assets/x/univers/films.webp" alt="" width="40" height="40" loading="lazy"><span>Films</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="series" data-name="Séries" data-desc="Saisons et épisodes, avec reprise là où vous vous étiez arrêté." aria-pressed="false"><img src="assets/x/univers/series.webp" alt="" width="40" height="40" loading="lazy"><span>Séries</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="docs-live" data-name="Docs &amp; Live" data-desc="Documentaires et chaînes d&#x27;information en direct." aria-pressed="false"><img src="assets/x/univers/documentaries.webp" alt="" width="40" height="40" loading="lazy"><span>Docs &amp; Live</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="courts" data-name="Courts" data-desc="Courts-métrages et formats très courts." aria-pressed="false"><img src="assets/x/univers/shorts.webp" alt="" width="40" height="40" loading="lazy"><span>Courts</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="enfants" data-name="Enfants" data-desc="Dessins animés et séries jeunesse, dans un espace protégé par code parental." aria-pressed="false"><img src="assets/x/univers/kids.webp" alt="" width="40" height="40" loading="lazy"><span>Enfants</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="tv-direct" data-name="TV Direct" data-desc="Plus de 11 000 chaînes, par pays et catégorie, à zapper à la télécommande." aria-pressed="false"><img src="assets/x/univers/live_tv.webp" alt="" width="40" height="40" loading="lazy"><span>TV Direct</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="sports" data-name="Sports" data-desc="Matchs en direct, scores en temps réel et programmes." aria-pressed="false"><img src="assets/x/univers/sports.webp" alt="" width="40" height="40" loading="lazy"><span>Sports</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="musiques" data-name="Musiques" data-desc="Clips, nouveautés et playlists." aria-pressed="false"><img src="assets/x/univers/music.webp" alt="" width="40" height="40" loading="lazy"><span>Musiques</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="podcasts" data-name="Podcasts" data-desc="Des milliers d&#x27;émissions d&#x27;Afrique et du monde." aria-pressed="false"><img src="assets/x/univers/podcasts.webp" alt="" width="40" height="40" loading="lazy"><span>Podcasts</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="radio" data-name="Radio" data-desc="RFI, Africa Radio, BBC Afrique et des radios du monde entier." aria-pressed="false"><img src="assets/x/univers/radio.webp" alt="" width="40" height="40" loading="lazy"><span>Radio</span><i aria-hidden="true"></i></button>
+        <button type="button" class="" data-uni="jeux" data-name="Jeux" data-desc="17 jeux d&#x27;arcade jouables à la télécommande, même hors connexion." aria-pressed="false"><img src="assets/x/univers/games.webp" alt="" width="40" height="40" loading="lazy"><span>Jeux</span><i aria-hidden="true"></i></button>
+        <span class="ink" aria-hidden="true"></span>
+      </div>
+      <div class="show" data-viewer>
+        <div class="pair"><div class="tv"><img src="assets/x/ecrans/films.webp" alt="Sur la TV : Films" width="1280" height="720" loading="lazy"></div><div class="phone"><img src="assets/x/ecrans/tel-films.webp" alt="Sur le téléphone : Films" width="450" height="956" loading="lazy"></div></div>
+        <div class="show-cap"><h3 data-viewer-name>Films</h3><p data-viewer-desc>Les films à la une, rangés par catégorie et par source.</p></div>
       </div>
     </div>
   </section>
 
-  <section class="sec soft" id="fonctions">
+  <section class="sec" id="fonctions">
     <div class="wrap">
-      <div class="head center rise"><p class="kick">Fonctions</p><h2>Conçue pour votre salon</h2><p>Une application pensée pour le grand écran, qui reste simple sur tablette et téléphone.</p></div>
-      <div class="row rise">
+      <div class="head"><h2>Conçue pour votre salon</h2><p>Une application pensée pour le grand écran, qui reste simple sur tablette et téléphone.</p></div>
+      <div class="row">
         <div class="row-text">
-          <p class="num">01</p>
           <h3>Télécommande d'abord</h3>
           <p class="sub">Tout se fait avec les flèches et OK.</p>
           <ul><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Zapping rapide entre plus de 11 000 chaînes</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Retour revient toujours là où vous étiez</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Grands textes lisibles à 3 mètres</li></ul>
         </div>
-        <div class="frame"><img class="" src="assets/x/ecrans/tv-direct.webp" alt="MISSA X TV — TV Direct : Plus de 11 000 chaînes, par pays et catégorie" width="1280" height="720" loading="lazy"></div>
+        <div class="pair"><div class="tv"><img src="assets/x/ecrans/tv-direct.webp" alt="Sur la TV : TV Direct" width="1280" height="720" loading="lazy"></div><div class="phone"><img src="assets/x/ecrans/tel-tv-direct.webp" alt="Sur le téléphone : TV Direct" width="450" height="956" loading="lazy"></div></div>
       </div>
-      <div class="row flip rise">
+      <div class="row flip">
         <div class="row-text">
-          <p class="num">02</p>
           <h3>Le sport en direct</h3>
           <p class="sub">Les matchs du moment, sans chercher.</p>
           <ul><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Matchs en direct et à venir</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Scores mis à jour en temps réel</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Un direct se télécharge jusqu'à la fin de l'émission</li></ul>
         </div>
-        <div class="frame"><img class="" src="assets/x/ecrans/sports.webp" alt="MISSA X TV — Sports : Matchs en direct et scores en temps réel" width="1280" height="720" loading="lazy"></div>
+        <div class="pair"><div class="tv"><img src="assets/x/ecrans/sports.webp" alt="Sur la TV : Sports" width="1280" height="720" loading="lazy"></div><div class="phone"><img src="assets/x/ecrans/tel-sports.webp" alt="Sur le téléphone : Sports" width="450" height="956" loading="lazy"></div></div>
       </div>
-      <div class="row rise">
+      <div class="row">
         <div class="row-text">
-          <p class="num">03</p>
           <h3>Un espace Enfants protégé</h3>
           <p class="sub">Les plus jeunes restent dans leur univers.</p>
           <ul><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Profil Enfant dédié</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Code parental pour en sortir</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Dessins animés et séries jeunesse</li></ul>
         </div>
-        <div class="frame"><img class="" src="assets/x/ecrans/enfants.webp" alt="MISSA X TV — Enfants : Dessins animés et séries jeunesse" width="1280" height="720" loading="lazy"></div>
+        <div class="pair"><div class="tv"><img src="assets/x/ecrans/enfants.webp" alt="Sur la TV : Enfants" width="1280" height="720" loading="lazy"></div><div class="phone"><img src="assets/x/ecrans/tel-enfants.webp" alt="Sur le téléphone : Enfants" width="450" height="956" loading="lazy"></div></div>
       </div>
-      <div class="feats rise">
-        <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div><h3>Recherche par univers</h3><p>Choisissez où chercher : films, séries, chaînes, radio ou jeux.</p></div></article>
+      <div class="feats">
+        <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div><h3>Recherche par univers</h3><p>Choisissez où chercher : films, séries, chaînes, radio ou jeux.</p></div></article>
         <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="17" y="8" width="5" height="12" rx="1"/></svg></div><div><h3>2 appareils par abonnement</h3><p>Votre télé et votre téléphone, avec un seul abonnement.</p></div></article>
-        <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l10-4"/><circle cx="15" cy="14" r="3"/><path d="M6 12h3M6 16h3"/></svg></div><div><h3>Musique en continu</h3><p>Les clips s'enchaînent sans s'arrêter, avec titre et plein écran. Radios et podcasts en fond sonore.</p></div></article>
+        <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div><div><h3>Musique en continu</h3><p>Les clips s'enchaînent sans s'arrêter, avec titre et plein écran. Radios et podcasts en fond sonore.</p></div></article>
         <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 0 10c-1.6 0-2.4-1-3-2h-4c-.6 1-1.4 2-3 2A5 5 0 0 1 7 8z"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="12" r=".8"/><circle cx="17.5" cy="14.5" r=".8"/></svg></div><div><h3>Jeux hors connexion</h3><p>17 jeux d'arcade, jouables à la télécommande.</p></div></article>
         <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><div><h3>Ajustée à votre écran</h3><p>L'appli détecte la taille de l'écran. Sur TV, réglez le cadre une fois pour ne rien voir coupé.</p></div></article>
         <article class="feat"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></div><div><h3>Français et anglais</h3><p>Une interface claire, dans la langue de votre choix.</p></div></article>
       </div>
-    </div>
-  </section>
-
-  <section class="nums" aria-label="MISSA X TV">
-    <div class="wrap">
-      <ul>
+      <ul class="nums">
         <li><b>11 000+</b><span>chaînes TV en direct</span></li>
         <li><b>12</b><span>univers</span></li>
         <li><b>17</b><span>jeux d'arcade</span></li>
@@ -176,10 +172,10 @@
     </div>
   </section>
 
-  <section class="sec dark" id="video">
+  <section class="sec" id="video">
     <div class="wrap">
-      <div class="head center rise"><p class="kick">Vidéo</p><h2>MISSA X TV en 35 secondes</h2><p>Un tour rapide des univers, sur grand écran.</p></div>
-      <div class="video rise" data-video>
+      <div class="head"><h2>MISSA X TV en 38 secondes</h2><p>Un tour rapide des univers, sur grand écran.</p></div>
+      <div class="video" data-video>
         <video preload="none" playsinline poster="assets/x/publicite.webp" width="1920" height="1080">
           <source src="assets/x/publicite.mp4" type="video/mp4">
           <p>Votre navigateur ne lit pas cette vidéo. <a href="assets/x/publicite.mp4">Télécharger la vidéo</a>.</p>
@@ -191,8 +187,8 @@
 
   <section class="sec" id="tarifs">
     <div class="wrap">
-      <div class="head center rise"><p class="kick">Tarifs</p><h2>Essayez d'abord, abonnez-vous ensuite</h2><p>Un abonnement valable sur 2 appareils, payable par Mobile Money ou carte.</p></div>
-      <div class="plans rise">
+      <div class="head"><h2>Essayez d'abord, abonnez-vous ensuite</h2><p>Un abonnement valable sur 2 appareils, payable par Mobile Money ou carte.</p></div>
+      <div class="plans">
         <article class="plan">
           <h3>Essai</h3><p class="pdesc">Pour découvrir l'application.</p>
           <p class="price"><b>Gratuit</b><span>pendant 24 h</span></p>
@@ -212,55 +208,55 @@
           <ul><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>2 appareils</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Mises à jour incluses</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Mobile Money ou carte</li></ul>
         </article>
       </div>
-      <p class="note center">Au-delà de 9 mois, c'est la formule annuelle qui s'applique. L'abonnement donne accès aux fonctions de l'application : il ne comprend aucun film, série ni chaîne.</p>
+      <p class="note">Au-delà de 9 mois, c'est la formule annuelle qui s'applique. L'abonnement donne accès aux fonctions de l'application : il ne comprend aucun film, série ni chaîne.</p>
     </div>
   </section>
 
-  <section class="sec soft" id="installer">
+  <section class="sec" id="installer">
     <div class="wrap">
-      <div class="head center rise"><p class="kick">Installer</p><h2>Installée en quelques minutes</h2><p>Directement depuis ce site, sur tous les appareils Android.</p></div>
-      <div class="steps rise">
+      <div class="head"><h2>Installée en quelques minutes</h2><p>Directement depuis ce site, sur tous les appareils Android.</p></div>
+      <div class="steps">
         <article class="step"><h3><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>Android TV, box ou Fire TV</h3><ol><li>Installez l'application gratuite <strong>Downloader</strong> depuis la boutique de la TV.</li><li>Dans Downloader, saisissez l'adresse <code id="site-url">missatv.pages.dev</code></li><li>Sélectionnez <strong>Télécharger l'APK</strong> avec la télécommande.</li><li>Autorisez Downloader à installer des applications inconnues, puis <strong>Installer</strong>.</li></ol></article>
-        <article class="step"><h3><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>Téléphone ou tablette</h3><ol><li>Appuyez sur <strong>Télécharger l'APK</strong> depuis votre appareil.</li><li>Ouvrez le fichier téléchargé.</li><li>Si Android le demande, autorisez votre navigateur à <strong>installer des applications inconnues</strong>.</li><li>Appuyez sur <strong>Installer</strong>. Si Play Protect affiche « Application inconnue », choisissez <strong>Plus de détails</strong> puis <strong>Installer quand même</strong>.</li></ol></article>
+        <article class="step"><h3><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>Téléphone ou tablette</h3><ol><li>Appuyez sur <strong>Télécharger l'APK</strong> depuis votre appareil.</li><li>Ouvrez le fichier téléchargé.</li><li>Si Android le demande, autorisez votre navigateur à <strong>installer des applications inconnues</strong>.</li><li>Appuyez sur <strong>Installer</strong>. Si Play Protect affiche « Application inconnue », choisissez <strong>Plus de détails</strong> puis <strong>Installer quand même</strong>.</li></ol></article>
       </div>
-      <details class="fix rise" id="depannage">
-        <summary>Un souci d'installation ou de mise à jour ?</summary>
+      <details class="fix" id="depannage">
+        <summary>Un souci d'installation ou de mise à jour ?</summary>
         <ul>
-          <li><strong>Le téléchargement s'est arrêté avant la fin</strong> : le fichier doit peser environ <span data-apk-size>27 Mo</span>. Supprimez-le et téléchargez-le de nouveau depuis ce site, de préférence en Wi-Fi (pas par WhatsApp ou Bluetooth).</li>
-          <li><strong>Une copie reçue d'ailleurs est déjà installée</strong> : désinstallez-la, puis installez celle du site.</li>
-          <li><strong>Pas assez de place</strong> : gardez au moins 200 Mo libres.</li>
-          <li><strong>Téléphone Samsung</strong> : désactivez le <strong>Bloqueur automatique</strong> (Paramètres › Sécurité et confidentialité), installez, puis réactivez-le si vous voulez.</li>
-          <li><strong>Android 5 ou plus ancien</strong> : l'application demande Android 6 ou plus récent.</li>
-          <li><strong>L'icône a disparu de l'écran d'accueil de la TV</strong> : l'application est toujours installée. Ouvrez la liste de toutes les applications (ou Paramètres › Applications) pour la lancer : depuis la version 1.0.2, son icône revient d'elle-même.</li>
-          <li><strong>La mise à jour échoue</strong> : téléchargez la dernière version depuis ce site et installez-la par-dessus, sans désinstaller : votre code et votre abonnement sont gardés.</li>
-          <li><strong>Les bords de l'image sont coupés sur la TV</strong> : Paramètres › Ajuster l'écran, puis réduisez le cadre jusqu'à voir les 4 coins.</li>
+          <li><strong>Le téléchargement s'est arrêté avant la fin</strong> : le fichier doit peser environ <span data-apk-size>27 Mo</span>. Supprimez-le et téléchargez-le de nouveau depuis ce site, de préférence en Wi-Fi (pas par WhatsApp ou Bluetooth).</li>
+          <li><strong>Une copie reçue d'ailleurs est déjà installée</strong> : désinstallez-la, puis installez celle du site.</li>
+          <li><strong>Pas assez de place</strong> : gardez au moins 200 Mo libres.</li>
+          <li><strong>Téléphone Samsung</strong> : désactivez le <strong>Bloqueur automatique</strong> (Paramètres › Sécurité et confidentialité), installez, puis réactivez-le si vous voulez.</li>
+          <li><strong>Android 5 ou plus ancien</strong> : l'application demande Android 6 ou plus récent.</li>
+          <li><strong>L'icône a disparu de l'écran d'accueil de la TV</strong> : l'application est toujours installée. Ouvrez la liste de toutes les applications (ou Paramètres › Applications) pour la lancer : depuis la version 1.0.2, son icône revient d'elle-même.</li>
+          <li><strong>La mise à jour échoue</strong> : téléchargez la dernière version depuis ce site et installez-la par-dessus, sans désinstaller : votre code et votre abonnement sont gardés.</li>
+          <li><strong>Les bords de l'image sont coupés sur la TV</strong> : Paramètres › Ajuster l'écran, puis réduisez le cadre jusqu'à voir les 4 coins.</li>
         </ul>
-        <p class="more">Toujours bloqué ? <a href="contact.html">Écrivez-nous</a> avec une capture de l'écran d'erreur et le modèle de l'appareil.</p>
+        <p class="more">Toujours bloqué ? <a href="contact.html">Écrivez-nous</a> avec une capture de l'écran d'erreur et le modèle de l'appareil.</p>
       </details>
-      <p class="warn-old" data-android-warn hidden>Votre appareil semble utiliser Android <span data-android-version></span> : l'application demande Android 6 ou plus récent et ne pourra pas s'installer.</p>
-      <div class="cta center"><a class="btn btn-y btn-lg" id="download-btn-2" href="/api/dl?app=missax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M5 20h14"/></svg>Télécharger l'APK</a></div>
+      <p class="warn-old" data-android-warn hidden>Votre appareil semble utiliser Android <span data-android-version></span> : l'application demande Android 6 ou plus récent et ne pourra pas s'installer.</p>
+      <div class="cta"><a class="btn btn-y btn-lg" id="download-btn-2" href="/api/dl?app=missax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M5 20h14"/></svg>Télécharger l'APK</a></div>
     </div>
   </section>
 
   <section class="sec" id="questions">
     <div class="wrap faq-wrap">
-      <div class="head rise"><p class="kick">Questions</p><h2>Questions fréquentes</h2><p>Une autre question ? <a href="contact.html">Contactez-nous</a>, nous répondons rapidement.</p></div>
-      <div class="faq rise">
-        <details><summary>Combien coûte l'application ?</summary><p>Vous l'essayez gratuitement pendant 24 heures. Ensuite, l'abonnement coûte 1 000 FCFA par mois (de 1 à 9 mois) ou 10 000 FCFA pour un an, pour 2 appareils, payable par Mobile Money ou carte.</p></details>
-        <details><summary>Comment activer l'application ?</summary><p>À la fin de l'essai, l'application affiche un code et, sur TV, un QR code. Scannez-le ou ouvrez <a href="activer/">missatv.pages.dev/activer</a>, choisissez la durée et payez : l'application se débloque toute seule en quelques secondes.</p></details>
-        <details><summary>J'utilise MISSA TV 360 PLUS, que se passe-t-il ?</summary><p>MISSA X TV est la nouvelle application. Elle s'installe à côté de MISSA TV 360 PLUS, qui continue de fonctionner. Sur le même appareil, MISSA X TV reprend automatiquement votre code MISSA et votre abonnement en cours : rien à faire. Si vous l'installez sur un autre appareil, <a href="contact.html">écrivez-nous</a> avec les deux codes pour y passer votre abonnement.</p></details>
-        <details><summary>Comment mettre à jour l'application ?</summary><p>L'application vérifie seule les nouvelles versions et propose de les installer, avec la liste des nouveautés. Vous pouvez aussi télécharger la dernière version depuis ce site et l'installer par-dessus : votre code, votre abonnement et vos réglages sont gardés.</p></details>
-        <details><summary>Quels appareils sont compatibles ?</summary><p>Android TV, box Android, Fire TV, tablettes et téléphones sous Android 6 ou plus récent. Les télés Samsung (Tizen) et LG (webOS) ont besoin d'une box ou d'une clé Android TV.</p></details>
-        <details><summary>D'où viennent les films et les séries ?</summary><p>MISSA X TV est un lecteur : il n'héberge aucun film, série ni chaîne. Il affiche des contenus diffusés publiquement par leurs éditeurs et ceux des sources que vous ajoutez, sous votre responsabilité. Radios, podcasts, musique et TV en direct fonctionnent tout de suite.</p></details>
-        <details><summary>Android affiche « application inconnue », est-ce normal ?</summary><p>Oui : Android et Google Play Protect l'affichent pour toute application installée hors du Play Store. Choisissez « Plus de détails » puis « Installer quand même ». Téléchargez-la uniquement depuis ce site.</p></details>
+      <div class="head"><h2>Questions fréquentes</h2><p>Une autre question ? <a href="contact.html">Contactez-nous</a>, nous répondons rapidement.</p></div>
+      <div class="faq">
+        <details><summary>Combien coûte l'application ?</summary><p>Vous l'essayez gratuitement pendant 24 heures. Ensuite, l'abonnement coûte 1 000 FCFA par mois (de 1 à 9 mois) ou 10 000 FCFA pour un an, pour 2 appareils, payable par Mobile Money ou carte.</p></details>
+        <details><summary>Comment activer l'application ?</summary><p>À la fin de l'essai, l'application affiche un code et, sur TV, un QR code. Scannez-le ou ouvrez <a href="activer/">missatv.pages.dev/activer</a>, choisissez la durée et payez : l'application se débloque toute seule en quelques secondes.</p></details>
+        <details><summary>J'utilise MISSA TV 360 PLUS, que se passe-t-il ?</summary><p>MISSA X TV est la nouvelle application. Elle s'installe à côté de MISSA TV 360 PLUS, qui continue de fonctionner. Sur le même appareil, MISSA X TV reprend automatiquement votre code MISSA et votre abonnement en cours : rien à faire. Si vous l'installez sur un autre appareil, <a href="contact.html">écrivez-nous</a> avec les deux codes pour y passer votre abonnement.</p></details>
+        <details><summary>Comment mettre à jour l'application ?</summary><p>L'application vérifie seule les nouvelles versions et propose de les installer, avec la liste des nouveautés. Vous pouvez aussi télécharger la dernière version depuis ce site et l'installer par-dessus : votre code, votre abonnement et vos réglages sont gardés.</p></details>
+        <details><summary>Quels appareils sont compatibles ?</summary><p>Android TV, box Android, Fire TV, tablettes et téléphones sous Android 6 ou plus récent. Les télés Samsung (Tizen) et LG (webOS) ont besoin d'une box ou d'une clé Android TV.</p></details>
+        <details><summary>D'où viennent les films et les séries ?</summary><p>MISSA X TV est un lecteur : il n'héberge aucun film, série ni chaîne. Il affiche des contenus diffusés publiquement par leurs éditeurs et ceux des sources que vous ajoutez, sous votre responsabilité. Radios, podcasts, musique et TV en direct fonctionnent tout de suite.</p></details>
+        <details><summary>Android affiche « application inconnue », est-ce normal ?</summary><p>Oui : Android et Google Play Protect l'affichent pour toute application installée hors du Play Store. Choisissez « Plus de détails » puis « Installer quand même ». Téléchargez-la uniquement depuis ce site.</p></details>
       </div>
     </div>
   </section>
 
   <section class="final">
     <div class="wrap">
-      <div class="final-box rise">
-        <div><h2>Prêt à essayer MISSA X TV ?</h2><p>24 heures gratuites, sans carte bancaire. Installée en quelques minutes.</p></div>
+      <div class="final-box">
+        <div><h2>Prêt à essayer MISSA X TV ?</h2><p>24 heures gratuites, sans carte bancaire. Installée en quelques minutes.</p></div>
         <a class="btn btn-dark btn-lg" href="/api/dl?app=missax" data-apk><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M5 20h14"/></svg>Télécharger l'APK</a>
       </div>
     </div>
