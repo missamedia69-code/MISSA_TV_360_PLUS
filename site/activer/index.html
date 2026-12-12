@@ -34,6 +34,7 @@
     input { font:inherit; width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); background:#0f151c; color:var(--text); text-transform:uppercase; }
     .row { display:flex; gap:8px; margin-top:8px; }
     .row button { width:auto; white-space:nowrap; }
+    a.btn { display:block; text-align:center; text-decoration:none; margin:8px 0 4px; }
     .msg { margin-top:12px; min-height:1.5em; }
     .msg.err { color:var(--red); }
     .msg.ok { color:var(--green); }
@@ -77,6 +78,17 @@
       <small data-t="secure">Le paiement se fait sur la page sécurisée de SebPay. L'application se débloque toute seule quelques secondes après le paiement.</small>
     </div>
 
+    <details class="card" id="keyCard" hidden>
+      <summary data-t="keyTitle">J'ai une clé de licence (achat à l'étranger)</summary>
+      <p class="muted" data-t="keyHelp">Hors d'Afrique, payez par carte bancaire sur notre boutique : vous recevez une clé par e-mail. Entrez-la ici pour activer cet appareil.</p>
+      <a class="btn" id="shopLink" href="https://toebdnww.mychariow.com" target="_blank" rel="noopener" data-t="shop">Acheter une clé (carte bancaire)</a>
+      <div class="row">
+        <input id="keyInput" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" maxlength="24">
+        <button id="keyGo" class="primary" data-t="keyGo">Activer</button>
+      </div>
+      <div class="msg" id="keyMsg"></div>
+    </details>
+
     <details class="card" id="linkCard">
       <summary data-t="linkTitle">J'ai déjà un abonnement sur un autre appareil</summary>
       <p class="muted" data-t="linkHelp">Entrez le code de l'appareil qui a payé (visible sur cette page quand vous l'ouvrez depuis cet appareil). Un abonnement couvre 2 appareils.</p>
@@ -107,6 +119,16 @@
     linkHelp: ["Entrez le code de l'appareil qui a payé (visible sur cette page quand vous l'ouvrez depuis cet appareil). Un abonnement couvre 2 appareils.",
                "Enter the code of the device that paid (shown on this page when opened from that device). One subscription covers 2 devices."],
     link: ["Associer", "Link"],
+    keyTitle: ["J'ai une clé de licence (achat à l'étranger)", "I have a licence key (bought outside Africa)"],
+    keyHelp: ["Hors d'Afrique, payez par carte bancaire sur notre boutique : vous recevez une clé par e-mail. Entrez-la ici pour activer cet appareil.",
+              "Outside Africa, pay by card on our store: you receive a key by email. Enter it here to activate this device."],
+    shop: ["Acheter une clé (carte bancaire)", "Buy a key (card payment)"],
+    keyGo: ["Activer", "Activate"],
+    keyOk: ["Clé acceptée : abonnement de {d} jours ajouté. Revenez à l'application.", "Key accepted: {d}-day subscription added. Go back to the app."],
+    keyUnknown: ["Clé inconnue. Vérifiez la clé reçue par e-mail.", "Unknown key. Check the key you received by email."],
+    keyUsed: ["Cette clé a déjà été utilisée sur un autre appareil.", "This key has already been used on another device."],
+    keyExpired: ["Cette clé a expiré ou a été annulée.", "This key has expired or was cancelled."],
+    keyLater: ["Vérification impossible pour le moment. Réessayez dans quelques minutes.", "Cannot check the key right now. Try again in a few minutes."],
     trial: ["Essai gratuit", "Free trial"], active: ["Abonnement actif", "Active subscription"],
     grace: ["Abonnement expiré (délai de grâce)", "Subscription expired (grace period)"], blocked: ["À activer", "Needs activation"],
     until: ["jusqu'au ", "until "],
@@ -160,6 +182,7 @@
       if (d.plans) { plans = d.plans; $("pYear").textContent = money(d.plans.year); selectMonths(months); }
       if (!d.paymentsReady) msg("payMsg", t("notReady"), "err");
       if (d.state === "active") msg("linkMsg", t("second") + d.code, "ok");
+      $("keyCard").hidden = !d.chariowReady;
       if (autoPlan && !autoDone && !back && d.paymentsReady && d.state !== "active" && /^(m[1-9]|year)$/.test(autoPlan)) {
         autoDone = true;
         startPay(autoPlan);
@@ -212,6 +235,22 @@
         msg("linkMsg", d.error === "too_many_attempts" ? t("locked") : d.error === "too_many_devices" ? t("tooMany") : d.error === "no_subscription" ? t("noSub") : d.error === "unknown_code" || d.error === "bad_request" ? t("badCode") : t("net"), "err");
       }).catch(function () { msg("linkMsg", t("net"), "err"); });
   });
+
+  function redeem() {
+    var key = $("keyInput").value.trim();
+    if (!key) return;
+    msg("keyMsg", "…");
+    api("redeem", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code, key: key }) })
+      .then(function (d) {
+        if (d.ok) { msg("keyMsg", t("keyOk").replace("{d}", d.days), "ok"); load(); return; }
+        var e = d.error;
+        msg("keyMsg", e === "unknown_key" || e === "bad_request" ? t("keyUnknown") : e === "key_used" ? t("keyUsed")
+          : e === "key_expired" || e === "key_revoked" ? t("keyExpired") : e === "too_many_attempts" ? t("locked")
+          : e === "unknown_code" ? t("badCode") : t("keyLater"), "err");
+      }).catch(function () { msg("keyMsg", t("net"), "err"); });
+  }
+  $("keyGo").addEventListener("click", redeem);
+  $("keyInput").addEventListener("keydown", function (e) { if (e.key === "Enter") redeem(); });
 
   function go() {
     var v = $("codeInput").value.trim().toUpperCase();

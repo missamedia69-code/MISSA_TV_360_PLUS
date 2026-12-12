@@ -387,7 +387,8 @@ private fun BlockScreen(verdict: Licence.Verdict) {
     val noNet = stringResource(R.string.lic_no_network)
     val opening = stringResource(R.string.lic_opening)
     val waiting = stringResource(R.string.lic_waiting)
-    val linkTexts = listOf(R.string.lic_link_bad, R.string.lic_link_nosub, R.string.lic_link_full, R.string.lic_link_locked, R.string.lic_link_retired).map { stringResource(it) }
+    val linkTexts = listOf(R.string.lic_link_bad, R.string.lic_link_nosub, R.string.lic_link_full, R.string.lic_link_locked, R.string.lic_link_retired,
+        R.string.lic_key_bad, R.string.lic_key_used, R.string.lic_key_expired, R.string.lic_key_later).map { stringResource(it) }
     val plans = remember { Licence.plans(context) }
     var selected by remember { mutableStateOf(plans.firstOrNull { it.id == "m1" } ?: plans.firstOrNull()) }
     val pay = verdict == Licence.Verdict.BLOCKED_PAY
@@ -499,13 +500,15 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                         Text(stringResource(R.string.lic_link), color = XColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.lic_link_help), color = XColors.TextDim, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
                         StackOrRow(compact, 14.dp) {
-                            InputField(linkCode, { linkCode = it.uppercase().take(14); linkError = null }, "MISSA-XXXXXX", Modifier.width(280.dp))
+                            // Code d'un abonné (MISSA-XXXXXX) ou clé de licence Chariow (XXXX-XXXX-XXXX-XXXX).
+                            InputField(linkCode, { linkCode = it.uppercase().take(24); linkError = null }, "MISSA-XXXXXX / XXXX-XXXX-XXXX-XXXX",
+                                if (compact) Modifier.fillMaxWidth() else Modifier.width(360.dp))
                             BlockButton(stringResource(R.string.lic_link_go), "✓", primary = true) {
                                 if (linkCode.isBlank()) return@BlockButton
                                 linkError = null
                                 status = checking
                                 scope.launch {
-                                    val r = Licence.link(context, linkCode)
+                                    val r = if (Licence.isLicenceKey(linkCode)) Licence.redeem(context, linkCode) else Licence.link(context, linkCode)
                                     status = null
                                     linkError = when (r) {
                                         Licence.LinkResult.OK -> null
@@ -514,6 +517,10 @@ private fun BlockScreen(verdict: Licence.Verdict) {
                                         Licence.LinkResult.TOO_MANY -> linkTexts[2]
                                         Licence.LinkResult.LOCKED -> linkTexts[3]
                                         Licence.LinkResult.RETIRED -> linkTexts[4]
+                                        Licence.LinkResult.KEY_BAD -> linkTexts[5]
+                                        Licence.LinkResult.KEY_USED -> linkTexts[6]
+                                        Licence.LinkResult.KEY_EXPIRED -> linkTexts[7]
+                                        Licence.LinkResult.KEY_LATER -> linkTexts[8]
                                         Licence.LinkResult.NETWORK -> noNet
                                     }
                                 }

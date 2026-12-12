@@ -25,8 +25,12 @@
     <string name="lic_no_network">Pas de connexion au serveur. Vérifiez votre connexion Internet.</string>
     <string name="lic_opening">Ouverture de la page de paiement…</string>
     <string name="lic_waiting">En attente du paiement. Cet écran se ferme tout seul dès qu’il est confirmé.</string>
-    <string name="lic_link">Second appareil d’un abonné MISSA X</string>
-    <string name="lic_link_help">Entrez le code de l’appareil qui a payé l’abonnement (affiché sur cet appareil, par exemple MISSA-7K2Q9P).</string>
+    <string name="lic_link">Second appareil ou clé de licence</string>
+    <string name="lic_link_help">Entrez le code de l’appareil qui a payé l’abonnement (par exemple MISSA-7K2Q9P), ou la clé de licence reçue après un achat par carte bancaire (XXXX-XXXX-XXXX-XXXX).</string>
+    <string name="lic_key_bad">Clé de licence inconnue. Vérifiez la clé reçue par e-mail après l’achat.</string>
+    <string name="lic_key_used">Cette clé de licence a déjà été utilisée sur un autre appareil.</string>
+    <string name="lic_key_expired">Cette clé de licence a expiré ou a été annulée.</string>
+    <string name="lic_key_later">Vérification de la clé impossible pour le moment. Réessayez dans quelques minutes.</string>
     <string name="lic_link_go">Activer cet appareil</string>
     <string name="lic_link_bad">Code inconnu. Vérifiez le code de l’appareil qui a payé.</string>
     <string name="lic_link_nosub">Cet appareil n’a pas d’abonnement en cours.</string>
@@ -169,6 +173,6 @@
     <string name="dl_no_space_state">Espace insuffisant</string>
     <string name="lic_step_scan">Scannez ce QR code avec votre téléphone pour payer %1$s (%2$s).</string>
     <string name="lic_link_pill">Second appareil</string>
-    <string name="lic_link_pill_sub">d’un abonné</string>
+    <string name="lic_link_pill_sub">ou clé de licence</string>
     <string name="lic_step_open">Ou ouvrez %1$s et entrez le code.</string>
 </resources>

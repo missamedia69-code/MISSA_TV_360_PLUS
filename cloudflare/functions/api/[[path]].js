@@ -23,6 +23,10 @@ import { missaxRoute, isMissax, legacyCutoff, isLegacyDevice, legacyBlockedRespo
 //   ADMIN_TOKEN                     facultatif : page /admin/ (jours offerts, statistiques, export)
 //   LICENCE_SIGNING_KEY             clé privée ECDSA P-384 (JWK) qui signe les licences de MISSA X TV
 //                                   (secret MISSA_LICENCE_SIGNING_KEY ; voir lib/security.js)
+//   CHARIOW_API_KEY                 clé API de la boutique Chariow (sk_live_...) : clés de licence
+//                                   achetées par carte bancaire hors d'Afrique (voir redeem)
+//   CHARIOW_PRODUCTS                facultatif : « prd_xxx:30,prd_yyy:90 » complète la table des
+//                                   produits Chariow (identifiant du produit : nombre de jours)
 
 const DAY = 24 * 60 * 60 * 1000;
 const TRIAL_MS = DAY;
@@ -71,6 +75,7 @@ export async function onRequest(context) {
     if (path === "/code" && request.method === "GET") return cors(await codeInfo(request, env));
     if (path === "/pay" && request.method === "POST") return cors(await pay(request, env));
     if (path === "/link" && request.method === "POST") return cors(await link(request, env));
+    if (path === "/redeem" && request.method === "POST") return cors(await redeem(request, env));
     if (path === "/kpay-webhook" && request.method === "POST") return await webhook(request, env);
     if (path === "/sebpay-webhook" && request.method === "POST") return await sebpayWebhook(request, env);
     if (path === "/admin/grant" && request.method === "POST") return await adminGrant(request, env);
@@ -694,6 +699,7 @@ async function codeInfo(request, env) {
     expiresAt: st.expiresAt,
     trialEndsAt: st.trialEndsAt,
     paymentsReady: sebpayReady(env) || kpayReady(env),
+    chariowReady: chariowReady(env),
     plans: Object.fromEntries(Object.entries(PLANS).filter(([k]) => k !== "month").map(([k, p]) => [k, {
       amount: p.amount, currency: p.currency, days: p.days,
     }])),
@@ -727,7 +733,7 @@ async function pay(request, env) {
       currency: plan.currency,
       externalId,
       returnUrl,
-      description: `MISSA TV 360 PLUS — abonnement ${plan.label} (${code})`,
+      description: `MISSA X TV — abonnement ${plan.label} (${code})`,
       metadata: { code, plan: body.plan },
     }),
   });
@@ -777,6 +783,173 @@ async function link(request, env) {
   if ((used ? used.n : 0) >= MAX_DEVICES) return json({ error: "too_many_devices" }, 409);
   await env.DB.prepare("UPDATE devices SET subscription_id = ? WHERE id = ?").bind(sub.id, device.id).run();
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- Chariow
+
+// Clients hors d'Afrique : ils achètent une clé de licence sur la boutique Chariow (carte
+// bancaire) et la saisissent dans l'appli ou sur la page Activer. Le serveur relit la clé chez
+// Chariow (jamais de confiance dans l'appli), l'utilise une seule fois et prolonge
+// l'abonnement de l'appareil du nombre de jours du produit acheté.
+const CHARIOW_API = "https://api.chariow.com/v1";
+// Produits « Licence » de la boutique Missa Media : identifiant Chariow → jours d'abonnement.
+const CHARIOW_PRODUCTS = {
+  prd_18iclles: 30, // MISSA X TV – Abonnement 1 mois
+  prd_l470a059: 90, // MISSA X TV – Abonnement 3 mois
+  prd_fkxec1pt: 180, // MISSA X TV – Abonnement 6 mois
+  prd_7tpisuty: 365, // MISSA X TV – Abonnement 1 an
+};
+const DAYS_TO_PLAN = { 30: "m1", 90: "m3", 180: "m6", 365: "year" };
+
+/** Clé API Chariow nettoyée (espaces ou guillemets collés par erreur). */
+function chariowKey(env) {
+  return String(env.CHARIOW_API_KEY || "").trim().replace(/^["']+|["']+$/g, "");
+}
+
+function chariowReady(env) {
+  return chariowKey(env).length > 0;
+}
+
+/** Clé de licence saisie : majuscules, groupes de 4 séparés par des tirets (format Chariow). */
+function normLicenceKey(v) {
+  const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (s.length < 8 || s.length > 40) return null;
+  return s.length % 4 === 0 ? s.match(/.{4}/g).join("-") : s;
+}
+
+/** Table des produits, complétée ou corrigée par la variable CHARIOW_PRODUCTS. */
+function chariowProducts(env) {
+  const map = { ...CHARIOW_PRODUCTS };
+  for (const part of String(env.CHARIOW_PRODUCTS || "").split(",")) {
+    const [id, d] = part.split(":").map((s) => (s || "").trim());
+    const days = Number(d);
+    if (/^prd_[a-z0-9]+$/i.test(id) && days > 0 && days <= 3660) map[id] = days;
+  }
+  return map;
+}
+
+/** Jours d'abonnement d'un produit Chariow ; d'après son nom s'il n'est pas dans la table. */
+function chariowDays(env, product) {
+  if (!product) return 0;
+  const days = chariowProducts(env)[product.id];
+  if (days) return days;
+  const name = String(product.name || "").toLowerCase();
+  if (/\b(1|un)\s*an\b|12\s*mois|annuel/.test(name)) return 365;
+  const m = name.match(/\b(\d{1,2})\s*mois\b/);
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 11) return 30 * Number(m[1]);
+  return 0;
+}
+
+/** Active cet appareil avec une clé de licence achetée sur Chariow. */
+async function redeem(request, env) {
+  const body = await readJson(request);
+  const key = normLicenceKey(body.key);
+  const deviceId = String(body.deviceId || "");
+  const byId = /^[a-f0-9]{64}$/.test(deviceId);
+  if (!key || (!byId && !normCode(body.code))) return json({ error: "bad_request" }, 400);
+  if (!chariowReady(env)) return json({ error: "not_configured" }, 503);
+  // Depuis l'appli : identifiant d'appareil et preuve de la clé d'appareil (comme /licence).
+  // Depuis la page Activer : code MISSA de l'appareil.
+  if (byId) {
+    const refused = await checkDeviceProof(env, body, deviceId, json);
+    if (refused) return refused;
+  }
+  const now = Date.now();
+  const device = byId
+    ? await env.DB.prepare("SELECT * FROM devices WHERE id = ?").bind(deviceId).first()
+    : await env.DB.prepare("SELECT * FROM devices WHERE code = ?").bind(normCode(body.code)).first();
+  if (!device) return json({ error: "unknown_code" }, 404);
+  const code = device.code;
+  if (await isLegacyDevice(env, device)) return json({ error: "app_retired" }, 410);
+  // Anti-devinette (mêmes compteurs que le rattachement) : 10 essais ratés par heure.
+  const tries = await env.DB.prepare("SELECT COUNT(*) AS n FROM link_attempts WHERE code = ? AND at > ?")
+    .bind(code, now - 60 * 60 * 1000).first();
+  if (tries && tries.n >= 10) return json({ error: "too_many_attempts" }, 429);
+  const failed = async (res, status) => {
+    await env.DB.prepare("INSERT INTO link_attempts (code, at) VALUES (?, ?)").bind(code, now).run();
+    return json(res, status);
+  };
+
+  // Clé déjà utilisée : sans effet pour le même appareil ou le même abonnement.
+  const used = await env.DB.prepare("SELECT * FROM chariow_redemptions WHERE license_key = ?").bind(key).first();
+  if (used) {
+    const mine = used.device_id === device.id || (device.subscription_id && used.subscription_id === device.subscription_id);
+    return mine ? json({ ok: true, days: used.days, already: true }) : await failed({ error: "key_used" }, 409);
+  }
+
+  let res;
+  try {
+    res = await fetch(`${CHARIOW_API}/licenses/${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${chariowKey(env)}`, Accept: "application/json" },
+    });
+  } catch (e) {
+    console.error("Chariow injoignable", e);
+    return json({ error: "chariow_unreachable" }, 502);
+  }
+  if (res.status === 404) return await failed({ error: "unknown_key" }, 404);
+  if (res.status === 401 || res.status === 403) {
+    console.error("Chariow : clé API refusée", res.status);
+    return json({ error: "not_configured" }, 503);
+  }
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error("Chariow", res.status, JSON.stringify(payload).slice(0, 300));
+    return json({ error: "chariow_error" }, 502);
+  }
+  const lic = payload && payload.data ? payload.data : payload;
+  // La recherche accepte aussi l'identifiant interne (license_...) : seule la vraie clé compte.
+  const licKey = String((lic && lic.license && lic.license.key) || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!lic || licKey !== key.replace(/-/g, "")) return await failed({ error: "unknown_key" }, 404);
+  if (lic.product && lic.product.type && lic.product.type !== "license") return await failed({ error: "unknown_key" }, 404);
+  if (lic.status === "revoked" || lic.revoked_at) return json({ error: "key_revoked" }, 409);
+  if (lic.is_expired || lic.status === "expired") return json({ error: "key_expired" }, 409);
+  const days = chariowDays(env, lic.product);
+  if (!days) {
+    console.error("Chariow : produit sans durée", lic.product && lic.product.id);
+    return json({ error: "unknown_product" }, 409);
+  }
+
+  const price = lic.product && lic.product.pricing && (lic.product.pricing.effective || lic.product.pricing.price);
+  const currency = String((price && price.currency) || "XAF").toUpperCase().slice(0, 8);
+  const amount = Math.round(Number(price && price.value) || 0);
+  const email = lic.customer ? cleanField(lic.customer.email, 200) : null;
+  // Une seule utilisation, même avec deux saisies simultanées (clé primaire).
+  const ins = await env.DB.prepare(
+    `INSERT OR IGNORE INTO chariow_redemptions
+       (license_key, license_id, product_id, days, device_id, customer_email, amount, currency, redeemed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(key, lic.id ? String(lic.id) : null, lic.product ? String(lic.product.id) : null, days, device.id,
+    email || null, amount, currency, now).run();
+  if (!ins.meta || ins.meta.changes !== 1) return json({ error: "key_used" }, 409);
+
+  await extend(env, device.id, days * DAY, now);
+  const fresh = await env.DB.prepare("SELECT subscription_id FROM devices WHERE id = ?").bind(device.id).first();
+  await env.DB.prepare("UPDATE chariow_redemptions SET subscription_id = ? WHERE license_key = ?")
+    .bind(fresh ? fresh.subscription_id : null, key).run();
+  // Ligne de paiement pour les statistiques (revenus en FCFA : montant compté seulement en XAF).
+  try {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO payments (external_id, device_id, plan, amount, currency, kpay_ref, status, is_test, created_at, completed_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'COMPLETED', 0, ?, ?)`
+    ).bind("CHW-" + key, device.id, DAYS_TO_PLAN[days] || "d" + days, currency === "XAF" ? amount : 0, currency,
+      lic.id ? String(lic.id) : null, now, now).run();
+  } catch (e) {
+    console.error("Chariow : ligne de paiement", e);
+  }
+  // Marque la licence comme utilisée chez Chariow (sans effet si elle l'est déjà).
+  if (lic.status === "pending_activation") {
+    try {
+      await fetch(`${CHARIOW_API}/licenses/${encodeURIComponent(key)}/activate`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${chariowKey(env)}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ device_identifier: device.code }),
+      });
+    } catch (e) {
+      console.error("Chariow : activation", e);
+    }
+  }
+  const st = await deviceState(env, device.id, now, request);
+  return json({ ok: true, days, expiresAt: st.expiresAt });
 }
 
 // ---------------------------------------------------------------- KPay
@@ -942,7 +1115,7 @@ async function sebpayPay(request, env, code, planId, plan) {
       cancel_url: pageUrl,
       callback_url: `${origin}/api/sebpay-webhook`,
       external_reference: externalId,
-      description: `MISSA TV 360 PLUS — abonnement ${plan.label} (${code})`,
+      description: `MISSA X TV — abonnement ${plan.label} (${code})`,
       metadata: { external_id: externalId, code, plan: planId },
     }),
   });

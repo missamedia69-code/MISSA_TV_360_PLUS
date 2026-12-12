@@ -24,8 +24,12 @@
     <string name="lic_no_network">No connection to the server. Check your Internet connection.</string>
     <string name="lic_opening">Opening the payment page…</string>
     <string name="lic_waiting">Waiting for payment. This screen closes by itself once it is confirmed.</string>
-    <string name="lic_link">Second device of a MISSA X subscriber</string>
-    <string name="lic_link_help">Enter the code of the device that paid for the subscription (shown on that device, e.g. MISSA-7K2Q9P).</string>
+    <string name="lic_link">Second device or licence key</string>
+    <string name="lic_link_help">Enter the code of the device that paid for the subscription (e.g. MISSA-7K2Q9P), or the licence key you received after paying by card (XXXX-XXXX-XXXX-XXXX).</string>
+    <string name="lic_key_bad">Unknown licence key. Check the key you received by email after your purchase.</string>
+    <string name="lic_key_used">This licence key has already been used on another device.</string>
+    <string name="lic_key_expired">This licence key has expired or been cancelled.</string>
+    <string name="lic_key_later">The key cannot be checked right now. Please try again in a few minutes.</string>
     <string name="lic_link_go">Activate this device</string>
     <string name="lic_link_bad">Unknown code. Check the code of the device that paid.</string>
     <string name="lic_link_nosub">That device has no active subscription.</string>
@@ -161,6 +165,6 @@
     <string name="dl_no_space_state">Not enough space</string>
     <string name="lic_step_scan">Scan this QR code with your phone to pay for %1$s (%2$s).</string>
     <string name="lic_link_pill">Second device</string>
-    <string name="lic_link_pill_sub">of a subscriber</string>
+    <string name="lic_link_pill_sub">or licence key</string>
     <string name="lic_step_open">Or open %1$s and enter the code.</string>
 </resources>

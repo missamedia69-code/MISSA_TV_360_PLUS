@@ -70,6 +70,46 @@ automatiquement.
 KPay (ancien prestataire, paiements `MTV-…`) reste dans le code et ne sert que si les
 clés SebPay sont absentes.
 
+## Clients hors d'Afrique : clés de licence Chariow (carte bancaire)
+
+L'Afrique paie par Mobile Money (SebPay). Ailleurs (Europe, Amérique…), le client achète
+une **clé de licence** sur la boutique Chariow « Missa Media »
+(`https://toebdnww.mychariow.com`), payée par carte, puis la saisit :
+
+- dans l'appli : écran de blocage → pastille **« Second appareil ou clé de licence »** →
+  il tape la clé (`XXXX-XXXX-XXXX-XXXX`) ; l'appli reconnaît seule une clé d'un code
+  `MISSA-XXXXXX` ;
+- ou sur la page `https://missatv.pages.dev/activer/?code=…` → **« J'ai une clé de licence »**.
+
+Le serveur (`POST /api/redeem`) relit la clé chez Chariow (`GET /v1/licenses/{clé}`),
+refuse une clé inconnue, expirée, révoquée ou déjà utilisée sur un autre appareil, puis
+ajoute les jours du produit à l'abonnement (2 appareils, comme SebPay). Chaque clé ne sert
+qu'une fois (table `chariow_redemptions`) ; une ligne `CHW-…` est ajoutée aux paiements pour
+les statistiques.
+
+| Produit Chariow | Identifiant | Prix | Jours |
+|---|---|---|---|
+| MISSA X TV – Abonnement 1 mois | `prd_18iclles` | 1 250 FCFA (≈ 1,90 €) | 30 |
+| MISSA X TV – Abonnement 3 mois | `prd_l470a059` | 3 700 FCFA (≈ 5,60 €) | 90 |
+| MISSA X TV – Abonnement 6 mois | `prd_fkxec1pt` | 7 350 FCFA (≈ 11,20 €) | 180 |
+| MISSA X TV – Abonnement 1 an | `prd_7tpisuty` | 12 200 FCFA (≈ 18,60 €) | 365 |
+
+Prix calculés pour toucher le même montant qu'avec SebPay après la commission Chariow
+(15 %) et ~3 % de frais de retrait.
+
+Mise en service :
+
+1. Chariow → **Settings → API** (ou Développeurs) : créez une clé API `sk_live_…`.
+2. GitHub → **Secrets and variables → Actions → New repository secret** :
+   `CHARIOW_API_KEY` = cette clé. Relancez le workflow « Site vitrine (Cloudflare Pages) ».
+3. Testez avec une vraie clé (achat à petit prix ou produit de test), puis **publiez** les
+   4 produits sur Chariow.
+
+Nouveau produit (par exemple 2 ans) : son nom suffit s'il contient « N mois » ou « 1 an » ;
+sinon ajoutez la variable `MISSA_CHARIOW_PRODUCTS` = `prd_xxx:730` (plusieurs produits
+séparés par des virgules).
+
+
 ## Clients payeurs
 
 À chaque paiement SebPay réussi, le serveur garde le nom, l'e-mail et le téléphone saisis

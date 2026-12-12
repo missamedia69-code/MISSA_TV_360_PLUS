@@ -278,7 +278,49 @@ object Licence {
         }.getOrNull()
     }
 
-    enum class LinkResult { OK, BAD_CODE, NO_SUBSCRIPTION, TOO_MANY, LOCKED, RETIRED, NETWORK }
+    enum class LinkResult { OK, BAD_CODE, NO_SUBSCRIPTION, TOO_MANY, LOCKED, RETIRED, NETWORK, KEY_BAD, KEY_USED, KEY_EXPIRED, KEY_LATER }
+
+    /**
+     * Saisie qui ressemble à une clé de licence Chariow (XXXX-XXXX-XXXX-XXXX) plutôt qu'au code
+     * MISSA d'un autre appareil (MISSA-XXXXXX).
+     */
+    fun isLicenceKey(input: String): Boolean {
+        val s = input.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+        if (s.startsWith("MISSA") || s.length == 6) return false
+        return s.length in 8..40
+    }
+
+    /**
+     * Active cet appareil avec une clé de licence achetée sur la boutique Chariow (carte bancaire,
+     * hors d'Afrique). Même mécanisme que la licence : identifiant d'appareil + preuve de la clé
+     * d'appareil ; le serveur relit la clé chez Chariow, puis la licence signée est redemandée.
+     */
+    suspend fun redeem(ctx: Context, key: String): LinkResult = withContext(Dispatchers.IO) {
+        try {
+            val id = deviceId(ctx)
+            val res = app.post(
+                API_BASE + "redeem",
+                json = mapOf<String, Any>("deviceId" to id, "key" to key.trim()) + DeviceKey.proof(ctx, id),
+                timeout = 20L,
+            )
+            val j = runCatching { JSONObject(res.text) }.getOrNull() ?: return@withContext LinkResult.NETWORK
+            if (j.optBoolean("ok")) {
+                refresh(ctx)
+                return@withContext LinkResult.OK
+            }
+            when (j.optString("error")) {
+                "unknown_key", "bad_request" -> LinkResult.KEY_BAD
+                "key_used" -> LinkResult.KEY_USED
+                "key_expired", "key_revoked" -> LinkResult.KEY_EXPIRED
+                "too_many_attempts" -> LinkResult.LOCKED
+                "app_retired" -> LinkResult.RETIRED
+                "unknown_code" -> LinkResult.BAD_CODE
+                else -> LinkResult.KEY_LATER
+            }
+        } catch (e: Exception) {
+            LinkResult.NETWORK
+        }
+    }
 
     /** Rattache cet appareil à l'abonnement de l'appareil qui a payé (2 appareils par abonnement). */
     suspend fun link(ctx: Context, ownerCode: String): LinkResult = withContext(Dispatchers.IO) {

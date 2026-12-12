@@ -284,3 +284,19 @@ CREATE TABLE IF NOT EXISTS version_exceptions (
   until     INTEGER NOT NULL,
   at        INTEGER NOT NULL
 );
+
+-- Clés de licence achetées sur la boutique Chariow (clients hors d'Afrique, carte bancaire) :
+-- chaque clé n'est utilisée qu'une fois, pour l'appareil qui l'a saisie.
+CREATE TABLE IF NOT EXISTS chariow_redemptions (
+  license_key      TEXT PRIMARY KEY,      -- clé saisie, ex. PS5T-2GW5-B5AZ-Z0UK
+  license_id       TEXT,                  -- identifiant Chariow (license_...)
+  product_id       TEXT,                  -- produit Chariow (prd_...)
+  days             INTEGER NOT NULL,
+  device_id        TEXT NOT NULL,
+  subscription_id  TEXT,
+  customer_email   TEXT,
+  amount           INTEGER NOT NULL DEFAULT 0,
+  currency         TEXT,
+  redeemed_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chariow_redemptions_device ON chariow_redemptions(device_id);
