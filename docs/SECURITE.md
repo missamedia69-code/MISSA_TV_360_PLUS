@@ -76,3 +76,11 @@ MISSA Admin → **Mise à jour** → « Exiger la version 1.0.6 » (route `POST 
 
 Annulable depuis le même panneau (les anciennes versions refonctionnent ; la date de départ des
 statistiques reste celle du basculement).
+
+### Repartir de zéro (appareils de test)
+
+Même écran de MISSA Admin → « Repartir de zéro » (`/api/admin/fresh-start`) : aperçu, puis
+confirmation en tapant `REPARTIR DE ZERO`. Supprime les appareils MISSA X TV **sans abonnement
+en cours** (et leurs clés d'appareil, infos, contacts, messages) ; garde les abonnés en cours,
+les appareils de MISSA TV 360 PLUS, les paiements et les clés Chariow utilisées ; remet les
+statistiques à zéro. Un appareil supprimé qui se reconnecte reçoit un nouveau code et un essai.

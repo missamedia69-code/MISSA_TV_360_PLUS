@@ -342,6 +342,7 @@ fun ReminderScreen() {
     val mv = rememberLoad { Api.get("/admin/min-version") }
     Screen(load) { r ->
         item { MinVersionPanel(mv.data, r.str("latest"), act) { mv.reload(); load.reload() } }
+        item { FreshStartPanel(act) { mv.reload(); load.reload() } }
         val total = r.num("total")
         val up = r.num("upToDate")
         item {
@@ -423,6 +424,43 @@ fun MinVersionPanel(r: JSONObject?, latest: String, act: (suspend () -> String?)
     if (cancel) Confirm("Annuler la version minimale ?", "Les anciennes versions fonctionneront de nouveau. Les statistiques gardent leur nouvelle date de départ.",
         "Annuler", danger = true, onDismiss = { cancel = false }) {
         act { Api.post("/admin/min-version", JSONObject().put("remove", true)); reload(); "Version minimale annulée." }
+    }
+}
+
+/**
+ * Repartir de zéro : supprime les appareils MISSA X TV sans abonnement en cours (appareils de
+ * test) et recommence les statistiques. Aperçu d'abord, puis confirmation en tapant la phrase.
+ */
+@Composable
+fun FreshStartPanel(act: (suspend () -> String?) -> Unit, reload: () -> Unit) {
+    var preview by remember { mutableStateOf<JSONObject?>(null) }
+    var typed by remember { mutableStateOf("") }
+    Panel {
+        Title("Repartir de zéro", "Supprime les appareils MISSA X TV sans abonnement en cours · statistiques remises à zéro")
+        val p = preview
+        if (p == null) {
+            Btn("Voir ce qui sera supprimé", Modifier.fillMaxWidth()) {
+                act { preview = Api.get("/admin/fresh-start"); null }
+            }
+        } else {
+            Line("Supprimés", "${p.num("remove")} appareil(s)", C.Red)
+            val kept = p.list("kept")
+            Text(if (kept.isEmpty()) "Aucun abonné en cours : tout est supprimé." else "Gardés (abonnement en cours) :", color = C.Muted, fontSize = 13.sp)
+            kept.forEach { k ->
+                Line(k.str("code"), listOf(k.str("country"), k.str("version"), "jusqu'au " + Fmt.dateTime(k.num("until")))
+                    .filter { it.isNotBlank() }.joinToString(" · "), C.Green)
+            }
+            Text("Un appareil supprimé qui se reconnecte repart comme un nouvel appareil (nouveau code, nouvel essai). " +
+                "Les paiements sont gardés. Pour confirmer, tapez ${p.str("confirm")}.", color = C.Muted, fontSize = 13.sp)
+            Field("Confirmation", typed, { typed = it.uppercase() })
+            Btn("Supprimer définitivement", Modifier.fillMaxWidth(), C.Red, enabled = typed.trim() == p.str("confirm")) {
+                act {
+                    val r = Api.post("/admin/fresh-start", JSONObject().put("confirm", p.str("confirm")))
+                    preview = null; typed = ""; reload()
+                    "${r.num("removed")} appareil(s) supprimé(s). Statistiques remises à zéro."
+                }
+            }
+        }
     }
 }
 

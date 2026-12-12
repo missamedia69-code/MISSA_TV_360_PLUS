@@ -14,6 +14,7 @@
 //   GET  /api/admin/min-version                       état, appareils en exception
 //   POST /api/admin/min-version {version, confirm}    basculement (confirm = la version)
 //   POST /api/admin/min-version {remove: true}        annulation (les versions anciennes repassent)
+//   GET|POST /api/admin/fresh-start {confirm}        supprime les appareils MISSA X TV sans abonnement en cours
 
 let cache = { at: 0, value: null };
 
@@ -80,6 +81,7 @@ export function outdatedResponse(code, min, now, siteUrl) {
 }
 
 export async function minVersionRoute(path, request, env, h) {
+  if (path === "/admin/fresh-start") return await freshStart(request, env, h);
   if (path !== "/admin/min-version") return null;
   if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
   if (request.method === "GET") return h.json(await status(env));
@@ -134,4 +136,60 @@ async function status(env) {
       country: r.country || "", version: r.version || "",
     })),
   };
+}
+
+// ------------------------------------------------------------------ repartir de zéro
+
+export const FRESH_CONFIRM = "REPARTIR DE ZERO";
+
+// Appareils MISSA X TV supprimés : ceux qui n'ont pas d'abonnement en cours. Les appareils de
+// MISSA TV 360 PLUS (pas dans device_apps) ne sont pas touchés : le report d'abonnement en a besoin.
+const DOOMED =
+  "SELECT d.id FROM devices d LEFT JOIN subscriptions s ON s.id = d.subscription_id " +
+  "WHERE d.id IN (SELECT id FROM device_apps) AND (s.id IS NULL OR s.expires_at <= ?)";
+// Tables rattachées à un appareil (colonne de l'identifiant).
+const DEVICE_TABLES = [
+  ["device_keys", "id"], ["device_info", "id"], ["device_pings", "id"], ["device_bans", "id"],
+  ["device_messages", "device_id"], ["user_contacts", "device_id"], ["version_exceptions", "device_id"],
+  ["legacy_exceptions", "device_id"],
+];
+
+/**
+ * GET : aperçu (combien d'appareils supprimés, lesquels sont gardés). POST {confirm} : supprime
+ * les appareils MISSA X TV sans abonnement en cours et recommence les statistiques maintenant.
+ * Un appareil supprimé qui se reconnecte repart comme un nouvel appareil (nouveau code, essai).
+ * Les paiements et les clés Chariow utilisées sont gardés (comptabilité, une clé ne resert pas).
+ */
+async function freshStart(request, env, h) {
+  if (!h.isAdmin(request, env)) return h.json({ error: "forbidden" }, 403);
+  const now = Date.now();
+  if (request.method === "GET") {
+    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (${DOOMED})`).bind(now).first();
+    const kept = (await env.DB.prepare(
+      "SELECT d.code, d.model, s.expires_at, i.country, i.version FROM devices d " +
+      "JOIN subscriptions s ON s.id = d.subscription_id LEFT JOIN device_info i ON i.id = d.id " +
+      "WHERE d.id IN (SELECT id FROM device_apps) AND s.expires_at > ? ORDER BY s.expires_at"
+    ).bind(now).all()).results || [];
+    return h.json({
+      remove: n ? n.n : 0, confirm: FRESH_CONFIRM,
+      kept: kept.map((k) => ({ code: k.code, model: k.model || "", until: Number(k.expires_at), country: k.country || "", version: k.version || "" })),
+    });
+  }
+  if (request.method !== "POST") return null;
+  const body = await h.readJson(request);
+  if (body.confirm !== FRESH_CONFIRM) return h.json({ error: "confirm_required", confirm: FRESH_CONFIRM }, 400);
+  const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (${DOOMED})`).bind(now).first();
+  // Même instant pour toutes les requêtes ; device_apps en dernier (DOOMED s'en sert).
+  const q = (sql) => env.DB.prepare(sql).bind(now);
+  await env.DB.batch([
+    q(`DELETE FROM link_attempts WHERE code IN (SELECT code FROM devices WHERE id IN (${DOOMED}))`),
+    ...DEVICE_TABLES.map(([t, c]) => q(`DELETE FROM ${t} WHERE ${c} IN (${DOOMED})`)),
+    q(`DELETE FROM devices WHERE id IN (${DOOMED})`),
+    env.DB.prepare("DELETE FROM device_apps WHERE id NOT IN (SELECT id FROM devices)"),
+    env.DB.prepare(
+      "INSERT INTO settings (key, value) VALUES ('missax_stats_since', ?) " +
+      "ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind(String(now)),
+  ]);
+  return h.json({ ok: true, removed: n ? n.n : 0, statsSince: now });
 }
