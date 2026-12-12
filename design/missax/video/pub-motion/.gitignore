@@ -1,0 +1,5 @@
+renders/
+.hyperframes/
+check.json
+node_modules/
+higgsfield/*.mp4

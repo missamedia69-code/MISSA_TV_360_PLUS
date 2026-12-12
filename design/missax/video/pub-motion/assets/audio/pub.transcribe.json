@@ -1,0 +1,662 @@
+[
+  {
+    "id": "w0",
+    "text": "Stop!",
+    "start": 0,
+    "end": 0.56
+  },
+  {
+    "id": "w1",
+    "text": "Tu",
+    "start": 0.64,
+    "end": 0.88
+  },
+  {
+    "id": "w2",
+    "text": "pay",
+    "start": 0.88,
+    "end": 1.12
+  },
+  {
+    "id": "w3",
+    "text": "encore",
+    "start": 1.2,
+    "end": 1.44
+  },
+  {
+    "id": "w4",
+    "text": "chaque",
+    "start": 1.44,
+    "end": 1.6
+  },
+  {
+    "id": "w5",
+    "text": "mois",
+    "start": 1.6,
+    "end": 1.84
+  },
+  {
+    "id": "w6",
+    "text": "pour",
+    "start": 1.84,
+    "end": 2
+  },
+  {
+    "id": "w7",
+    "text": "regarder",
+    "start": 2,
+    "end": 2.4
+  },
+  {
+    "id": "w8",
+    "text": "toujours",
+    "start": 2.4,
+    "end": 2.64
+  },
+  {
+    "id": "w9",
+    "text": "la",
+    "start": 2.64,
+    "end": 2.8
+  },
+  {
+    "id": "w10",
+    "text": "même",
+    "start": 2.8,
+    "end": 2.96
+  },
+  {
+    "id": "w11",
+    "text": "chose?",
+    "start": 2.96,
+    "end": 3.28
+  },
+  {
+    "id": "w12",
+    "text": "Passe",
+    "start": 3.44,
+    "end": 3.68
+  },
+  {
+    "id": "w13",
+    "text": "à",
+    "start": 3.68,
+    "end": 3.84
+  },
+  {
+    "id": "w14",
+    "text": "Missa",
+    "start": 3.84,
+    "end": 4.16
+  },
+  {
+    "id": "w15",
+    "text": "X",
+    "start": 4.32,
+    "end": 4.48
+  },
+  {
+    "id": "w16",
+    "text": "TV!",
+    "start": 4.56,
+    "end": 5.12
+  },
+  {
+    "id": "w17",
+    "text": "Des",
+    "start": 5.12,
+    "end": 5.28
+  },
+  {
+    "id": "w18",
+    "text": "milliers",
+    "start": 5.28,
+    "end": 5.68
+  },
+  {
+    "id": "w19",
+    "text": "de",
+    "start": 5.68,
+    "end": 5.76
+  },
+  {
+    "id": "w20",
+    "text": "films,",
+    "start": 5.76,
+    "end": 6.16
+  },
+  {
+    "id": "w21",
+    "text": "séries",
+    "start": 6.16,
+    "end": 6.48
+  },
+  {
+    "id": "w22",
+    "text": "et",
+    "start": 6.48,
+    "end": 6.64
+  },
+  {
+    "id": "w23",
+    "text": "manga,",
+    "start": 6.64,
+    "end": 7.2
+  },
+  {
+    "id": "w24",
+    "text": "des",
+    "start": 7.2,
+    "end": 7.28
+  },
+  {
+    "id": "w25",
+    "text": "dizaines",
+    "start": 7.28,
+    "end": 7.68
+  },
+  {
+    "id": "w26",
+    "text": "de",
+    "start": 7.68,
+    "end": 7.76
+  },
+  {
+    "id": "w27",
+    "text": "milliers",
+    "start": 7.76,
+    "end": 8
+  },
+  {
+    "id": "w28",
+    "text": "de",
+    "start": 8,
+    "end": 8.08
+  },
+  {
+    "id": "w29",
+    "text": "chaînes",
+    "start": 8.08,
+    "end": 8.48
+  },
+  {
+    "id": "w30",
+    "text": "en",
+    "start": 8.48,
+    "end": 8.56
+  },
+  {
+    "id": "w31",
+    "text": "direct,",
+    "start": 8.56,
+    "end": 9.12
+  },
+  {
+    "id": "w32",
+    "text": "du",
+    "start": 9.12,
+    "end": 9.36
+  },
+  {
+    "id": "w33",
+    "text": "sport,",
+    "start": 9.36,
+    "end": 9.92
+  },
+  {
+    "id": "w34",
+    "text": "de",
+    "start": 9.92,
+    "end": 10
+  },
+  {
+    "id": "w35",
+    "text": "la",
+    "start": 10,
+    "end": 10.16
+  },
+  {
+    "id": "w36",
+    "text": "musique,",
+    "start": 10.16,
+    "end": 10.72
+  },
+  {
+    "id": "w37",
+    "text": "des",
+    "start": 10.72,
+    "end": 10.88
+  },
+  {
+    "id": "w38",
+    "text": "podcasts,",
+    "start": 10.88,
+    "end": 11.68
+  },
+  {
+    "id": "w39",
+    "text": "de",
+    "start": 11.68,
+    "end": 11.84
+  },
+  {
+    "id": "w40",
+    "text": "la",
+    "start": 11.84,
+    "end": 11.92
+  },
+  {
+    "id": "w41",
+    "text": "radio,",
+    "start": 11.92,
+    "end": 12.56
+  },
+  {
+    "id": "w42",
+    "text": "des",
+    "start": 12.56,
+    "end": 12.72
+  },
+  {
+    "id": "w43",
+    "text": "jeux",
+    "start": 12.72,
+    "end": 12.96
+  },
+  {
+    "id": "w44",
+    "text": "vidéo",
+    "start": 12.96,
+    "end": 13.28
+  },
+  {
+    "id": "w45",
+    "text": "et",
+    "start": 13.36,
+    "end": 13.52
+  },
+  {
+    "id": "w46",
+    "text": "un",
+    "start": 13.52,
+    "end": 13.68
+  },
+  {
+    "id": "w47",
+    "text": "univers",
+    "start": 13.68,
+    "end": 14
+  },
+  {
+    "id": "w48",
+    "text": "dédié",
+    "start": 14.08,
+    "end": 14.56
+  },
+  {
+    "id": "w49",
+    "text": "aux",
+    "start": 14.56,
+    "end": 14.72
+  },
+  {
+    "id": "w50",
+    "text": "enfants.",
+    "start": 14.72,
+    "end": 15.28
+  },
+  {
+    "id": "w51",
+    "text": "Tout",
+    "start": 15.28,
+    "end": 15.6
+  },
+  {
+    "id": "w52",
+    "text": "dans",
+    "start": 15.6,
+    "end": 15.76
+  },
+  {
+    "id": "w53",
+    "text": "une",
+    "start": 15.76,
+    "end": 15.92
+  },
+  {
+    "id": "w54",
+    "text": "seule",
+    "start": 15.92,
+    "end": 16.24
+  },
+  {
+    "id": "w55",
+    "text": "application.",
+    "start": 16.24,
+    "end": 16.8
+  },
+  {
+    "id": "w56",
+    "text": "Trouve",
+    "start": 17.04,
+    "end": 17.44
+  },
+  {
+    "id": "w57",
+    "text": "facilement",
+    "start": 17.52,
+    "end": 18
+  },
+  {
+    "id": "w58",
+    "text": "t",
+    "start": 18,
+    "end": 18.24
+  },
+  {
+    "id": "w59",
+    "text": "programme",
+    "start": 18.24,
+    "end": 18.64
+  },
+  {
+    "id": "w60",
+    "text": "grâce",
+    "start": 18.64,
+    "end": 18.96
+  },
+  {
+    "id": "w61",
+    "text": "à",
+    "start": 18.96,
+    "end": 19.04
+  },
+  {
+    "id": "w62",
+    "text": "la",
+    "start": 19.04,
+    "end": 19.2
+  },
+  {
+    "id": "w63",
+    "text": "recherche",
+    "start": 19.2,
+    "end": 19.68
+  },
+  {
+    "id": "w64",
+    "text": "et",
+    "start": 19.68,
+    "end": 19.84
+  },
+  {
+    "id": "w65",
+    "text": "profite",
+    "start": 19.84,
+    "end": 20.24
+  },
+  {
+    "id": "w66",
+    "text": "d'une",
+    "start": 20.32,
+    "end": 20.56
+  },
+  {
+    "id": "w67",
+    "text": "expérience",
+    "start": 20.56,
+    "end": 20.96
+  },
+  {
+    "id": "w68",
+    "text": "fluide,",
+    "start": 20.96,
+    "end": 21.6
+  },
+  {
+    "id": "w69",
+    "text": "même",
+    "start": 21.6,
+    "end": 21.76
+  },
+  {
+    "id": "w70",
+    "text": "avec",
+    "start": 21.92,
+    "end": 22.08
+  },
+  {
+    "id": "w71",
+    "text": "un",
+    "start": 22.08,
+    "end": 22.24
+  },
+  {
+    "id": "w72",
+    "text": "débit",
+    "start": 22.24,
+    "end": 22.64
+  },
+  {
+    "id": "w73",
+    "text": "internet",
+    "start": 22.64,
+    "end": 22.8
+  },
+  {
+    "id": "w74",
+    "text": "limité.",
+    "start": 23.12,
+    "end": 23.84
+  },
+  {
+    "id": "w75",
+    "text": "24",
+    "start": 23.84,
+    "end": 24.32
+  },
+  {
+    "id": "w76",
+    "text": "heures",
+    "start": 24.32,
+    "end": 24.56
+  },
+  {
+    "id": "w77",
+    "text": "d'essai",
+    "start": 24.56,
+    "end": 25.12
+  },
+  {
+    "id": "w78",
+    "text": "gratuit",
+    "start": 25.12,
+    "end": 25.52
+  },
+  {
+    "id": "w79",
+    "text": "pour",
+    "start": 25.52,
+    "end": 25.68
+  },
+  {
+    "id": "w80",
+    "text": "tout",
+    "start": 25.68,
+    "end": 26
+  },
+  {
+    "id": "w81",
+    "text": "découvrir.",
+    "start": 26,
+    "end": 26.8
+  },
+  {
+    "id": "w82",
+    "text": "Ensuite",
+    "start": 27.04,
+    "end": 27.44
+  },
+  {
+    "id": "w83",
+    "text": "seulement",
+    "start": 27.52,
+    "end": 27.84
+  },
+  {
+    "id": "w84",
+    "text": "1000",
+    "start": 27.84,
+    "end": 28.16
+  },
+  {
+    "id": "w85",
+    "text": "francs",
+    "start": 28.24,
+    "end": 28.56
+  },
+  {
+    "id": "w86",
+    "text": "CFA",
+    "start": 28.56,
+    "end": 29.2
+  },
+  {
+    "id": "w87",
+    "text": "par",
+    "start": 29.2,
+    "end": 29.28
+  },
+  {
+    "id": "w88",
+    "text": "mois",
+    "start": 29.28,
+    "end": 29.52
+  },
+  {
+    "id": "w89",
+    "text": "ou",
+    "start": 29.52,
+    "end": 29.68
+  },
+  {
+    "id": "w90",
+    "text": "10",
+    "start": 29.68,
+    "end": 29.84
+  },
+  {
+    "id": "w91",
+    "text": "000",
+    "start": 29.92,
+    "end": 30.08
+  },
+  {
+    "id": "w92",
+    "text": "francs",
+    "start": 30.16,
+    "end": 30.48
+  },
+  {
+    "id": "w93",
+    "text": "CFA",
+    "start": 30.48,
+    "end": 31.04
+  },
+  {
+    "id": "w94",
+    "text": "par",
+    "start": 31.04,
+    "end": 31.2
+  },
+  {
+    "id": "w95",
+    "text": "an.",
+    "start": 31.2,
+    "end": 31.44
+  },
+  {
+    "id": "w96",
+    "text": "De",
+    "start": 31.6,
+    "end": 31.68
+  },
+  {
+    "id": "w97",
+    "text": "moi",
+    "start": 31.84,
+    "end": 32.08
+  },
+  {
+    "id": "w98",
+    "text": "ouf",
+    "start": 32.16,
+    "end": 32.48
+  },
+  {
+    "id": "w99",
+    "text": "!",
+    "start": 32.48,
+    "end": 32.56
+  },
+  {
+    "id": "w100",
+    "text": "Télécharge",
+    "start": 32.72,
+    "end": 33.36
+  },
+  {
+    "id": "w101",
+    "text": "Missa",
+    "start": 33.36,
+    "end": 33.68
+  },
+  {
+    "id": "w102",
+    "text": "X",
+    "start": 33.84,
+    "end": 34.16
+  },
+  {
+    "id": "w103",
+    "text": "TV",
+    "start": 34.16,
+    "end": 34.56
+  },
+  {
+    "id": "w104",
+    "text": "maintenant",
+    "start": 34.56,
+    "end": 34.72
+  },
+  {
+    "id": "w105",
+    "text": "?",
+    "start": 34.8,
+    "end": 34.88
+  },
+  {
+    "id": "w106",
+    "text": "Ton",
+    "start": 35.04,
+    "end": 35.28
+  },
+  {
+    "id": "w107",
+    "text": "écran",
+    "start": 35.28,
+    "end": 35.6
+  },
+  {
+    "id": "w108",
+    "text": "mérite",
+    "start": 35.6,
+    "end": 36
+  },
+  {
+    "id": "w109",
+    "text": "mieux!",
+    "start": 36,
+    "end": 36.4
+  }
+]
