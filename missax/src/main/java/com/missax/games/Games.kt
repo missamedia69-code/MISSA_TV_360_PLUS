@@ -333,7 +333,8 @@ object Games {
             onBytes(written)
         } catch (e: Throwable) {
             dest.delete()
-            Log.w(TAG, "Download failed: ${dest.name} (${e.javaClass.simpleName})")
+            // Cause précise (HTTP 401/404, taille, empreinte) ; le jeton n'apparaît jamais dans le message.
+            Log.w(TAG, "Download failed: ${dest.name} (${e.javaClass.simpleName}: ${e.message})")
             throw e
         } finally {
             conn.disconnect()

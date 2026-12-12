@@ -75,7 +75,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
-          # Deux versions : pour savoir si les jeux ont changé depuis la publication précédente.
+          # Deux versions suffisent : les jeux à envoyer sont choisis d'après l'inventaire du seau R2.
           fetch-depth: 2
 
       - name: Set up Node
@@ -168,20 +168,36 @@ jobs:
           fi
           # Relie le seau aux Functions du site (adresse /jeux/...).
           printf '\n[[r2_buckets]]\nbinding = "JEUX"\nbucket_name = "%s"\n' "$BUCKET" >> cloudflare/wrangler.toml
-          # Envoi des jeux : tous au premier passage ou sur demande manuelle, sinon ceux qui ont changé.
-          if [[ "${FIRST:-0}" == "1" || "${{ github.event_name }}" == "workflow_dispatch" ]] || ! git rev-parse -q HEAD~1 >/dev/null; then
-            FILES=$(find game/rom game/neogeo -type f \( -name '*.neo' -o -name '*.zip' \) 2>/dev/null)
-          else
-            FILES=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- game/rom game/neogeo | grep -E '\.(neo|zip)$' || true)
+          # Envoi des jeux, moteurs et BIOS : à chaque publication, tout fichier absent du seau ou
+          # différent est envoyé. Le seau garde son inventaire (_inventaire.txt : « empreinte chemin »,
+          # jamais servi au public) ; il ne dépend donc pas des commits poussés. Un envoi raté n'est
+          # pas inscrit : il est retenté à la publication suivante. Demande manuelle : tout est renvoyé.
+          INV=inventaire.txt
+          : > "$INV"
+          if [[ "${FIRST:-0}" != "1" && "${{ github.event_name }}" != "workflow_dispatch" ]]; then
+            npx --yes wrangler@3 r2 object get "$BUCKET/_inventaire.txt" --file "$INV" > /dev/null 2>&1 || : > "$INV"
           fi
-          for F in $FILES; do
+          SENT=0; FAILED=0
+          while IFS= read -r F; do
             KEY="${F#game/}"
+            SUM=$(sha256sum "$F" | cut -d' ' -f1)
+            grep -qxF "$SUM $KEY" "$INV" && continue
             if npx --yes wrangler@3 r2 object put "$BUCKET/$KEY" --file "$F" --content-type application/octet-stream; then
               echo "Envoyé : $KEY"
+              grep -v " $KEY\$" "$INV" > "$INV.tmp" || true
+              echo "$SUM $KEY" >> "$INV.tmp"
+              mv "$INV.tmp" "$INV"
+              SENT=$((SENT + 1))
             else
-              echo "::warning::Envoi impossible : $KEY (l'application le prendra sur GitHub)"
+              echo "::error::Envoi impossible : $KEY (retenté à la prochaine publication)"
+              FAILED=$((FAILED + 1))
             fi
-          done
+          done < <(find game/rom game/neogeo -type f \( -name '*.neo' -o -name '*.zip' \) 2>/dev/null | sort)
+          if [[ $SENT -gt 0 ]]; then
+            npx --yes wrangler@3 r2 object put "$BUCKET/_inventaire.txt" --file "$INV" --content-type text/plain \
+              || echo "::warning::Inventaire non enregistré : tout sera revérifié et renvoyé la prochaine fois"
+          fi
+          echo "### Jeux sur R2 : $SENT envoyé(s), $FAILED en échec, $(wc -l < "$INV") à jour" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publier
         if: steps.secrets.outputs.ready == 'true'
